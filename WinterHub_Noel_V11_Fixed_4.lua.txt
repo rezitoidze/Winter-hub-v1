@@ -1,5 +1,4 @@
--- WINTERHUB: COOK BURGERS NOEL V11.0 (RED & GREEN HOLIDAY EDITION)
--- Delta-Safe Build | Auto Farm V4: Vault -> Grab/Mouth -> Register (Cancel + Drop + 1s Wait) -> Loop
+-- WINTERHUB: COOK BURGERS NOEL V11.0 (DELTA FIXED)
 
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -14,58 +13,6 @@ local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
 local startTime = os.time()
 
--- Safe executor compatibility wrappers (Delta / mobile friendly)
-local function safeGetVirtualInputManager()
-	local ok, vim = pcall(function()
-		return game:GetService("VirtualInputManager")
-	end)
-	if ok and vim then return vim end
-	return nil
-end
-local VirtualInputManager = safeGetVirtualInputManager()
-
-local function safeFireClickDetector(cd)
-	if not cd then return false end
-	if typeof(fireclickdetector) == "function" then
-		local ok = pcall(function()
-			fireclickdetector(cd, 0)
-		end)
-		if ok then return true end
-		local ok2 = pcall(function()
-			fireclickdetector(cd)
-		end)
-		if ok2 then return true end
-	end
-	return false
-end
-
-local function safeFireProximityPrompt(prompt)
-	if not prompt or not prompt.Enabled then return false end
-	if typeof(fireproximityprompt) == "function" then
-		local ok = pcall(function()
-			fireproximityprompt(prompt)
-		end)
-		if ok then return true end
-	end
-	pcall(function()
-		prompt:InputHoldBegin()
-		task.wait(0.06)
-		prompt:InputHoldEnd()
-	end)
-	return true
-end
-
-local function safeFireSignal(sig)
-	if not sig then return false end
-	if typeof(firesignal) == "function" then
-		local ok = pcall(function()
-			firesignal(sig)
-		end)
-		if ok then return true end
-	end
-	return false
-end
-
 if not math.round then
 	math.round = function(x)
 		return math.floor(x + 0.5)
@@ -75,24 +22,32 @@ end
 local function getGuiParent()
 	if typeof(gethui) == "function" then
 		local ok, hui = pcall(gethui)
-		if ok and hui then
-			return hui
-		end
+		if ok and hui then return hui end
 	end
-	local okCore, core = pcall(function()
-		return game:GetService("CoreGui")
-	end)
+	local okCore, core = pcall(function() return game:GetService("CoreGui") end)
 	if okCore and core then
 		local canWrite = pcall(function()
 			local probe = Instance.new("Folder")
 			probe.Parent = core
 			probe:Destroy()
 		end)
-		if canWrite then
-			return core
-		end
+		if canWrite then return core end
 	end
 	return player:WaitForChild("PlayerGui")
+end
+
+local function getCharacter()
+	return player.Character
+end
+
+local function getHumanoid()
+	local c = getCharacter()
+	return c and c:FindFirstChildOfClass("Humanoid")
+end
+
+local function getHRP()
+	local c = getCharacter()
+	return c and c:FindFirstChild("HumanoidRootPart")
 end
 
 local COLORS = {
@@ -123,7 +78,6 @@ end
 local function makeDraggable(frame, inputObjectFrame)
 	local targetFrame = frame
 	local detector = inputObjectFrame or frame
-
 	local dragging = false
 	local dragStart = nil
 	local startPos = nil
@@ -133,7 +87,6 @@ local function makeDraggable(frame, inputObjectFrame)
 			dragging = true
 			dragStart = input.Position
 			startPos = targetFrame.Position
-
 			input.Changed:Connect(function()
 				if input.UserInputState == Enum.UserInputState.End then
 					dragging = false
@@ -211,7 +164,7 @@ Instance.new("UICorner", bgDecal).CornerRadius = UDim.new(0, 24)
 makeDraggable(main, main)
 
 --------------------------------------------------
--- HOLIDAY SNOW PARTICLE LAYER
+-- SNOW LAYER
 --------------------------------------------------
 
 local snowLayer = Instance.new("Frame")
@@ -269,29 +222,8 @@ windowLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
 windowLayout.Padding = UDim.new(0, 10)
 windowLayout.Parent = windowControls
 
-local openButton = Instance.new("TextButton")
-openButton.Name = "OpenWinterHub"
-openButton.Size = UDim2.new(0, 130, 0, 36)
-openButton.Position = UDim2.new(0.5, -65, 0, 12)
-openButton.BackgroundColor3 = COLORS.InnerCard
-openButton.Text = "🎄 WinterHub V11"
-openButton.Font = Enum.Font.FredokaOne
-openButton.TextSize = 13
-openButton.TextColor3 = COLORS.TextLight
-openButton.Visible = false
-openButton.ZIndex = 50
-openButton.Parent = gui
-Instance.new("UICorner", openButton).CornerRadius = UDim.new(0, 12)
-local openStroke = Instance.new("UIStroke", openButton)
-openStroke.Color = COLORS.GlassBorder
-openStroke.Thickness = 1.5
-makeDraggable(openButton, openButton)
-
-openButton.MouseButton1Click:Connect(function()
-	playSound(12221967, 0.4)
-	openButton.Visible = false
-	main.Visible = true
-end)
+local openButton = nil
+local setToggleButtonVisible = nil
 
 local function createControlBtn(text, activeColor, callback)
 	local btn = Instance.new("TextButton")
@@ -326,7 +258,9 @@ end)
 createControlBtn("—", COLORS.MinActive, function()
 	playSound(911342077, 0.4)
 	main.Visible = false
-	if openButton then
+	if setToggleButtonVisible then
+		setToggleButtonVisible(true)
+	elseif openButton then
 		openButton.Visible = true
 	end
 end)
@@ -383,7 +317,7 @@ local function sendNotification(titleText, bodyText)
 end
 
 --------------------------------------------------
--- LOADER SCREEN & PROGRESS BAR
+-- LOADER SCREEN
 --------------------------------------------------
 
 local loader = Instance.new("Frame")
@@ -773,19 +707,13 @@ local function makeToggle(parent, text, default, callback)
 	Instance.new("UICorner", switch).CornerRadius = UDim.new(0, 12)
 
 	local active = default
-	local function setState(newState, fireCb)
-		active = not not newState
-		TweenService:Create(switch, TweenInfo.new(0.2), {BackgroundColor3 = active and COLORS.GlowAccent or COLORS.GlassMain}):Play()
-		if fireCb then
-			pcall(callback, active)
-		end
-	end
-
 	switch.MouseButton1Click:Connect(function()
 		playSound(12221967, 0.4)
-		setState(not active, true)
+		active = not active
+		TweenService:Create(switch, TweenInfo.new(0.2), {BackgroundColor3 = active and COLORS.GlowAccent or COLORS.GlassMain}):Play()
+		pcall(callback, active)
 	end)
-	return toggleFrame, setState
+	return toggleFrame
 end
 
 local function makeSlider(parent, text, min, max, default, callback)
@@ -837,7 +765,7 @@ local function makeSlider(parent, text, min, max, default, callback)
 	trigger.Parent = track
 
 	local function updateSlider(input)
-		local fraction = math.clamp((input.Position.X - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1), 0, 1)
+		local fraction = math.clamp((input.Position.X - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
 		fill.Size = UDim2.new(fraction, 0, 1, 0)
 		local value = math.round(min + (fraction * (max - min)))
 		label.Text = text .. ": " .. value
@@ -863,32 +791,16 @@ local function makeSlider(parent, text, min, max, default, callback)
 	end)
 end
 
-local function getCharacterRoot()
-	local c = player.Character
-	if not c then return nil, nil end
-	local hrp = c:FindFirstChild("HumanoidRootPart") or c:FindFirstChildWhichIsA("BasePart")
-	return c, hrp
+local function teleport(cf)
+	local hrp = getHRP()
+	if hrp then
+		hrp.CFrame = cf
+	end
 end
 
-local function teleport(cf)
-	pcall(function()
-		local c, hrp = getCharacterRoot()
-		if c and hrp then
-			local hum = c:FindFirstChildOfClass("Humanoid")
-			if hum and hum.Sit then
-				hum.Sit = false
-				task.wait(0.05)
-			end
-			local targetCf = typeof(cf) == "CFrame" and cf or CFrame.new(cf)
-			pcall(function() hrp.AssemblyLinearVelocity = Vector3.zero end)
-			pcall(function() hrp.AssemblyAngularVelocity = Vector3.zero end)
-			hrp.CFrame = targetCf + Vector3.new(0, 1.5, 0)
-			pcall(function()
-				c:PivotTo(targetCf + Vector3.new(0, 1.5, 0))
-			end)
-		end
-	end)
-end
+--------------------------------------------------
+-- AIMBOT + TELEPORTS + RAT QUEST + RAT ZONE
+--------------------------------------------------
 
 local aimbotEnabled = false
 local aimbotSmoothing = 5
@@ -916,7 +828,7 @@ end)
 local function getClosestRat()
 	local closestTarget = nil
 	local shortestDistance = math.huge
-	local _, myHrp = getCharacterRoot()
+	local myHrp = getHRP()
 	if not myHrp then return nil end
 
 	for _, desc in ipairs(workspace:GetDescendants()) do
@@ -938,8 +850,7 @@ RunService.RenderStepped:Connect(function()
 	if aimbotEnabled and camera then
 		local target = getClosestRat()
 		if target then
-			local targetPos = target.Position
-			local targetLook = CFrame.new(camera.CFrame.Position, targetPos)
+			local targetLook = CFrame.new(camera.CFrame.Position, target.Position)
 			camera.CFrame = camera.CFrame:Lerp(targetLook, 1 / math.max(aimbotSmoothing, 1))
 		end
 	end
@@ -977,7 +888,7 @@ makeButton(ratZonePage, "🐭 Trigger Rat Morph FE", function()
 		and workspace.Entities:FindFirstChild("Items")
 		and workspace.Entities.Items:FindFirstChild("Potion")
 	local ctx = potion and potion:FindFirstChild("ContextAction")
-	if ctx and ctx:IsA("RemoteEvent") then
+	if ctx then
 		ctx:FireServer()
 		sendNotification("Morph Active", "Successfully triggered the rat transformation layout.")
 	else
@@ -986,11 +897,16 @@ makeButton(ratZonePage, "🐭 Trigger Rat Morph FE", function()
 end)
 
 makeButton(ratZonePage, "🔄 Reset Character State", function()
-	if player.Character and player.Character:FindFirstChild("Humanoid") then
-		player.Character.Humanoid.Health = 0
+	local hum = getHumanoid()
+	if hum then
+		hum.Health = 0
 		sendNotification("Character Cleared", "Reset your status to clear your current avatar structure.")
 	end
 end)
+
+--------------------------------------------------
+-- CASINO, SPAMMERS, INFINITE YIELD, SAFETY
+--------------------------------------------------
 
 local casinoDisplay = Instance.new("TextLabel")
 casinoDisplay.Size = UDim2.new(1, 0, 0, 80)
@@ -1167,41 +1083,43 @@ injectIYBtn.Size = UDim2.new(1, 0, 0, 45)
 local godMode = false
 makeToggle(safetyPage, "🛡️ God Mode Protection Matrix", false, function(state)
 	godMode = state
-	if player.Character and player.Character:FindFirstChild("Humanoid") then
-		player.Character.Humanoid.MaxHealth = godMode and math.huge or 100
-		player.Character.Humanoid.Health = godMode and math.huge or 100
+	local hum = getHumanoid()
+	if hum then
+		hum.MaxHealth = godMode and math.huge or 100
+		hum.Health = godMode and math.huge or 100
 	end
 end)
+
+--------------------------------------------------
+-- MECHANICS, PLAYERS, MONEY, ESP, JOKES
+--------------------------------------------------
 
 local currentSpeed = 16
 local currentJump = 50
 local infJumpActive = false
 local noclipActive = false
 
-local char = player.Character or player.CharacterAdded:Wait()
-local humanoid = char:WaitForChild("Humanoid")
-
-player.CharacterAdded:Connect(function(newChar)
-	char = newChar
-	humanoid = newChar:WaitForChild("Humanoid")
-	if godMode and humanoid then
-		humanoid.MaxHealth = math.huge
-		humanoid.Health = math.huge
+player.CharacterAdded:Connect(function()
+	task.wait(0.1)
+	local hum = getHumanoid()
+	if hum and godMode then
+		hum.MaxHealth = math.huge
+		hum.Health = math.huge
 	end
 end)
 
 makeSlider(playerPage, "Walk Speed Motor", 1, 300, 16, function(val)
 	currentSpeed = val
-	if humanoid then
-		humanoid.WalkSpeed = val
-	end
+	local hum = getHumanoid()
+	if hum then hum.WalkSpeed = val end
 end)
 
 makeSlider(playerPage, "Jump Boost Motor", 1, 300, 50, function(val)
 	currentJump = val
-	if humanoid then
-		humanoid.JumpPower = val
-		humanoid.UseJumpPower = true
+	local hum = getHumanoid()
+	if hum then
+		hum.JumpPower = val
+		hum.UseJumpPower = true
 	end
 end)
 
@@ -1214,8 +1132,9 @@ local infJumpBtn = makeButton(playerPage, "🦘 Infinite Jump Matrix: STANDBY", 
 infJumpBtn.Size = UDim2.new(1, 0, 0, 38)
 
 UIS.JumpRequest:Connect(function()
-	if infJumpActive and humanoid then
-		humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+	local hum = getHumanoid()
+	if infJumpActive and hum then
+		hum:ChangeState(Enum.HumanoidStateType.Jumping)
 	end
 end)
 
@@ -1226,8 +1145,9 @@ infJumpBtn.MouseButton1Click:Connect(function()
 end)
 
 RunService.Stepped:Connect(function()
-	if noclipActive and char then
-		for _, child in ipairs(char:GetDescendants()) do
+	local c = getCharacter()
+	if noclipActive and c then
+		for _, child in ipairs(c:GetDescendants()) do
 			if child:IsA("BasePart") then
 				child.CanCollide = false
 			end
@@ -1236,9 +1156,10 @@ RunService.Stepped:Connect(function()
 end)
 
 RunService.PostSimulation:Connect(function()
-	if humanoid then
-		humanoid.WalkSpeed = currentSpeed
-		humanoid.JumpPower = currentJump
+	local hum = getHumanoid()
+	if hum then
+		hum.WalkSpeed = currentSpeed
+		hum.JumpPower = currentJump
 	end
 end)
 
@@ -1286,8 +1207,9 @@ local function updatePlayerList(filter)
 				end
 
 				local pBtn = makeButton(listContainer, textString, function()
-					if p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
-						teleport(p.Character.HumanoidRootPart.CFrame)
+					local targetHrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+					if targetHrp then
+						teleport(targetHrp.CFrame)
 					end
 				end)
 				pBtn.Size = UDim2.new(1, 0, 0, 36)
@@ -1403,7 +1325,7 @@ end)
 generateJokeBtn.Size = UDim2.new(1, 0, 0, 45)
 
 --------------------------------------------------
--- AUTOMATION TAB + AUTO FARM V4 (DELTA-SAFE)
+-- AUTO FARM V3 (VAULT -> MOUTH -> REGISTER -> DROP)
 --------------------------------------------------
 
 makeButton(autoFarmPage, "Secure ATM Register Base", function()
@@ -1415,7 +1337,6 @@ makeButton(autoFarmPage, "Breach Bank Vault Room", function()
 end)
 
 local VAULT_CF = CFrame.new(-26.6894855, 93.9886703, -155.725723)
-
 local REGISTER_CF = CFrame.new(
 	-61.6970634, 86.6000061, -337.484375,
 	0.996508956, -3.42162281e-08, -0.0834859312,
@@ -1423,149 +1344,64 @@ local REGISTER_CF = CFrame.new(
 	0.0834859312, 0, 0.996508956
 )
 
-local RAT_HITBOX_THRESHOLD_XY = 3.2
+local RAT_HITBOX_THRESHOLD_XY = 2.5
 local autoFarmActive = false
-local stopGrabbing = false
-local isDroppingAtRegister = false
 
 local function isPlayerRat()
-	local c, hrp = getCharacterRoot()
-	if not c or not hrp then return false end
-	for _, desc in ipairs(c:GetDescendants()) do
-		local n = string.lower(desc.Name)
-		if string.find(n, "rat") or string.find(n, "rodent") or string.find(n, "tail") or string.find(n, "snout") then
-			return true
-		end
-	end
+	local c = getCharacter()
+	if not c then return false end
+	local hrp = c:FindFirstChild("HumanoidRootPart")
+	if not hrp then return false end
 	local ok, _, modelSize = pcall(function() return c:GetBoundingBox() end)
 	local size = (ok and modelSize) and modelSize or hrp.Size
 	return size.X < RAT_HITBOX_THRESHOLD_XY and size.Y < RAT_HITBOX_THRESHOLD_XY
 end
 
-local function isMoneyCandidate(obj)
-	if not obj or not obj.Parent then return false end
-	if player.Character and obj:IsDescendantOf(player.Character) then return false end
-	if obj:IsA("BasePart") or obj:IsA("Model") then
-		local n = string.lower(obj.Name)
-		if n == "money" or string.find(n, "money") or string.find(n, "cash") or string.find(n, "bill") or string.find(n, "stack") or string.find(n, "loot") then
-			return true
-		end
-	end
-	return false
-end
-
-local function getMoneyPartPosition(m)
-	if not m or not m.Parent then return nil end
-	if m:IsA("BasePart") then return m.Position end
-	if m:IsA("Model") then
-		local p = m.PrimaryPart or m:FindFirstChildWhichIsA("BasePart")
-		if p then return p.Position end
-	end
-	return nil
-end
-
-local function getMoneyPartCFrame(m)
-	if not m or not m.Parent then return nil end
-	if m:IsA("BasePart") then return m.CFrame end
-	if m:IsA("Model") then
-		if m.PrimaryPart then return m.PrimaryPart.CFrame end
-		local p = m:FindFirstChildWhichIsA("BasePart")
-		if p then return p.CFrame end
-	end
-	return nil
-end
-
-local function findVaultMoney(beforeSnapshot)
-	if stopGrabbing or isDroppingAtRegister then return nil end
-
+local function snapshotMoneyKeys()
+	local keys = {}
 	for obj, _ in pairs(trackedMoney) do
-		if obj and obj.Parent and obj:IsA("BasePart") and not (player.Character and obj:IsDescendantOf(player.Character)) then
-			if (obj.Position - VAULT_CF.Position).Magnitude < 75 then
-				if not beforeSnapshot or not beforeSnapshot[obj] then
-					return obj
-				end
-			end
-		end
+		keys[obj] = true
 	end
-
-	local nearest = nil
-	local bestDist = 75
-	for _, desc in ipairs(workspace:GetDescendants()) do
-		if isMoneyCandidate(desc) then
-			local pos = getMoneyPartPosition(desc)
-			if pos then
-				local d = (pos - VAULT_CF.Position).Magnitude
-				if d < bestDist then
-					bestDist = d
-					nearest = desc
-				end
-			end
-		end
-	end
-	return nearest
+	return keys
 end
 
-local function waitForVaultMoney(beforeSnapshot)
-	local deadline = os.clock() + 4.5
-	while autoFarmActive and not stopGrabbing and not isDroppingAtRegister do
-		local found = findVaultMoney(beforeSnapshot)
-		if found then
-			return found
-		end
-		if os.clock() > deadline then
-			for obj, _ in pairs(trackedMoney) do
-				if obj and obj.Parent and obj:IsA("BasePart") and not (player.Character and obj:IsDescendantOf(player.Character)) then
-					return obj
-				end
+local function waitForNewMoney(before)
+	while autoFarmActive do
+		for obj, _ in pairs(trackedMoney) do
+			if not before[obj] and obj and obj.Parent then
+				return obj
 			end
-			break
 		end
-		task.wait(0.2)
+		task.wait(0.1)
 	end
 	return nil
 end
 
-local function tapGuiButton(btn)
-	if not btn then return false end
-	local triggered = false
+local function safeClick(x, y)
 	pcall(function()
-		if safeFireSignal(btn.MouseButton1Click) then triggered = true end
-		if safeFireSignal(btn.Activated) then triggered = true end
-		if safeFireSignal(btn.MouseButton1Down) then triggered = true end
+		local vim = game:GetService("VirtualInputManager")
+		if vim then
+			vim:SendMouseButtonEvent(x, y, 0, true, game, 0)
+			task.wait(0.02)
+			vim:SendMouseButtonEvent(x, y, 0, false, game, 0)
+		end
 	end)
-	if VirtualInputManager then
-		pcall(function()
-			local pos = btn.AbsolutePosition
-			local size = btn.AbsoluteSize
-			if size.X > 0 and size.Y > 0 then
-				local x = pos.X + size.X / 2
-				local y = pos.Y + size.Y / 2
-				VirtualInputManager:SendMouseButtonEvent(x, y, 0, true, game, 0)
-				task.wait(0.05)
-				VirtualInputManager:SendMouseButtonEvent(x, y, 0, false, game, 0)
-				triggered = true
-			end
-		end)
-	end
-	return triggered
 end
 
-local function findGrabButton()
+local function findActionButton(keywords)
 	local roots = { player:FindFirstChild("PlayerGui"), getGuiParent() }
 	for _, root in ipairs(roots) do
 		if root then
 			for _, d in ipairs(root:GetDescendants()) do
-				if d ~= gui and not d:IsDescendantOf(gui) and d:IsA("GuiButton") and d.Visible then
-					if d:IsA("TextButton") then
-						local t = string.lower(d.Text or "")
-						if string.find(t, "grab") or string.find(t, "take") or string.find(t, "eat") or string.find(t, "mouth") or string.find(t, "collect") or string.find(t, "drop") or string.find(t, "place") then
+				if d ~= gui and d:IsA("GuiButton") and d.Visible and d.Active then
+					local txt = d:IsA("TextButton") and string.lower(d.Text or "") or ""
+					for _, kw in ipairs(keywords) do
+						if string.find(txt, kw) then
 							return d
 						end
-					elseif d:IsA("ImageButton") then
-						local n = string.lower(d.Name or "")
-						if string.find(n, "grab") or string.find(n, "take") or string.find(n, "mouth") or string.find(n, "action") or string.find(n, "drop") then
-							return d
-						end
+					end
+					if #keywords == 0 and d:IsA("ImageButton") then
+						return d
 					end
 				end
 			end
@@ -1574,225 +1410,502 @@ local function findGrabButton()
 	return nil
 end
 
+local function findGrabButton()
+	return findActionButton({ "grab", "take", "pickup", "pick up" }) or findActionButton({})
+end
+
+local function findDropButton()
+	return findActionButton({ "drop", "place", "put", "deposit", "release" })
+end
+
 local function isCashInMouth(moneyPart)
-	if moneyPart and not moneyPart.Parent then
-		return true
+	if not moneyPart or not moneyPart.Parent then
+		return false
 	end
-	local c, hrp = getCharacterRoot()
+	local c = getCharacter()
 	if not c then return false end
 
-	if moneyPart and moneyPart:IsDescendantOf(c) then
-		return true
-	end
-
-	local bp = player:FindFirstChild("Backpack")
-	if moneyPart and bp and moneyPart:IsDescendantOf(bp) then
+	if moneyPart:IsDescendantOf(c) then
 		return true
 	end
 
 	for _, desc in ipairs(c:GetDescendants()) do
-		if desc:IsA("BasePart") or desc:IsA("Tool") then
-			local n = string.lower(desc.Name)
-			if string.find(n, "money") or string.find(n, "cash") or string.find(n, "bill") or string.find(n, "stack") then
+		if desc:IsA("WeldConstraint") or desc:IsA("Weld") or desc:IsA("ManualWeld") or desc:IsA("Motor6D") then
+			if desc.Part0 == moneyPart or desc.Part1 == moneyPart then
 				return true
 			end
 		end
 	end
 
-	local head = c:FindFirstChild("Head") or hrp
-	local mPos = moneyPart and getMoneyPartPosition(moneyPart) or nil
-	if head and mPos then
-		local dist = (head.Position - mPos).Magnitude
-		if dist < 2.2 then
-			return true
+	for _, desc in ipairs(moneyPart:GetDescendants()) do
+		if desc:IsA("WeldConstraint") or desc:IsA("Weld") or desc:IsA("ManualWeld") then
+			if (desc.Part0 and desc.Part0:IsDescendantOf(c)) or (desc.Part1 and desc.Part1:IsDescendantOf(c)) then
+				return true
+			end
 		end
 	end
 
 	return false
 end
 
-local function fireInteractablesOn(target)
-	if not target then return false end
-	local fired = false
-
-	pcall(function()
-		local ctx = target:FindFirstChild("ContextAction")
-			or (target.Parent and target.Parent:FindFirstChild("ContextAction"))
-			or (target.Parent and target.Parent.Parent and target.Parent.Parent:FindFirstChild("ContextAction"))
-		if ctx and ctx:IsA("RemoteEvent") then
-			ctx:FireServer()
-			fired = true
-		end
-	end)
-	pcall(function()
-		local cd = target:FindFirstChildOfClass("ClickDetector")
-			or (target.Parent and target.Parent:FindFirstChildOfClass("ClickDetector"))
-		if cd and safeFireClickDetector(cd) then
-			fired = true
-		end
-	end)
-	pcall(function()
-		local prompt = target:FindFirstChildOfClass("ProximityPrompt")
-			or (target.Parent and target.Parent:FindFirstChildOfClass("ProximityPrompt"))
-		if prompt and prompt.Enabled and safeFireProximityPrompt(prompt) then
-			fired = true
-		end
-	end)
-
-	return fired
-end
-
 local function vaultAndTakeInMouth(beforeSnapshot)
-	stopGrabbing = false
-	isDroppingAtRegister = false
-
 	teleport(VAULT_CF)
-	task.wait(0.45)
-
-	local moneyPart = waitForVaultMoney(beforeSnapshot)
-	if not autoFarmActive or stopGrabbing then
+	local moneyPart = waitForNewMoney(beforeSnapshot)
+	if not moneyPart or not autoFarmActive then
 		return false
 	end
 
-	if moneyPart then
-		local mCf = getMoneyPartCFrame(moneyPart)
-		if mCf then
-			teleport(mCf)
-			task.wait(0.25)
-		end
-	end
+	teleport(moneyPart.CFrame + Vector3.new(0, 1.2, 0))
+	task.wait(0.3)
 
 	local attempts = 0
-	while autoFarmActive and not stopGrabbing and attempts < 28 do
-		attempts = attempts + 1
-		if moneyPart and moneyPart.Parent then
-			if isCashInMouth(moneyPart) then
-				break
-			end
-			local curCf = getMoneyPartCFrame(moneyPart)
-			if curCf then
-				teleport(curCf)
-			end
-			fireInteractablesOn(moneyPart)
-		else
-			if isCashInMouth(nil) then
-				break
-			end
-			moneyPart = findVaultMoney(nil)
-			if not moneyPart then
-				if attempts >= 4 then
-					break
-				end
-			end
+	while autoFarmActive and moneyPart.Parent and not isCashInMouth(moneyPart) do
+		attempts += 1
+		if attempts > 60 then
+			return false
 		end
+
+		teleport(moneyPart.CFrame + Vector3.new(0, 1.2, 0))
+		task.wait(0.1)
 
 		local grab = findGrabButton()
 		if grab then
-			tapGuiButton(grab)
-		elseif VirtualInputManager and camera then
-			pcall(function()
-				local vp = camera.ViewportSize
-				VirtualInputManager:SendMouseButtonEvent(vp.X / 2, vp.Y / 2, 0, true, game, 0)
-				task.wait(0.05)
-				VirtualInputManager:SendMouseButtonEvent(vp.X / 2, vp.Y / 2, 0, false, game, 0)
-			end)
+			local pos = grab.AbsolutePosition
+			local size = grab.AbsoluteSize
+			safeClick(pos.X + size.X / 2, pos.Y + size.Y / 2)
 		end
 
-		task.wait(0.28)
+		pcall(function()
+			local context = moneyPart:FindFirstChild("ContextAction") or (moneyPart.Parent and moneyPart.Parent:FindFirstChild("ContextAction"))
+			if context then context:FireServer() end
+		end)
+
+		pcall(function()
+			local prompt = moneyPart:FindFirstChildOfClass("ProximityPrompt") or (moneyPart.Parent and moneyPart.Parent:FindFirstChildOfClass("ProximityPrompt"))
+			if prompt and prompt.Enabled then
+				if typeof(fireproximityprompt) == "function" then
+					fireproximityprompt(prompt)
+				else
+					prompt:InputHoldBegin()
+					task.wait(0.1)
+					prompt:InputHoldEnd()
+				end
+			end
+		end)
+
+		task.wait(0.2)
 	end
 
-	if autoFarmActive and not stopGrabbing then
-		task.wait(0.3)
+	if autoFarmActive and isCashInMouth(moneyPart) then
+		task.wait(0.35)
 		return true
 	end
 
 	return false
 end
 
-local function registerAndDrop()
-	stopGrabbing = true
-	isDroppingAtRegister = true
+local function triggerDropOrRegister()
+	local dropBtn = findDropButton()
+	if dropBtn then
+		local pos = dropBtn.AbsolutePosition
+		local size = dropBtn.AbsoluteSize
+		safeClick(pos.X + size.X / 2, pos.Y + size.Y / 2)
+		return true
+	end
 
-	teleport(REGISTER_CF)
-	task.wait(0.35)
-
-	local clicked = false
+	local fired = false
 	pcall(function()
 		if workspace:FindFirstChild("Restaurant") and workspace.Restaurant:FindFirstChild("ATM") then
 			local ctx = workspace.Restaurant.ATM:FindFirstChild("ContextAction")
-			if ctx and ctx:IsA("RemoteEvent") then
+			if ctx then
 				ctx:FireServer()
-				clicked = true
+				fired = true
 			end
 		end
 	end)
 
-	if not clicked then
+	if not fired then
 		pcall(function()
 			for _, d in ipairs(workspace:GetDescendants()) do
-				if d:IsA("BasePart") and (d:FindFirstChild("ContextAction") or d:FindFirstChildOfClass("ClickDetector") or d:FindFirstChildOfClass("ProximityPrompt")) then
-					if (d.Position - REGISTER_CF.Position).Magnitude < 20 then
-						if fireInteractablesOn(d) then
-							clicked = true
-							break
-						end
+				if d:IsA("BasePart") and d:FindFirstChild("ContextAction") then
+					if (d.Position - REGISTER_CF.Position).Magnitude < 15 then
+						d.ContextAction:FireServer()
+						fired = true
+						break
 					end
 				end
 			end
 		end)
 	end
 
-	local actionBtn = findGrabButton()
-	if actionBtn then
-		tapGuiButton(actionBtn)
-	elseif not clicked and VirtualInputManager and camera then
-		pcall(function()
-			local vp = camera.ViewportSize
-			VirtualInputManager:SendMouseButtonEvent(vp.X / 2, vp.Y / 2, 0, true, game, 0)
-			task.wait(0.06)
-			VirtualInputManager:SendMouseButtonEvent(vp.X / 2, vp.Y / 2, 0, false, game, 0)
-		end)
+	if not fired then
+		local vp = camera and camera.ViewportSize or Vector2.new(1280, 720)
+		safeClick(vp.X / 2, vp.Y / 2)
 	end
 
-	task.wait(1)
-	isDroppingAtRegister = false
-	stopGrabbing = false
+	return true
 end
 
-local _, setAutoFarmState = makeToggle(autoFarmPage, "🌾 Auto Farm (Vault -> Mouth -> Register)", false, function(state)
+local function registerAndDrop()
+	teleport(REGISTER_CF)
+	task.wait(0.2)
+	if not autoFarmActive then return end
+	triggerDropOrRegister()
+end
+
+makeToggle(autoFarmPage, "🌾 Auto Farm (Vault -> Mouth -> Register)", false, function(state)
 	if state and not isPlayerRat() then
-		setAutoFarmState(false, false)
 		sendNotification("Not a Rat", "Morph into a rat first (Rat Zone tab) before starting Auto Farm.")
 		return
 	end
 
 	autoFarmActive = state
-	stopGrabbing = not state
-	isDroppingAtRegister = false
 	if not state then return end
 
 	task.spawn(function()
 		while autoFarmActive do
-			local before = {}
-			for obj, _ in pairs(trackedMoney) do
-				before[obj] = true
-			end
-
-			local readyToDrop = vaultAndTakeInMouth(before)
+			local before = snapshotMoneyKeys()
+			local inMouth = vaultAndTakeInMouth(before)
 			if not autoFarmActive then break end
 
-			if readyToDrop then
+			if inMouth then
 				registerAndDrop()
+				task.wait(0.15)
 			else
-				task.wait(0.5)
+				sendNotification("Auto Farm", "Could not get cash into mouth; retrying vault.")
+				task.wait(0.25)
 			end
 		end
-		stopGrabbing = true
-		isDroppingAtRegister = false
 		autoFarmActive = false
-		setAutoFarmState(false, false)
 	end)
 end)
+
+--------------------------------------------------
+-- CHRISTMAS SIZABLE CASH RATE CALCULATOR WINDOW
+--------------------------------------------------
+
+local function formatCash(amount)
+	local num = tonumber(amount) or 0
+	local sign = num < 0 and "-" or ""
+	local absNum = math.abs(num)
+	local formatted = tostring(math.floor(absNum + 0.5))
+	while true do
+		local replaced, k = string.gsub(formatted, "^(-?%d+)(%d%d%d)", "%1,%2")
+		formatted = replaced
+		if k == 0 then break end
+	end
+	return sign .. "$" .. formatted
+end
+
+local function detectCurrentCash()
+	local ls = player:FindFirstChild("leaderstats")
+	if ls then
+		for _, statName in ipairs({ "Cash", "Money", "Dollars", "Balance", "Coins", "Wallet" }) do
+			local valObj = ls:FindFirstChild(statName)
+			if valObj and (valObj:IsA("NumberValue") or valObj:IsA("IntValue")) then
+				return tonumber(valObj.Value) or 0, "leaderstats." .. statName
+			end
+		end
+		for _, child in ipairs(ls:GetChildren()) do
+			if child:IsA("NumberValue") or child:IsA("IntValue") then
+				return tonumber(child.Value) or 0, "leaderstats." .. child.Name
+			end
+		end
+	end
+
+	local activeMoneyParts = 0
+	for obj, _ in pairs(trackedMoney) do
+		if obj and obj.Parent then
+			activeMoneyParts += 1
+		end
+	end
+	return activeMoneyParts, "Workspace Money Nodes"
+end
+
+local calcWindow = Instance.new("Frame")
+calcWindow.Name = "ChristmasCashCalc"
+calcWindow.Size = UDim2.new(0, 310, 0, 255)
+calcWindow.Position = UDim2.new(0.5, 40, 0.5, -125)
+calcWindow.BackgroundColor3 = Color3.fromRGB(18, 13, 15)
+calcWindow.BackgroundTransparency = 0.05
+calcWindow.ClipsDescendants = true
+calcWindow.Visible = false
+calcWindow.ZIndex = 55
+calcWindow.Parent = gui
+
+Instance.new("UICorner", calcWindow).CornerRadius = UDim.new(0, 18)
+
+local calcStroke = Instance.new("UIStroke", calcWindow)
+calcStroke.Thickness = 2.2
+calcStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+
+local calcGrad = Instance.new("UIGradient", calcStroke)
+calcGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(235, 45, 60)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 215, 110)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(55, 205, 95))
+})
+
+local calcHeader = Instance.new("Frame")
+calcHeader.Size = UDim2.new(1, 0, 0, 38)
+calcHeader.BackgroundColor3 = Color3.fromRGB(38, 16, 20)
+calcHeader.BorderSizePixel = 0
+calcHeader.ZIndex = 56
+calcHeader.Parent = calcWindow
+
+local calcTitle = Instance.new("TextLabel")
+calcTitle.Size = UDim2.new(1, -44, 1, 0)
+calcTitle.Position = UDim2.new(0, 12, 0, 0)
+calcTitle.BackgroundTransparency = 1
+calcTitle.Text = "🎄 12-Cash Holiday Rate Calc ❄️"
+calcTitle.Font = Enum.Font.FredokaOne
+calcTitle.TextSize = 13
+calcTitle.TextColor3 = Color3.fromRGB(255, 244, 220)
+calcTitle.TextXAlignment = Enum.TextXAlignment.Left
+calcTitle.ZIndex = 57
+calcTitle.Parent = calcHeader
+
+local calcCloseBtn = Instance.new("TextButton")
+calcCloseBtn.Size = UDim2.new(0, 24, 0, 24)
+calcCloseBtn.Position = UDim2.new(1, -32, 0.5, -12)
+calcCloseBtn.BackgroundColor3 = COLORS.CloseActive
+calcCloseBtn.Text = "✕"
+calcCloseBtn.Font = Enum.Font.GothamBlack
+calcCloseBtn.TextSize = 11
+calcCloseBtn.TextColor3 = COLORS.TextLight
+calcCloseBtn.ZIndex = 58
+calcCloseBtn.Parent = calcHeader
+Instance.new("UICorner", calcCloseBtn).CornerRadius = UDim.new(1, 0)
+
+makeDraggable(calcWindow, calcHeader)
+
+local calcBody = Instance.new("Frame")
+calcBody.Size = UDim2.new(1, -20, 1, -56)
+calcBody.Position = UDim2.new(0, 10, 0, 44)
+calcBody.BackgroundTransparency = 1
+calcBody.ZIndex = 56
+calcBody.Parent = calcWindow
+
+local currentCashLabel = Instance.new("TextLabel")
+currentCashLabel.Size = UDim2.new(1, 0, 0, 22)
+currentCashLabel.Position = UDim2.new(0, 0, 0, 0)
+currentCashLabel.BackgroundTransparency = 1
+currentCashLabel.Text = "🎁 Current Money: $0"
+currentCashLabel.Font = Enum.Font.GothamBold
+currentCashLabel.TextSize = 12
+currentCashLabel.TextColor3 = COLORS.GlowAccent
+currentCashLabel.TextXAlignment = Enum.TextXAlignment.Left
+currentCashLabel.ZIndex = 57
+currentCashLabel.Parent = calcBody
+
+local ratePromptLabel = Instance.new("TextLabel")
+ratePromptLabel.Size = UDim2.new(1, 0, 0, 20)
+ratePromptLabel.Position = UDim2.new(0, 0, 0, 26)
+ratePromptLabel.BackgroundTransparency = 1
+ratePromptLabel.Text = "⏱️ Seconds to get 12 cash:"
+ratePromptLabel.Font = Enum.Font.GothamBold
+ratePromptLabel.TextSize = 11
+ratePromptLabel.TextColor3 = Color3.fromRGB(255, 215, 125)
+ratePromptLabel.TextXAlignment = Enum.TextXAlignment.Left
+ratePromptLabel.ZIndex = 57
+ratePromptLabel.Parent = calcBody
+
+local inputRow = Instance.new("Frame")
+inputRow.Size = UDim2.new(1, 0, 0, 32)
+inputRow.Position = UDim2.new(0, 0, 0, 48)
+inputRow.BackgroundTransparency = 1
+inputRow.ZIndex = 57
+inputRow.Parent = calcBody
+
+local minusSecBtn = Instance.new("TextButton")
+minusSecBtn.Size = UDim2.new(0, 32, 1, 0)
+minusSecBtn.Position = UDim2.new(0, 0, 0, 0)
+minusSecBtn.BackgroundColor3 = Color3.fromRGB(165, 35, 45)
+minusSecBtn.Text = "-"
+minusSecBtn.Font = Enum.Font.GothamBlack
+minusSecBtn.TextSize = 16
+minusSecBtn.TextColor3 = COLORS.TextLight
+minusSecBtn.ZIndex = 58
+minusSecBtn.Parent = inputRow
+Instance.new("UICorner", minusSecBtn).CornerRadius = UDim.new(0, 8)
+
+local secondsBox = Instance.new("TextBox")
+secondsBox.Size = UDim2.new(1, -76, 1, 0)
+secondsBox.Position = UDim2.new(0, 38, 0, 0)
+secondsBox.BackgroundColor3 = COLORS.InnerCard
+secondsBox.Text = "6"
+secondsBox.Font = Enum.Font.GothamBold
+secondsBox.TextSize = 13
+secondsBox.TextColor3 = COLORS.TextLight
+secondsBox.ZIndex = 58
+secondsBox.Parent = inputRow
+Instance.new("UICorner", secondsBox).CornerRadius = UDim.new(0, 8)
+
+local plusSecBtn = Instance.new("TextButton")
+plusSecBtn.Size = UDim2.new(0, 32, 1, 0)
+plusSecBtn.Position = UDim2.new(1, -32, 0, 0)
+plusSecBtn.BackgroundColor3 = Color3.fromRGB(45, 155, 75)
+plusSecBtn.Text = "+"
+plusSecBtn.Font = Enum.Font.GothamBlack
+plusSecBtn.TextSize = 16
+plusSecBtn.TextColor3 = COLORS.TextLight
+plusSecBtn.ZIndex = 58
+plusSecBtn.Parent = inputRow
+Instance.new("UICorner", plusSecBtn).CornerRadius = UDim.new(0, 8)
+
+local projectionLabel = Instance.new("TextLabel")
+projectionLabel.Size = UDim2.new(1, 0, 1, -92)
+projectionLabel.Position = UDim2.new(0, 0, 0, 88)
+projectionLabel.BackgroundColor3 = COLORS.InnerCard
+projectionLabel.BackgroundTransparency = 0.2
+projectionLabel.Text = ""
+projectionLabel.Font = Enum.Font.GothamMedium
+projectionLabel.TextSize = 11
+projectionLabel.TextColor3 = COLORS.TextLight
+projectionLabel.TextWrapped = true
+projectionLabel.TextXAlignment = Enum.TextXAlignment.Left
+projectionLabel.TextYAlignment = Enum.TextYAlignment.Top
+projectionLabel.ZIndex = 57
+projectionLabel.Parent = calcBody
+Instance.new("UICorner", projectionLabel).CornerRadius = UDim.new(0, 10)
+
+local projPad = Instance.new("UIPadding", projectionLabel)
+projPad.PaddingTop = UDim.new(0, 8)
+projPad.PaddingBottom = UDim.new(0, 8)
+projPad.PaddingLeft = UDim.new(0, 10)
+projPad.PaddingRight = UDim.new(0, 10)
+
+local desiredSecondsPer12 = 6
+
+local function refreshCashCalculator()
+	local cashVal, sourceName = detectCurrentCash()
+	local secs = tonumber(desiredSecondsPer12)
+	if not secs or secs <= 0 then
+		secs = 6
+	end
+
+	local cyclesPerMin = 60 / secs
+	local cashPerMin = cyclesPerMin * 12
+	local cashPerHour = cashPerMin * 60
+	local elapsedMins = math.max((os.time() - startTime) / 60, 0)
+	local estSessionEarned = elapsedMins * cashPerMin
+
+	currentCashLabel.Text = "🎁 Current Money: " .. formatCash(cashVal) .. " (" .. sourceName .. ")"
+	projectionLabel.Text = string.format(
+		"🎅 Rate: 12 cash every %.1fs (%.2f cash/s)\n" ..
+		"🎄 Per Minute: +%s\n" ..
+		"⭐ Per Hour: +%s\n" ..
+		"❄️ Est. This Session: +%s",
+		secs,
+		12 / secs,
+		formatCash(cashPerMin),
+		formatCash(cashPerHour),
+		formatCash(estSessionEarned)
+	)
+end
+
+secondsBox:GetPropertyChangedSignal("Text"):Connect(function()
+	local parsed = tonumber(secondsBox.Text)
+	if parsed and parsed > 0 then
+		desiredSecondsPer12 = math.clamp(parsed, 0.1, 3600)
+		refreshCashCalculator()
+	end
+end)
+
+minusSecBtn.MouseButton1Click:Connect(function()
+	playSound(12221967, 0.35)
+	desiredSecondsPer12 = math.max(0.5, math.round((desiredSecondsPer12 - 0.5) * 10) / 10)
+	secondsBox.Text = tostring(desiredSecondsPer12)
+	refreshCashCalculator()
+end)
+
+plusSecBtn.MouseButton1Click:Connect(function()
+	playSound(12221967, 0.35)
+	desiredSecondsPer12 = math.min(600, math.round((desiredSecondsPer12 + 0.5) * 10) / 10)
+	secondsBox.Text = tostring(desiredSecondsPer12)
+	refreshCashCalculator()
+end)
+
+local resizeHandle = Instance.new("TextButton")
+resizeHandle.Size = UDim2.new(0, 22, 0, 22)
+resizeHandle.Position = UDim2.new(1, -22, 1, -22)
+resizeHandle.BackgroundColor3 = Color3.fromRGB(220, 50, 60)
+resizeHandle.Text = "◢"
+resizeHandle.Font = Enum.Font.GothamBlack
+resizeHandle.TextSize = 11
+resizeHandle.TextColor3 = Color3.fromRGB(255, 235, 160)
+resizeHandle.ZIndex = 62
+resizeHandle.Parent = calcWindow
+Instance.new("UICorner", resizeHandle).CornerRadius = UDim.new(0, 6)
+
+local resizing = false
+local resizeStartPos = nil
+local resizeStartSize = nil
+
+resizeHandle.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		resizing = true
+		resizeStartPos = input.Position
+		resizeStartSize = calcWindow.Size
+	end
+end)
+
+UIS.InputChanged:Connect(function(input)
+	if resizing and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+		local delta = input.Position - resizeStartPos
+		local newW = math.clamp(resizeStartSize.X.Offset + delta.X, 240, 520)
+		local newH = math.clamp(resizeStartSize.Y.Offset + delta.Y, 200, 420)
+		calcWindow.Size = UDim2.new(0, newW, 0, newH)
+	end
+end)
+
+UIS.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		resizing = false
+	end
+end)
+
+local function setCalcWindowVisible(show)
+	if show then
+		refreshCashCalculator()
+		calcWindow.Visible = true
+		calcWindow.Size = UDim2.new(0, 220, 0, 175)
+		TweenService:Create(calcWindow, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			Size = UDim2.new(0, 310, 0, 255)
+		}):Play()
+	else
+		local shrink = TweenService:Create(calcWindow, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+			Size = UDim2.new(0, 220, 0, 175)
+		})
+		shrink:Play()
+		shrink.Completed:Connect(function()
+			if not calcWindow.Visible then return end
+			calcWindow.Visible = false
+			calcWindow.Size = UDim2.new(0, 310, 0, 255)
+		end)
+	end
+end
+
+calcCloseBtn.MouseButton1Click:Connect(function()
+	playSound(12221967, 0.4)
+	setCalcWindowVisible(false)
+end)
+
+makeButton(autoFarmPage, "📊 Cash Rate Calc", function()
+	setCalcWindowVisible(not calcWindow.Visible)
+end)
+
+task.spawn(function()
+	while gui and gui.Parent and task.wait(0.75) do
+		if calcWindow.Visible then
+			refreshCashCalculator()
+		end
+	end
+end)
+
+--------------------------------------------------
+-- LOADER START + FUN + RECIPES + SERVER + CREDITS
+--------------------------------------------------
 
 local stages = {
 	{0.20, "Loading UI Matrices..."},
@@ -1814,6 +1927,11 @@ task.spawn(function()
 	fadeOut.Completed:Connect(function()
 		if loader.Parent then loader:Destroy() end
 		main.Visible = true
+		if setToggleButtonVisible then
+			setToggleButtonVisible(false)
+		elseif openButton then
+			openButton.Visible = false
+		end
 		sendNotification("Welcome Back!", "Have fun using WinterHub today.")
 	end)
 end)
@@ -1833,7 +1951,7 @@ spinBtn.MouseButton1Click:Connect(function()
 	spinBtn.Text = spinning and "🌀 Spin Bot Engine: ACTIVATED" or "🌀 Spin Bot Engine: STANDBY"
 	spinBtn.TextColor3 = spinning and COLORS.GlowSecondary or COLORS.TextLight
 
-	local _, hrp = getCharacterRoot()
+	local hrp = getHRP()
 	if not hrp then return end
 
 	if spinning then
@@ -1856,9 +1974,7 @@ spinBtn.MouseButton1Click:Connect(function()
 		end)
 	else
 		local motor = hrp:FindFirstChild("HubSpinMotor")
-		if motor then
-			motor:Destroy()
-		end
+		if motor then motor:Destroy() end
 	end
 end)
 
@@ -1954,54 +2070,210 @@ local function createDevProfile(username, subtitle, description, customColor)
 	img.Position = UDim2.new(0, 15, 0, 15)
 	img.BackgroundColor3 = COLORS.GlassMain
 	img.ZIndex = 5
-	img.Parent = devCard
-	Instance.new("UICorner", img).CornerRadius = UDim.new(1, 0)
 	pcall(function()
-		local userId = Players:GetUserIdFromNameAsync(username)
-		if userId then
-			img.Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(userId) .. "&w=150&h=150"
-		end
+		local userId = Players:GetUserIdFromNameAsync(username) or 1
+		img.Image = "rbxthumb://type=AvatarHeadShot&id=" .. userId .. "&w=150&h=150"
 	end)
+	img.Parent = devCard
+	Instance.new("UICorner", img).CornerRadius = UDim.new(0, 8)
 
-	local uLabel = Instance.new("TextLabel")
-	uLabel.Size = UDim2.new(1, -100, 0, 22)
-	uLabel.Position = UDim2.new(0, 92, 0, 14)
-	uLabel.BackgroundTransparency = 1
-	uLabel.Text = username .. "  •  " .. subtitle
-	uLabel.Font = Enum.Font.GothamBold
-	uLabel.TextSize = 12
-	uLabel.TextColor3 = customColor or COLORS.TextLight
-	uLabel.TextXAlignment = Enum.TextXAlignment.Left
-	uLabel.ZIndex = 5
-	uLabel.Parent = devCard
+	local nameLabel = Instance.new("TextLabel")
+	nameLabel.Size = UDim2.new(1, -100, 0, 22)
+	nameLabel.Position = UDim2.new(0, 95, 0, 12)
+	nameLabel.BackgroundTransparency = 1
+	nameLabel.Text = username .. " (" .. subtitle .. ")"
+	nameLabel.Font = Enum.Font.FredokaOne
+	nameLabel.TextSize = 13
+	nameLabel.TextColor3 = customColor or COLORS.GlowSecondary
+	nameLabel.TextXAlignment = Enum.TextXAlignment.Left
+	nameLabel.ZIndex = 5
+	nameLabel.Parent = devCard
 
-	local dLabel = Instance.new("TextLabel")
-	dLabel.Size = UDim2.new(1, -100, 0, 46)
-	dLabel.Position = UDim2.new(0, 92, 0, 36)
-	dLabel.BackgroundTransparency = 1
-	dLabel.Text = description
-	dLabel.Font = Enum.Font.GothamMedium
-	dLabel.TextSize = 11
-	dLabel.TextColor3 = COLORS.TextDim
-	dLabel.TextXAlignment = Enum.TextXAlignment.Left
-	dLabel.TextWrapped = true
-	dLabel.ZIndex = 5
-	dLabel.Parent = devCard
+	local descLabel = Instance.new("TextLabel")
+	descLabel.Size = UDim2.new(1, -100, 0, 45)
+	descLabel.Position = UDim2.new(0, 95, 0, 34)
+	descLabel.BackgroundTransparency = 1
+	descLabel.Text = description
+	descLabel.Font = Enum.Font.GothamMedium
+	descLabel.TextSize = 11
+	descLabel.TextColor3 = COLORS.TextLight
+	descLabel.TextWrapped = true
+	descLabel.TextXAlignment = Enum.TextXAlignment.Left
+	descLabel.TextYAlignment = Enum.TextYAlignment.Top
+	descLabel.ZIndex = 5
+	descLabel.Parent = devCard
 end
 
-createDevProfile("reziiscrazyacc7", "Lead Developer", "WinterHub Noel V11 architecture, UI scaling, and Auto Farm V4.", COLORS.GlowAccent)
-createDevProfile("t555uuse", "Executive Collaborator", "Testing, gameplay routing, and feedback loops.", COLORS.GlowSecondary)
+createDevProfile("jshehdhdhdhs_1", "Project Owner / Creator", "Main developer and supervisor behind the WinterHub framework.", Color3.fromRGB(255, 215, 120))
+createDevProfile(player.Name, "Lead Systems Architect", "Managing custom UI systems and layout adjustments.")
+createDevProfile("t555uuse", "Executive Assistant", "Helped optimize validation workflows and design checks.")
+createDevProfile("loxsrob", "Master Operator", "Asset contributor and infrastructure support lead.")
 
-local extraNote = Instance.new("TextLabel")
-extraNote.Size = UDim2.new(1, 0, 0, 56)
-extraNote.BackgroundColor3 = COLORS.InnerCard
-extraNote.BackgroundTransparency = 0.15
-extraNote.Text = "📂 Custom Scripts & Extra Modules\nMore community modules and holiday extensions are loaded dynamically in WinterHub."
-extraNote.Font = Enum.Font.GothamMedium
-extraNote.TextSize = 11
-extraNote.TextColor3 = COLORS.TextDim
-extraNote.TextWrapped = true
-extraNote.ZIndex = 4
-extraNote.Parent = customScriptsPage
-Instance.new("UICorner", extraNote).CornerRadius = UDim.new(0, 12)
-print("[WinterHub V11] Delta-safe script loaded successfully.")
+local scriptCard = Instance.new("Frame")
+scriptCard.Size = UDim2.new(1, 0, 0, 90)
+scriptCard.BackgroundColor3 = COLORS.InnerCard
+scriptCard.BackgroundTransparency = 0.15
+scriptCard.ZIndex = 4
+scriptCard.Parent = customScriptsPage
+Instance.new("UICorner", scriptCard).CornerRadius = UDim.new(0, 12)
+
+local sCardStroke = Instance.new("UIStroke", scriptCard)
+sCardStroke.Color = COLORS.GlassBorder
+sCardStroke.Thickness = 1.2
+
+local gameImg = Instance.new("ImageLabel")
+gameImg.Size = UDim2.new(0, 70, 0, 70)
+gameImg.Position = UDim2.new(0, 10, 0, 10)
+gameImg.BackgroundColor3 = COLORS.GlassMain
+gameImg.Image = "rbxassetid://4913501704"
+gameImg.ZIndex = 5
+gameImg.Parent = scriptCard
+Instance.new("UICorner", gameImg).CornerRadius = UDim.new(0, 8)
+
+local sTitle = Instance.new("TextLabel")
+sTitle.Size = UDim2.new(1, -95, 0, 22)
+sTitle.Position = UDim2.new(0, 95, 0, 12)
+sTitle.BackgroundTransparency = 1
+sTitle.Text = "🚨 Prison Life Script Launcher"
+sTitle.Font = Enum.Font.GothamBold
+sTitle.TextSize = 14
+sTitle.TextColor3 = COLORS.GlowAccent
+sTitle.TextXAlignment = Enum.TextXAlignment.Left
+sTitle.ZIndex = 5
+sTitle.Parent = scriptCard
+
+local sDesc = Instance.new("TextLabel")
+sDesc.Size = UDim2.new(1, -95, 0, 45)
+sDesc.Position = UDim2.new(0, 95, 0, 34)
+sDesc.BackgroundTransparency = 1
+sDesc.Text = "Interested in running our custom cheat layout for Prison Life? Message us directly to receive your private execution package script link!"
+sDesc.Font = Enum.Font.GothamMedium
+sDesc.TextSize = 11
+sDesc.TextColor3 = COLORS.TextLight
+sDesc.TextWrapped = true
+sDesc.TextXAlignment = Enum.TextXAlignment.Left
+sDesc.TextYAlignment = Enum.TextYAlignment.Top
+sDesc.ZIndex = 5
+sDesc.Parent = scriptCard
+
+--------------------------------------------------
+-- FESTIVE CHRISTMAS TOP TOGGLE BUTTON + ANIMATIONS
+--------------------------------------------------
+
+openButton = Instance.new("TextButton")
+openButton.Name = "WinterHubReopenBtn"
+openButton.Size = UDim2.new(0, 224, 0, 52)
+openButton.Position = UDim2.new(0.5, -112, 0, 44)
+openButton.BackgroundColor3 = Color3.fromRGB(22, 16, 18)
+openButton.BackgroundTransparency = 0.05
+openButton.Text = ""
+openButton.Visible = false
+openButton.ZIndex = 60
+openButton.Parent = gui
+
+Instance.new("UICorner", openButton).CornerRadius = UDim.new(0, 15)
+
+local toggleScale = Instance.new("UIScale", openButton)
+toggleScale.Scale = 1
+
+local buttonStroke = Instance.new("UIStroke", openButton)
+buttonStroke.Thickness = 2.4
+buttonStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+
+local btnGradient = Instance.new("UIGradient", buttonStroke)
+btnGradient.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(235, 45, 60)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 215, 100)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(50, 205, 95))
+})
+
+local bgFestiveGrad = Instance.new("UIGradient", openButton)
+bgFestiveGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(80, 16, 22)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(24, 20, 24)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(16, 66, 32))
+})
+
+task.spawn(function()
+	local offset = 0
+	while gui and gui.Parent and task.wait(0.05) do
+		offset = (offset + 0.02) % 1
+		btnGradient.Offset = Vector2.new(offset - 0.5, 0)
+	end
+end)
+
+local leftEmojiLabel = Instance.new("TextLabel")
+leftEmojiLabel.Size = UDim2.new(0, 34, 1, 0)
+leftEmojiLabel.Position = UDim2.new(0, 12, 0, 0)
+leftEmojiLabel.BackgroundTransparency = 1
+leftEmojiLabel.Text = "🎄"
+leftEmojiLabel.Font = Enum.Font.FredokaOne
+leftEmojiLabel.TextSize = 23
+leftEmojiLabel.TextColor3 = COLORS.TextLight
+leftEmojiLabel.TextXAlignment = Enum.TextXAlignment.Left
+leftEmojiLabel.ZIndex = 61
+leftEmojiLabel.Parent = openButton
+
+local hubTitleLabel = Instance.new("TextLabel")
+hubTitleLabel.Size = UDim2.new(1, -82, 1, 0)
+hubTitleLabel.Position = UDim2.new(0, 44, 0, 0)
+hubTitleLabel.BackgroundTransparency = 1
+hubTitleLabel.Text = "WinterHub"
+hubTitleLabel.Font = Enum.Font.FredokaOne
+hubTitleLabel.TextSize = 16
+hubTitleLabel.TextColor3 = Color3.fromRGB(255, 245, 225)
+hubTitleLabel.TextXAlignment = Enum.TextXAlignment.Center
+hubTitleLabel.ZIndex = 61
+hubTitleLabel.Parent = openButton
+
+local rightEmojiLabel = Instance.new("TextLabel")
+rightEmojiLabel.Size = UDim2.new(0, 34, 1, 0)
+rightEmojiLabel.Position = UDim2.new(1, -46, 0, 0)
+rightEmojiLabel.BackgroundTransparency = 1
+rightEmojiLabel.Text = "❄️"
+rightEmojiLabel.Font = Enum.Font.FredokaOne
+rightEmojiLabel.TextSize = 21
+rightEmojiLabel.TextColor3 = COLORS.TextLight
+rightEmojiLabel.TextXAlignment = Enum.TextXAlignment.Right
+rightEmojiLabel.ZIndex = 61
+rightEmojiLabel.Parent = openButton
+
+setToggleButtonVisible = function(show)
+	if not openButton then return end
+	if show then
+		openButton.Visible = true
+		toggleScale.Scale = 0.55
+		TweenService:Create(toggleScale, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			Scale = 1
+		}):Play()
+	else
+		local shrink = TweenService:Create(toggleScale, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+			Scale = 0.65
+		})
+		shrink:Play()
+		shrink.Completed:Connect(function()
+			if openButton and not main.Visible then return end
+			if openButton then
+				openButton.Visible = false
+				toggleScale.Scale = 1
+			end
+		end)
+	end
+end
+
+makeDraggable(openButton, openButton)
+
+openButton.MouseButton1Click:Connect(function()
+	playSound(911342077, 0.45)
+	setToggleButtonVisible(false)
+	main.Visible = true
+	uiScale.Scale = 0.85
+	refreshScale()
+	local targetScale = uiScale.Scale
+	uiScale.Scale = targetScale * 0.88
+	TweenService:Create(uiScale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+		Scale = targetScale
+	}):Play()
+end)
+
+print("[WinterHub V11] Loaded cleanly for Delta.")

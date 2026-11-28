@@ -773,13 +773,19 @@ local function makeToggle(parent, text, default, callback)
 	Instance.new("UICorner", switch).CornerRadius = UDim.new(0, 12)
 
 	local active = default
+	local function setState(newState, fireCb)
+		active = not not newState
+		TweenService:Create(switch, TweenInfo.new(0.2), {BackgroundColor3 = active and COLORS.GlowAccent or COLORS.GlassMain}):Play()
+		if fireCb then
+			pcall(callback, active)
+		end
+	end
+
 	switch.MouseButton1Click:Connect(function()
 		playSound(12221967, 0.4)
-		active = not active
-		TweenService:Create(switch, TweenInfo.new(0.2), {BackgroundColor3 = active and COLORS.GlowAccent or COLORS.GlassMain}):Play()
-		pcall(callback, active)
+		setState(not active, true)
 	end)
-	return toggleFrame
+	return toggleFrame, setState
 end
 
 local function makeSlider(parent, text, min, max, default, callback)
@@ -831,7 +837,7 @@ local function makeSlider(parent, text, min, max, default, callback)
 	trigger.Parent = track
 
 	local function updateSlider(input)
-		local fraction = math.clamp((input.Position.X - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
+		local fraction = math.clamp((input.Position.X - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1), 0, 1)
 		fill.Size = UDim2.new(fraction, 0, 1, 0)
 		local value = math.round(min + (fraction * (max - min)))
 		label.Text = text .. ": " .. value
@@ -1076,7 +1082,7 @@ local function fireOrderButton(buttonName)
 			end
 		end
 	end)
-end)
+end
 
 local activeSupplyLoop = false
 makeToggle(spammerPage, "📦 Auto-Order Burger Buns", false, function(state)
@@ -1425,7 +1431,6 @@ local isDroppingAtRegister = false
 local function isPlayerRat()
 	local c, hrp = getCharacterRoot()
 	if not c or not hrp then return false end
-	-- If rat morph is present or model/hitbox is small, allow rat mode
 	for _, desc in ipairs(c:GetDescendants()) do
 		local n = string.lower(desc.Name)
 		if string.find(n, "rat") or string.find(n, "rodent") or string.find(n, "tail") or string.find(n, "snout") then
@@ -1637,7 +1642,6 @@ local function fireInteractablesOn(target)
 	return fired
 end
 
--- Step 1: Teleport to vault, grab money until in mouth, and stay at vault until picked up
 local function vaultAndTakeInMouth(beforeSnapshot)
 	stopGrabbing = false
 	isDroppingAtRegister = false
@@ -1671,13 +1675,11 @@ local function vaultAndTakeInMouth(beforeSnapshot)
 			end
 			fireInteractablesOn(moneyPart)
 		else
-			-- Either picked up or despawned; check if cash is now held
 			if isCashInMouth(nil) then
 				break
 			end
 			moneyPart = findVaultMoney(nil)
 			if not moneyPart then
-				-- If we already tried grabbing at vault, proceed to register drop fallback
 				if attempts >= 4 then
 					break
 				end
@@ -1707,7 +1709,6 @@ local function vaultAndTakeInMouth(beforeSnapshot)
 	return false
 end
 
--- Step 2: Once in mouth -> teleport to register -> cancel grab -> click button to drop -> wait 1s -> loop
 local function registerAndDrop()
 	stopGrabbing = true
 	isDroppingAtRegister = true
@@ -1739,7 +1740,7 @@ local function registerAndDrop()
 				end
 			end
 		end)
-	end)
+	end
 
 	local actionBtn = findGrabButton()
 	if actionBtn then
@@ -1758,8 +1759,9 @@ local function registerAndDrop()
 	stopGrabbing = false
 end
 
-makeToggle(autoFarmPage, "🌾 Auto Farm (Vault -> Mouth -> Register)", false, function(state)
+local _, setAutoFarmState = makeToggle(autoFarmPage, "🌾 Auto Farm (Vault -> Mouth -> Register)", false, function(state)
 	if state and not isPlayerRat() then
+		setAutoFarmState(false, false)
 		sendNotification("Not a Rat", "Morph into a rat first (Rat Zone tab) before starting Auto Farm.")
 		return
 	end
@@ -1788,6 +1790,7 @@ makeToggle(autoFarmPage, "🌾 Auto Farm (Vault -> Mouth -> Register)", false, f
 		stopGrabbing = true
 		isDroppingAtRegister = false
 		autoFarmActive = false
+		setAutoFarmState(false, false)
 	end)
 end)
 
@@ -1830,7 +1833,7 @@ spinBtn.MouseButton1Click:Connect(function()
 	spinBtn.Text = spinning and "🌀 Spin Bot Engine: ACTIVATED" or "🌀 Spin Bot Engine: STANDBY"
 	spinBtn.TextColor3 = spinning and COLORS.GlowSecondary or COLORS.TextLight
 
-	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	local _, hrp = getCharacterRoot()
 	if not hrp then return end
 
 	if spinning then
@@ -1874,7 +1877,7 @@ local function createFoodCard(name, details, imageAssetId)
 	img.BackgroundColor3 = COLORS.GlassMain
 	img.Image = imageAssetId
 	img.ZIndex = 5
-	tLabel.Parent = card
+	img.Parent = card
 	Instance.new("UICorner", img).CornerRadius = UDim.new(0, 6)
 
 	local tLabel = Instance.new("TextLabel")
@@ -1954,7 +1957,10 @@ local function createDevProfile(username, subtitle, description, customColor)
 	img.Parent = devCard
 	Instance.new("UICorner", img).CornerRadius = UDim.new(1, 0)
 	pcall(function()
-		img.Image = "rbxthumb://type=AvatarHeadShot&username=" .. username .. "&w=150&h=150"
+		local userId = Players:GetUserIdFromNameAsync(username)
+		if userId then
+			img.Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(userId) .. "&w=150&h=150"
+		end
 	end)
 
 	local uLabel = Instance.new("TextLabel")

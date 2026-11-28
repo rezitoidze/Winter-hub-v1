@@ -548,7 +548,7 @@ pHandle.Font = Enum.Font.GothamMedium
 pHandle.TextSize = 9
 pHandle.TextColor3 = COLORS.TextDim
 pHandle.TextXAlignment = Enum.TextXAlignment.Left
-pHandle.ZIndex = 15
+pUser.ZIndex = 15
 pHandle.Parent = profileCard
 
 local pTimer = Instance.new("TextLabel")
@@ -1331,6 +1331,7 @@ local REGISTER_CF = CFrame.new(
 )
 
 local RAT_HITBOX_THRESHOLD_XY = 2.5
+local MOUTH_TIMEOUT_SECONDS = 7.4
 local autoFarmActive = false
 
 local function isPlayerRat()
@@ -1351,8 +1352,8 @@ local function snapshotMoneyKeys()
 	return keys
 end
 
-local function waitForNewMoney(before)
-	while autoFarmActive do
+local function waitForNewMoney(before, deadline)
+	while autoFarmActive and os.clock() < deadline do
 		for obj, _ in pairs(trackedMoney) do
 			if not before[obj] and obj and obj.Parent then
 				return obj
@@ -1435,19 +1436,20 @@ local function isCashInMouth(moneyPart)
 end
 
 local function vaultAndTakeInMouth(beforeSnapshot)
+	local deadline = os.clock() + MOUTH_TIMEOUT_SECONDS
 	teleport(VAULT_CF)
-	local moneyPart = waitForNewMoney(beforeSnapshot)
+	local moneyPart = waitForNewMoney(beforeSnapshot, deadline)
 	if not moneyPart or not autoFarmActive then
+		teleport(VAULT_CF)
 		return false
 	end
 
 	teleport(moneyPart.CFrame + Vector3.new(0, 1.2, 0))
-	task.wait(0.3)
+	task.wait(0.25)
 
-	local attempts = 0
 	while autoFarmActive and moneyPart.Parent and not isCashInMouth(moneyPart) do
-		attempts += 1
-		if attempts > 60 then
+		if os.clock() >= deadline then
+			teleport(VAULT_CF)
 			return false
 		end
 
@@ -1479,7 +1481,7 @@ local function vaultAndTakeInMouth(beforeSnapshot)
 			end
 		end)
 
-		task.wait(0.2)
+		task.wait(0.15)
 	end
 
 	if autoFarmActive and isCashInMouth(moneyPart) then
@@ -1487,6 +1489,7 @@ local function vaultAndTakeInMouth(beforeSnapshot)
 		return true
 	end
 
+	teleport(VAULT_CF)
 	return false
 end
 
@@ -1558,8 +1561,8 @@ makeToggle(autoFarmPage, "🌾 Auto Farm (Vault -> Mouth -> Register)", false, f
 				registerAndDrop()
 				task.wait(0.15)
 			else
-				sendNotification("Auto Farm", "Could not get cash into mouth; retrying vault.")
-				task.wait(0.25)
+				teleport(VAULT_CF)
+				task.wait(0.2)
 			end
 		end
 		autoFarmActive = false
@@ -2247,4 +2250,4 @@ openButton.MouseButton1Click:Connect(function()
 	}):Play()
 end)
 
-print("[WinterHub V11] Loaded cleanly with ❄ tabs, higher toggle button, and click sound 72826565018765.")
+print("[WinterHub V11] Loaded cleanly with 7.4s vault reset timeout on Auto Farm.")

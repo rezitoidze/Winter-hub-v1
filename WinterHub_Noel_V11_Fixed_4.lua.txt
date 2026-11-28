@@ -1581,7 +1581,7 @@ makeToggle(autoFarmPage, "🌾 Auto Farm (Vault -> Mouth -> Register)", false, f
 end)
 
 --------------------------------------------------
--- CHRISTMAS SIZABLE CASH-ONLY CALCULATOR WINDOW
+-- CHRISTMAS SIZABLE CASH RATE CALCULATOR WINDOW
 --------------------------------------------------
 
 local function formatCash(amount)
@@ -1597,69 +1597,35 @@ local function formatCash(amount)
 	return sign .. "$" .. formatted
 end
 
-local function parseNumberFromText(txt)
-	if type(txt) ~= "string" then return nil end
-	local cleaned = string.gsub(txt, "[,%s$]", "")
-	local num = tonumber(cleaned)
-	if num then return num end
-	local match = string.match(txt, "%$%s*([%d,]+%.?%d*)")
-	if match then
-		return tonumber(string.gsub(match, ",", ""))
-	end
-	return nil
-end
-
 local function detectCurrentCash()
-	-- 1. Check leaderstats first
 	local ls = player:FindFirstChild("leaderstats")
 	if ls then
-		for _, statName in ipairs({ "Cash", "Money", "Dollars", "Balance", "Coins", "Wallet", "Bank" }) do
+		for _, statName in ipairs({ "Cash", "Money", "Dollars", "Balance", "Coins", "Wallet" }) do
 			local valObj = ls:FindFirstChild(statName)
 			if valObj and (valObj:IsA("NumberValue") or valObj:IsA("IntValue")) then
-				return tonumber(valObj.Value) or 0
+				return tonumber(valObj.Value) or 0, "leaderstats." .. statName
 			end
 		end
 		for _, child in ipairs(ls:GetChildren()) do
 			if child:IsA("NumberValue") or child:IsA("IntValue") then
-				return tonumber(child.Value) or 0
+				return tonumber(child.Value) or 0, "leaderstats." .. child.Name
 			end
 		end
 	end
 
-	-- 2. Check other NumberValue / IntValue objects under player
-	for _, desc in ipairs(player:GetDescendants()) do
-		if (desc:IsA("NumberValue") or desc:IsA("IntValue")) and not desc:IsDescendantOf(gui) then
-			local lname = string.lower(desc.Name)
-			if string.find(lname, "cash") or string.find(lname, "money") or string.find(lname, "bal") or string.find(lname, "dollar") then
-				return tonumber(desc.Value) or 0
-			end
+	local activeMoneyParts = 0
+	for obj, _ in pairs(trackedMoney) do
+		if obj and obj.Parent then
+			activeMoneyParts += 1
 		end
 	end
-
-	-- 3. Check HUD labels in PlayerGui for cash/money displays
-	local pGui = player:FindFirstChild("PlayerGui")
-	if pGui then
-		for _, desc in ipairs(pGui:GetDescendants()) do
-			if not desc:IsDescendantOf(gui) and (desc:IsA("TextLabel") or desc:IsA("TextButton")) and desc.Visible then
-				local oname = string.lower(desc.Name)
-				local pname = desc.Parent and string.lower(desc.Parent.Name) or ""
-				if string.find(oname, "cash") or string.find(oname, "money") or string.find(pname, "cash") or string.find(pname, "money") then
-					local parsed = parseNumberFromText(desc.Text)
-					if parsed then
-						return parsed
-					end
-				end
-			end
-		end
-	end
-
-	return 0
+	return activeMoneyParts, "Workspace Money Nodes"
 end
 
 local calcWindow = Instance.new("Frame")
 calcWindow.Name = "ChristmasCashCalc"
-calcWindow.Size = UDim2.new(0, 290, 0, 225)
-calcWindow.Position = UDim2.new(0.5, 40, 0.5, -110)
+calcWindow.Size = UDim2.new(0, 310, 0, 255)
+calcWindow.Position = UDim2.new(0.5, 40, 0.5, -125)
 calcWindow.BackgroundColor3 = Color3.fromRGB(18, 13, 15)
 calcWindow.BackgroundTransparency = 0.05
 calcWindow.ClipsDescendants = true
@@ -1681,19 +1647,19 @@ calcGrad.Color = ColorSequence.new({
 })
 
 local calcHeader = Instance.new("Frame")
-calcHeader.Size = UDim2.new(1, 0, 0, 36)
+calcHeader.Size = UDim2.new(1, 0, 0, 38)
 calcHeader.BackgroundColor3 = Color3.fromRGB(38, 16, 20)
 calcHeader.BorderSizePixel = 0
 calcHeader.ZIndex = 56
 calcHeader.Parent = calcWindow
 
 local calcTitle = Instance.new("TextLabel")
-calcTitle.Size = UDim2.new(1, -40, 1, 0)
+calcTitle.Size = UDim2.new(1, -44, 1, 0)
 calcTitle.Position = UDim2.new(0, 12, 0, 0)
 calcTitle.BackgroundTransparency = 1
-calcTitle.Text = "🎄 Cash Counter ❄️"
+calcTitle.Text = "🎄 12-Cash Holiday Rate Calc ❄️"
 calcTitle.Font = Enum.Font.FredokaOne
-calcTitle.TextSize = 14
+calcTitle.TextSize = 13
 calcTitle.TextColor3 = Color3.fromRGB(255, 244, 220)
 calcTitle.TextXAlignment = Enum.TextXAlignment.Left
 calcTitle.ZIndex = 57
@@ -1701,7 +1667,7 @@ calcTitle.Parent = calcHeader
 
 local calcCloseBtn = Instance.new("TextButton")
 calcCloseBtn.Size = UDim2.new(0, 24, 0, 24)
-calcCloseBtn.Position = UDim2.new(1, -30, 0.5, -12)
+calcCloseBtn.Position = UDim2.new(1, -32, 0.5, -12)
 calcCloseBtn.BackgroundColor3 = COLORS.CloseActive
 calcCloseBtn.Text = "✕"
 calcCloseBtn.Font = Enum.Font.GothamBlack
@@ -1714,29 +1680,29 @@ Instance.new("UICorner", calcCloseBtn).CornerRadius = UDim.new(1, 0)
 makeDraggable(calcWindow, calcHeader)
 
 local calcBody = Instance.new("Frame")
-calcBody.Size = UDim2.new(1, -20, 1, -48)
-calcBody.Position = UDim2.new(0, 10, 0, 42)
+calcBody.Size = UDim2.new(1, -20, 1, -56)
+calcBody.Position = UDim2.new(0, 10, 0, 44)
 calcBody.BackgroundTransparency = 1
 calcBody.ZIndex = 56
 calcBody.Parent = calcWindow
 
 local currentCashLabel = Instance.new("TextLabel")
-currentCashLabel.Size = UDim2.new(1, 0, 0, 24)
+currentCashLabel.Size = UDim2.new(1, 0, 0, 22)
 currentCashLabel.Position = UDim2.new(0, 0, 0, 0)
 currentCashLabel.BackgroundTransparency = 1
-currentCashLabel.Text = "🎁 Money: $0"
+currentCashLabel.Text = "🎁 Current Money: $0"
 currentCashLabel.Font = Enum.Font.GothamBold
-currentCashLabel.TextSize = 13
+currentCashLabel.TextSize = 12
 currentCashLabel.TextColor3 = COLORS.GlowAccent
 currentCashLabel.TextXAlignment = Enum.TextXAlignment.Left
 currentCashLabel.ZIndex = 57
 currentCashLabel.Parent = calcBody
 
 local ratePromptLabel = Instance.new("TextLabel")
-ratePromptLabel.Size = UDim2.new(1, 0, 0, 18)
+ratePromptLabel.Size = UDim2.new(1, 0, 0, 20)
 ratePromptLabel.Position = UDim2.new(0, 0, 0, 26)
 ratePromptLabel.BackgroundTransparency = 1
-ratePromptLabel.Text = "⏱️ Seconds for 12 cash:"
+ratePromptLabel.Text = "⏱️ Seconds to get 12 cash:"
 ratePromptLabel.Font = Enum.Font.GothamBold
 ratePromptLabel.TextSize = 11
 ratePromptLabel.TextColor3 = Color3.fromRGB(255, 215, 125)
@@ -1745,14 +1711,14 @@ ratePromptLabel.ZIndex = 57
 ratePromptLabel.Parent = calcBody
 
 local inputRow = Instance.new("Frame")
-inputRow.Size = UDim2.new(1, 0, 0, 30)
-inputRow.Position = UDim2.new(0, 0, 0, 46)
+inputRow.Size = UDim2.new(1, 0, 0, 32)
+inputRow.Position = UDim2.new(0, 0, 0, 48)
 inputRow.BackgroundTransparency = 1
 inputRow.ZIndex = 57
 inputRow.Parent = calcBody
 
 local minusSecBtn = Instance.new("TextButton")
-minusSecBtn.Size = UDim2.new(0, 30, 1, 0)
+minusSecBtn.Size = UDim2.new(0, 32, 1, 0)
 minusSecBtn.Position = UDim2.new(0, 0, 0, 0)
 minusSecBtn.BackgroundColor3 = Color3.fromRGB(165, 35, 45)
 minusSecBtn.Text = "-"
@@ -1764,8 +1730,8 @@ minusSecBtn.Parent = inputRow
 Instance.new("UICorner", minusSecBtn).CornerRadius = UDim.new(0, 8)
 
 local secondsBox = Instance.new("TextBox")
-secondsBox.Size = UDim2.new(1, -72, 1, 0)
-secondsBox.Position = UDim2.new(0, 36, 0, 0)
+secondsBox.Size = UDim2.new(1, -76, 1, 0)
+secondsBox.Position = UDim2.new(0, 38, 0, 0)
 secondsBox.BackgroundColor3 = COLORS.InnerCard
 secondsBox.Text = "6"
 secondsBox.Font = Enum.Font.GothamBold
@@ -1776,8 +1742,8 @@ secondsBox.Parent = inputRow
 Instance.new("UICorner", secondsBox).CornerRadius = UDim.new(0, 8)
 
 local plusSecBtn = Instance.new("TextButton")
-plusSecBtn.Size = UDim2.new(0, 30, 1, 0)
-plusSecBtn.Position = UDim2.new(1, -30, 0, 0)
+plusSecBtn.Size = UDim2.new(0, 32, 1, 0)
+plusSecBtn.Position = UDim2.new(1, -32, 0, 0)
 plusSecBtn.BackgroundColor3 = Color3.fromRGB(45, 155, 75)
 plusSecBtn.Text = "+"
 plusSecBtn.Font = Enum.Font.GothamBlack
@@ -1788,13 +1754,13 @@ plusSecBtn.Parent = inputRow
 Instance.new("UICorner", plusSecBtn).CornerRadius = UDim.new(0, 8)
 
 local projectionLabel = Instance.new("TextLabel")
-projectionLabel.Size = UDim2.new(1, 0, 1, -84)
-projectionLabel.Position = UDim2.new(0, 0, 0, 84)
+projectionLabel.Size = UDim2.new(1, 0, 1, -92)
+projectionLabel.Position = UDim2.new(0, 0, 0, 88)
 projectionLabel.BackgroundColor3 = COLORS.InnerCard
 projectionLabel.BackgroundTransparency = 0.2
 projectionLabel.Text = ""
-projectionLabel.Font = Enum.Font.GothamBold
-projectionLabel.TextSize = 12
+projectionLabel.Font = Enum.Font.GothamMedium
+projectionLabel.TextSize = 11
 projectionLabel.TextColor3 = COLORS.TextLight
 projectionLabel.TextWrapped = true
 projectionLabel.TextXAlignment = Enum.TextXAlignment.Left
@@ -1812,20 +1778,29 @@ projPad.PaddingRight = UDim.new(0, 10)
 local desiredSecondsPer12 = 6
 
 local function refreshCashCalculator()
-	local cashVal = detectCurrentCash()
+	local cashVal, sourceName = detectCurrentCash()
 	local secs = tonumber(desiredSecondsPer12)
 	if not secs or secs <= 0 then
 		secs = 6
 	end
 
-	local cashPerMin = (60 / secs) * 12
+	local cyclesPerMin = 60 / secs
+	local cashPerMin = cyclesPerMin * 12
 	local cashPerHour = cashPerMin * 60
+	local elapsedMins = math.max((os.time() - startTime) / 60, 0)
+	local estSessionEarned = elapsedMins * cashPerMin
 
-	currentCashLabel.Text = "🎁 Money: " .. formatCash(cashVal)
+	currentCashLabel.Text = "🎁 Current Money: " .. formatCash(cashVal) .. " (" .. sourceName .. ")"
 	projectionLabel.Text = string.format(
-		"🎄 1 Minute: +%s\n🎅 1 Hour: +%s",
+		"🎅 Rate: 12 cash every %.1fs (%.2f cash/s)\n" ..
+		"🎄 Per Minute: +%s\n" ..
+		"⭐ Per Hour: +%s\n" ..
+		"❄️ Est. This Session: +%s",
+		secs,
+		12 / secs,
 		formatCash(cashPerMin),
-		formatCash(cashPerHour)
+		formatCash(cashPerHour),
+		formatCash(estSessionEarned)
 	)
 end
 
@@ -1878,8 +1853,8 @@ end)
 UIS.InputChanged:Connect(function(input)
 	if resizing and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
 		local delta = input.Position - resizeStartPos
-		local newW = math.clamp(resizeStartSize.X.Offset + delta.X, 230, 500)
-		local newH = math.clamp(resizeStartSize.Y.Offset + delta.Y, 180, 380)
+		local newW = math.clamp(resizeStartSize.X.Offset + delta.X, 240, 520)
+		local newH = math.clamp(resizeStartSize.Y.Offset + delta.Y, 200, 420)
 		calcWindow.Size = UDim2.new(0, newW, 0, newH)
 	end
 end)
@@ -1894,19 +1869,19 @@ local function setCalcWindowVisible(show)
 	if show then
 		refreshCashCalculator()
 		calcWindow.Visible = true
-		calcWindow.Size = UDim2.new(0, 210, 0, 155)
+		calcWindow.Size = UDim2.new(0, 220, 0, 175)
 		TweenService:Create(calcWindow, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-			Size = UDim2.new(0, 290, 0, 225)
+			Size = UDim2.new(0, 310, 0, 255)
 		}):Play()
 	else
 		local shrink = TweenService:Create(calcWindow, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-			Size = UDim2.new(0, 210, 0, 155)
+			Size = UDim2.new(0, 220, 0, 175)
 		})
 		shrink:Play()
 		shrink.Completed:Connect(function()
 			if not calcWindow.Visible then return end
 			calcWindow.Visible = false
-			calcWindow.Size = UDim2.new(0, 290, 0, 225)
+			calcWindow.Size = UDim2.new(0, 310, 0, 255)
 		end)
 	end
 end

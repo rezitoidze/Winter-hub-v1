@@ -1,0 +1,2460 @@
+-- WINTERHUB: COOK BURGERS NOEL V11.4 (DELTA BUILD - REGISTER DEPOSIT FIXED)
+-- Why it previously deposited to vault/failed register:
+-- 1) Register target lookup was too narrow and missed nested prompts/remotes/buttons.
+-- 2) GUI interaction only looked for "grab" instead of deposit/action controls.
+-- 3) No settle delay or verification pass after teleporting to the register.
+​local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local TeleportService = game:GetService("TeleportService")
+local HttpService = game:GetService("HttpService")
+local SoundService = game:GetService("SoundService")
+local Debris = game:GetService("Debris")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+​local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+local startTime = os.clock()
+​if not math.round then
+math.round = function(x)
+return math.floor(x + 0.5)
+end
+end
+​local function safeClockStamp()
+local ok, result = pcall(function()
+return os.date("!%H:%M:%S")
+end)
+if ok and type(result) == "string" and result ~= "" then
+return result
+end
+return string.format("%.1fs", os.clock() - startTime)
+end
+​-- CORE RUNTIME & CHARACTER HELPERS
+​local RuntimeState = {
+AutoFarmActive = false,
+AutoFarmCycles = 0,
+AutoFarmDeposits = 0,
+AutoFarmFailures = 0,
+LastStatus = "Idle",
+ActivePlateLoop = false,
+ActiveFreezerLoop = false,
+ActiveSupplyLoop = false,
+ActiveMeatCheeseLoop = false,
+ActiveLettuceLoop = false,
+ActiveDoorLoop = false,
+ActiveRegisterSpamLoop = false,
+ActiveCollectNearbyCashLoop = false,
+GodMode = false,
+CurrentSpeed = 16,
+CurrentJump = 50,
+InfJumpActive = false,
+NoclipActive = false,
+AimbotEnabled = false,
+AimbotSmoothing = 5,
+SpinVelocity = 1,
+Spinning = false,
+RollingCasino = false
+}
+​local function getGuiParent()
+if typeof(gethui) == "function" then
+local ok, hui = pcall(gethui)
+if ok and hui then
+return hui
+end
+end
+​local okCore, core = pcall(function()
+return game:GetService("CoreGui")
+end)
+​if okCore and core then
+local canWrite = pcall(function()
+local probe = Instance.new("Folder")
+probe.Parent = core
+probe:Destroy()
+end)
+if canWrite then
+return core
+end
+end
+​return player:WaitForChild("PlayerGui")
+end
+​local function getCharacter()
+return player.Character
+end
+​local function getHumanoid()
+local c = getCharacter()
+return c and c:FindFirstChildOfClass("Humanoid")
+end
+​local function getHRP()
+local c = getCharacter()
+return c and c:FindFirstChild("HumanoidRootPart")
+end
+​local function getHead()
+local c = getCharacter()
+return c and (c:FindFirstChild("Head") or c:FindFirstChild("HumanoidRootPart"))
+end
+​local function formatDuration(totalSeconds)
+local seconds = math.max(0, math.floor(tonumber(totalSeconds) or 0))
+local hours = math.floor(seconds / 3600)
+local minutes = math.floor((seconds % 3600) / 60)
+local secs = seconds % 60
+return string.format("%02dh %02dm %02ds", hours, minutes, secs)
+end
+​local function formatNumber(n)
+local num = tonumber(n) or 0
+local formatted = tostring(math.floor(num))
+while true do
+local replaced, count = string.gsub(formatted, "^(-?%d+)(%d%d%d)", "%1,%2")
+formatted = replaced
+if count == 0 then
+break
+end
+end
+return formatted
+end
+​local function safeLower(str)
+if type(str) ~= "string" then
+return ""
+end
+return string.lower(str)
+end
+​local function containsAny(haystack, needles)
+local lowerHay = safeLower(haystack)
+for _, needle in ipairs(needles) do
+if string.find(lowerHay, safeLower(needle), 1, true) then
+return true
+end
+end
+return false
+end
+​-- THEME PALETTE & AUDIO UTILITIES
+​local COLORS = {
+GlassMain = Color3.fromRGB(14, 12, 14),
+GlassBorder = Color3.fromRGB(200, 40, 50),
+SidebarBg = Color3.fromRGB(16, 13, 14),
+InnerCard = Color3.fromRGB(26, 20, 21),
+CardHover = Color3.fromRGB(34, 26, 28),
+GlowAccent = Color3.fromRGB(60, 190, 95),
+GlowSecondary = Color3.fromRGB(220, 50, 60),
+CloseActive = Color3.fromRGB(255, 90, 90),
+MinActive = Color3.fromRGB(255, 200, 120),
+TextLight = Color3.fromRGB(250, 248, 245),
+TextDim = Color3.fromRGB(175, 150, 150),
+TerminalGreen = Color3.fromRGB(60, 190, 95),
+WarningAmber = Color3.fromRGB(255, 190, 75)
+}
+​local SOUND_IDS = {
+Click = 12221967,
+Hover = 156750593,
+Toggle = 911342077,
+Notify = 6026984224,
+Success = 4590662766
+}
+​local function playSound(soundId, volume)
+pcall(function()
+local s = Instance.new("Sound")
+s.SoundId = "rbxassetid://" .. tostring(soundId)
+s.Volume = volume or 0.5
+s.Parent = SoundService
+s:Play()
+Debris:AddItem(s, 4)
+end)
+end
+​local function makeDraggable(frame, inputObjectFrame)
+local targetFrame = frame
+local detector = inputObjectFrame or frame
+local dragging = false
+local dragStart = nil
+local startPos = nil
+​detector.InputBegan:Connect(function(input)
+if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+dragging = true
+dragStart = input.Position
+startPos = targetFrame.Position
+input.Changed:Connect(function()
+if input.UserInputState == Enum.UserInputState.End then
+dragging = false
+end
+end)
+end
+end)
+​UIS.InputChanged:Connect(function(input)
+if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+local delta = input.Position - dragStart
+targetFrame.Position = UDim2.new(
+startPos.X.Scale,
+startPos.X.Offset + delta.X,
+startPos.Y.Scale,
+startPos.Y.Offset + delta.Y
+)
+end
+end)
+end
+​-- SCREEN INTERFACE & MOBILE SCALING
+​local gui = Instance.new("ScreenGui")
+gui.Name = "WinterHubV11"
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 999
+gui.IgnoreGuiInset = true
+gui.Parent = getGuiParent()
+​local main = Instance.new("Frame")
+main.Name = "MainHub"
+main.Size = UDim2.new(0, 620, 0, 390)
+main.Position = UDim2.new(0.5, -310, 0.5, -195)
+main.BackgroundColor3 = COLORS.GlassMain
+main.BackgroundTransparency = 0.08
+main.Visible = false
+main.Parent = gui
+​local uiScale = Instance.new("UIScale", main)
+​local function refreshScale()
+local vp = camera and camera.ViewportSize or Vector2.new(1280, 720)
+local sx = (vp.X - 24) / 620
+local sy = (vp.Y - 24) / 390
+uiScale.Scale = math.clamp(math.min(sx, sy, 1), 0.55, 1)
+end
+​refreshScale()
+​if camera then
+camera:GetPropertyChangedSignal("ViewportSize"):Connect(refreshScale)
+end
+​Instance.new("UICorner", main).CornerRadius = UDim.new(0, 24)
+​local glowStroke = Instance.new("UIStroke", main)
+glowStroke.Thickness = 2
+glowStroke.Color = COLORS.GlassBorder
+glowStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+​local uiGradient = Instance.new("UIGradient", glowStroke)
+uiGradient.Color = ColorSequence.new({
+ColorSequenceKeypoint.new(0, COLORS.GlassBorder),
+ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 215, 120)),
+ColorSequenceKeypoint.new(1, COLORS.GlowAccent)
+})
+​local bgDecal = Instance.new("ImageLabel")
+bgDecal.Size = UDim2.new(1, 0, 1, 0)
+bgDecal.BackgroundTransparency = 1
+bgDecal.Image = "rbxassetid://13154868265"
+bgDecal.ImageTransparency = 0.82
+bgDecal.ImageColor3 = Color3.fromRGB(200, 60, 65)
+bgDecal.ZIndex = 0
+bgDecal.Parent = main
+Instance.new("UICorner", bgDecal).CornerRadius = UDim.new(0, 24)
+​makeDraggable(main, main)
+​-- SNOW LAYER AMBIENT PARTICLES
+​local snowLayer = Instance.new("Frame")
+snowLayer.Name = "SnowLayer"
+snowLayer.Size = UDim2.new(1, 0, 1, 0)
+snowLayer.BackgroundTransparency = 1
+snowLayer.ClipsDescendants = true
+snowLayer.ZIndex = 1
+snowLayer.Parent = main
+​task.spawn(function()
+for _ = 1, 18 do
+local flake = Instance.new("Frame")
+local size = math.random(2, 4)
+flake.Size = UDim2.new(0, size, 0, size)
+flake.Position = UDim2.new(math.random(), 0, math.random(-1, 0), 0)
+flake.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+flake.BackgroundTransparency = math.random(30, 70) / 100
+flake.BorderSizePixel = 0
+flake.ZIndex = 1
+flake.Parent = snowLayer
+Instance.new("UICorner", flake).CornerRadius = UDim.new(1, 0)
+​task.spawn(function()
+while flake.Parent do
+local duration = math.random(6, 12)
+local targetX = math.clamp(flake.Position.X.Scale + math.random(-10, 10) / 100, 0.02, 0.98)
+local tw = TweenService:Create(flake, TweenInfo.new(duration, Enum.EasingStyle.Linear), {
+Position = UDim2.new(targetX, 0, 1.05, 0)
+})
+tw:Play()
+task.wait(duration)
+if flake.Parent then
+flake.Position = UDim2.new(math.random(), 0, math.random(-1, -0.1), 0)
+end
+end
+end)
+end
+end)
+​-- WINDOW CONTROLS & NOTIFICATIONS
+​local windowControls = Instance.new("Frame")
+windowControls.Size = UDim2.new(0, 80, 0, 32)
+windowControls.Position = UDim2.new(1, -95, 0, 14)
+windowControls.BackgroundTransparency = 1
+windowControls.ZIndex = 10
+windowControls.Parent = main
+​local windowLayout = Instance.new("UIListLayout")
+windowLayout.FillDirection = Enum.FillDirection.Horizontal
+windowLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+windowLayout.Padding = UDim.new(0, 10)
+windowLayout.Parent = windowControls
+​local openButton = nil
+​local function createControlBtn(text, activeColor, callback)
+local btn = Instance.new("TextButton")
+btn.Size = UDim2.new(0, 26, 0, 26)
+btn.BackgroundColor3 = COLORS.InnerCard
+btn.Text = text
+btn.Font = Enum.Font.GothamBlack
+btn.TextSize = 12
+btn.TextColor3 = COLORS.TextLight
+btn.ZIndex = 11
+btn.Parent = windowControls
+​Instance.new("UICorner", btn).CornerRadius = UDim.new(1, 0)
+local stroke = Instance.new("UIStroke", btn)
+stroke.Thickness = 1
+stroke.Color = COLORS.TextDim
+​btn.MouseEnter:Connect(function()
+TweenService:Create(btn, TweenInfo.new(0.2), { BackgroundColor3 = activeColor }):Play()
+end)
+btn.MouseLeave:Connect(function()
+TweenService:Create(btn, TweenInfo.new(0.2), { BackgroundColor3 = COLORS.InnerCard }):Play()
+end)
+btn.MouseButton1Click:Connect(callback)
+end
+​createControlBtn("X", COLORS.CloseActive, function()
+playSound(SOUND_IDS.Click, 0.5)
+RuntimeState.AutoFarmActive = false
+gui:Destroy()
+end)
+​createControlBtn("-", COLORS.MinActive, function()
+playSound(SOUND_IDS.Toggle, 0.4)
+main.Visible = false
+if openButton then
+openButton.Visible = true
+end
+end)
+​local function sendNotification(titleText, bodyText)
+if not gui or not gui.Parent then
+return
+end
+playSound(SOUND_IDS.Notify, 0.4)
+​local notifFrame = Instance.new("Frame")
+notifFrame.Size = UDim2.new(0, 260, 0, 66)
+notifFrame.Position = UDim2.new(1, 40, 0, 56)
+notifFrame.BackgroundColor3 = COLORS.InnerCard
+notifFrame.ZIndex = 50
+notifFrame.Parent = gui
+​Instance.new("UICorner", notifFrame).CornerRadius = UDim.new(0, 12)
+​local nStroke = Instance.new("UIStroke", notifFrame)
+nStroke.Color = COLORS.GlowSecondary
+nStroke.Thickness = 1.5
+​local nTitle = Instance.new("TextLabel")
+nTitle.Size = UDim2.new(1, -20, 0, 20)
+nTitle.Position = UDim2.new(0, 12, 0, 6)
+nTitle.BackgroundTransparency = 1
+nTitle.Text = tostring(titleText)
+nTitle.Font = Enum.Font.FredokaOne
+nTitle.TextSize = 13
+nTitle.TextColor3 = COLORS.GlowSecondary
+nTitle.TextXAlignment = Enum.TextXAlignment.Left
+nTitle.ZIndex = 51
+nTitle.Parent = notifFrame
+​local nBody = Instance.new("TextLabel")
+nBody.Size = UDim2.new(1, -24, 0, 32)
+nBody.Position = UDim2.new(0, 12, 0, 26)
+nBody.BackgroundTransparency = 1
+nBody.Text = tostring(bodyText)
+nBody.Font = Enum.Font.GothamMedium
+nBody.TextSize = 11
+nBody.TextColor3 = COLORS.TextLight
+nBody.TextWrapped = true
+nBody.TextXAlignment = Enum.TextXAlignment.Left
+nBody.ZIndex = 51
+nBody.Parent = notifFrame
+​TweenService:Create(notifFrame, TweenInfo.new(0.4, Enum.EasingStyle.Back), {
+Position = UDim2.new(1, -276, 0, 56)
+}):Play()
+​task.delay(4, function()
+if not notifFrame.Parent then
+return
+end
+local out = TweenService:Create(notifFrame, TweenInfo.new(0.3, Enum.EasingStyle.Quad), {
+Position = UDim2.new(1, 40, 0, 56)
+})
+out:Play()
+out.Completed:Connect(function()
+if notifFrame.Parent then
+notifFrame:Destroy()
+end
+end)
+end)
+end
+​-- LOADER SCREEN
+​local loader = Instance.new("Frame")
+loader.Name = "WinterLoader"
+loader.Size = UDim2.new(0, 340, 0, 190)
+loader.Position = UDim2.new(0.5, -170, 0.5, -95)
+loader.BackgroundColor3 = COLORS.GlassMain
+loader.ClipsDescendants = true
+loader.ZIndex = 30
+loader.Parent = gui
+​Instance.new("UICorner", loader).CornerRadius = UDim.new(0, 16)
+​local loaderStroke = Instance.new("UIStroke", loader)
+loaderStroke.Thickness = 2
+loaderStroke.Color = COLORS.GlassBorder
+​local loadTitle = Instance.new("TextLabel")
+loadTitle.Size = UDim2.new(1, 0, 0, 40)
+loadTitle.Position = UDim2.new(0, 0, 0, 26)
+loadTitle.BackgroundTransparency = 1
+loadTitle.Text = "WINTERHUB NOEL V11.4"
+loadTitle.Font = Enum.Font.FredokaOne
+loadTitle.TextSize = 22
+loadTitle.TextColor3 = COLORS.TextLight
+loadTitle.ZIndex = 31
+loadTitle.Parent = loader
+​local loadStatus = Instance.new("TextLabel")
+loadStatus.Name = "LoadStatus"
+loadStatus.Size = UDim2.new(1, 0, 0, 20)
+loadStatus.Position = UDim2.new(0, 0, 0, 68)
+loadStatus.BackgroundTransparency = 1
+loadStatus.Text = "Unwrapping interface links..."
+loadStatus.Font = Enum.Font.GothamMedium
+loadStatus.TextSize = 12
+loadStatus.TextColor3 = COLORS.GlowSecondary
+loadStatus.ZIndex = 31
+loadStatus.Parent = loader
+​local barBackground = Instance.new("Frame")
+barBackground.Size = UDim2.new(0, 270, 0, 6)
+barBackground.Position = UDim2.new(0.5, -135, 0, 120)
+barBackground.BackgroundColor3 = COLORS.InnerCard
+barBackground.BorderSizePixel = 0
+barBackground.ZIndex = 31
+barBackground.Parent = loader
+Instance.new("UICorner", barBackground).CornerRadius = UDim.new(0, 3)
+​local barFill = Instance.new("Frame")
+barFill.Size = UDim2.new(0, 0, 1, 0)
+barFill.BackgroundColor3 = COLORS.GlowAccent
+barFill.BorderSizePixel = 0
+barFill.ZIndex = 32
+barFill.Parent = barBackground
+Instance.new("UICorner", barFill).CornerRadius = UDim.new(0, 3)
+​-- SIDEBAR, HEADER, PROFILE & TAB SYSTEM
+​local sidebar = Instance.new("Frame")
+sidebar.Size = UDim2.new(0, 160, 1, 0)
+sidebar.BackgroundColor3 = COLORS.SidebarBg
+sidebar.BackgroundTransparency = 0.15
+sidebar.ZIndex = 2
+sidebar.Parent = main
+Instance.new("UICorner", sidebar).CornerRadius = UDim.new(0, 24)
+​local clipFix = Instance.new("Frame")
+clipFix.Size = UDim2.new(0, 25, 1, 0)
+clipFix.Position = UDim2.new(1, -25, 0, 0)
+clipFix.BackgroundColor3 = COLORS.SidebarBg
+clipFix.BackgroundTransparency = sidebar.BackgroundTransparency
+clipFix.BorderSizePixel = 0
+clipFix.ZIndex = 2
+clipFix.Parent = sidebar
+​local tabHolder = Instance.new("ScrollingFrame")
+tabHolder.Size = UDim2.new(1, 0, 1, -120)
+tabHolder.Position = UDim2.new(0, 0, 0, 110)
+tabHolder.BackgroundTransparency = 1
+tabHolder.ScrollBarThickness = 0
+tabHolder.CanvasSize = UDim2.new(0, 0, 0, 0)
+tabHolder.AutomaticCanvasSize = Enum.AutomaticSize.Y
+tabHolder.ZIndex = 3
+tabHolder.Parent = sidebar
+​local tabLayout = Instance.new("UIListLayout")
+tabLayout.Padding = UDim.new(0, 6)
+tabLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+tabLayout.Parent = tabHolder
+​local tabPad = Instance.new("UIPadding", tabHolder)
+tabPad.PaddingBottom = UDim.new(0, 16)
+​local container = Instance.new("Frame")
+container.Size = UDim2.new(1, -160, 1, 0)
+container.Position = UDim2.new(0, 160, 0, 0)
+container.BackgroundTransparency = 1
+container.ZIndex = 2
+container.Parent = main
+​local header = Instance.new("Frame")
+header.Size = UDim2.new(1, 0, 0, 60)
+header.BackgroundTransparency = 1
+header.ZIndex = 3
+header.Parent = container
+​local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -110, 1, 0)
+title.Position = UDim2.new(0, 20, 0, 0)
+title.BackgroundTransparency = 1
+title.Text = "Automation"
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Font = Enum.Font.FredokaOne
+title.TextSize = 20
+title.TextColor3 = COLORS.TextLight
+title.ZIndex = 3
+title.Parent = header
+​local pagesContainer = Instance.new("Frame")
+pagesContainer.Size = UDim2.new(1, 0, 1, -60)
+pagesContainer.Position = UDim2.new(0, 0, 0, 60)
+pagesContainer.BackgroundTransparency = 1
+pagesContainer.ZIndex = 2
+pagesContainer.Parent = container
+​local profileCard = Instance.new("Frame")
+profileCard.Size = UDim2.new(0, 144, 0, 85)
+profileCard.Position = UDim2.new(0, 8, 0, 12)
+profileCard.BackgroundColor3 = COLORS.InnerCard
+profileCard.BackgroundTransparency = 0.4
+profileCard.ZIndex = 3
+profileCard.Parent = sidebar
+Instance.new("UICorner", profileCard).CornerRadius = UDim.new(0, 14)
+​local pStroke = Instance.new("UIStroke", profileCard)
+pStroke.Color = COLORS.GlassBorder
+pStroke.Thickness = 1
+​local pAvatar = Instance.new("ImageLabel")
+pAvatar.Size = UDim2.new(0, 38, 0, 38)
+pAvatar.Position = UDim2.new(0, 10, 0, 12)
+pAvatar.BackgroundColor3 = COLORS.GlassMain
+pAvatar.ZIndex = 4
+pAvatar.Parent = profileCard
+Instance.new("UICorner", pAvatar).CornerRadius = UDim.new(1, 0)
+​pcall(function()
+pAvatar.Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(player.UserId) .. "&w=150&h=150"
+end)
+​local pUser = Instance.new("TextLabel")
+pUser.Size = UDim2.new(1, -56, 0, 18)
+pUser.Position = UDim2.new(0, 54, 0, 12)
+pUser.BackgroundTransparency = 1
+pUser.Text = tostring(player.DisplayName)
+pUser.Font = Enum.Font.GothamBold
+pUser.TextSize = 11
+pUser.TextColor3 = COLORS.TextLight
+pUser.TextXAlignment = Enum.TextXAlignment.Left
+pUser.ZIndex = 4
+pUser.Parent = profileCard
+​local pHandle = Instance.new("TextLabel")
+pHandle.Size = UDim2.new(1, -56, 0, 14)
+pHandle.Position = UDim2.new(0, 54, 0, 26)
+pHandle.BackgroundTransparency = 1
+pHandle.Text = "@" .. tostring(player.Name)
+pHandle.Font = Enum.Font.GothamMedium
+pHandle.TextSize = 9
+pHandle.TextColor3 = COLORS.TextDim
+pHandle.TextXAlignment = Enum.TextXAlignment.Left
+pHandle.ZIndex = 4
+pHandle.Parent = profileCard
+​local pTimer = Instance.new("TextLabel")
+pTimer.Size = UDim2.new(1, -16, 0, 20)
+pTimer.Position = UDim2.new(0, 8, 0, 56)
+pTimer.BackgroundTransparency = 1
+pTimer.Text = "Active: 00h 00m 00s"
+pTimer.Font = Enum.Font.Code
+pTimer.TextSize = 10
+pTimer.TextColor3 = COLORS.GlowSecondary
+pTimer.TextXAlignment = Enum.TextXAlignment.Center
+pTimer.ZIndex = 4
+pTimer.Parent = profileCard
+​task.spawn(function()
+while gui and gui.Parent and task.wait(1) do
+pTimer.Text = "Active: " .. formatDuration(os.clock() - startTime)
+end
+end)
+​local pages = {}
+local tabs = {}
+​local function createPage(isGrid)
+local page = Instance.new("ScrollingFrame")
+page.Size = UDim2.new(1, 0, 1, 0)
+page.BackgroundTransparency = 1
+page.ScrollBarThickness = 3
+page.ScrollBarImageColor3 = COLORS.GlowSecondary
+page.CanvasSize = UDim2.new(0, 0, 0, 0)
+page.AutomaticCanvasSize = Enum.AutomaticSize.Y
+page.ScrollingDirection = Enum.ScrollingDirection.Y
+page.BorderSizePixel = 0
+page.Visible = false
+page.ZIndex = 3
+page.Parent = pagesContainer
+​local padding = Instance.new("UIPadding")
+padding.PaddingTop = UDim.new(0, 10)
+padding.PaddingBottom = UDim.new(0, 25)
+padding.PaddingLeft = UDim.new(0, 18)
+padding.PaddingRight = UDim.new(0, 18)
+padding.Parent = page
+​if isGrid then
+local grid = Instance.new("UIGridLayout")
+grid.CellSize = UDim2.new(0.5, -6, 0, 44)
+grid.CellPadding = UDim2.new(0, 12, 0, 12)
+grid.SortOrder = Enum.SortOrder.LayoutOrder
+grid.Parent = page
+else
+local list = Instance.new("UIListLayout")
+list.Padding = UDim.new(0, 12)
+list.SortOrder = Enum.SortOrder.LayoutOrder
+list.Parent = page
+end
+​return page
+end
+​local function makeTab(label, targetPage)
+local b = Instance.new("TextButton")
+b.Size = UDim2.new(0, 144, 0, 36)
+b.BackgroundColor3 = COLORS.GlassBorder
+b.BackgroundTransparency = 1
+b.Text = "  " .. label
+b.TextSize = 12
+b.Font = Enum.Font.GothamBold
+b.TextColor3 = COLORS.TextDim
+b.TextXAlignment = Enum.TextXAlignment.Left
+b.ZIndex = 4
+b.Parent = tabHolder
+​Instance.new("UICorner", b).CornerRadius = UDim.new(0, 10)
+​local bStroke = Instance.new("UIStroke", b)
+bStroke.Thickness = 1
+bStroke.Color = COLORS.GlassBorder
+bStroke.Transparency = 1
+​table.insert(pages, targetPage)
+table.insert(tabs, b)
+​b.MouseEnter:Connect(function()
+playSound(SOUND_IDS.Hover, 0.3)
+end)
+​b.MouseButton1Click:Connect(function()
+playSound(SOUND_IDS.Click, 0.4)
+for _, p in ipairs(pages) do
+p.Visible = false
+end
+for _, t in ipairs(tabs) do
+TweenService:Create(t, TweenInfo.new(0.2), {
+BackgroundTransparency = 1,
+TextColor3 = COLORS.TextDim
+}):Play()
+local stroke = t:FindFirstChildOfClass("UIStroke")
+if stroke then
+stroke.Transparency = 1
+end
+end
+targetPage.Visible = true
+title.Text = label
+TweenService:Create(b, TweenInfo.new(0.2), {
+BackgroundTransparency = 0.85,
+TextColor3 = COLORS.TextLight
+}):Play()
+bStroke.Transparency = 0.2
+end)
+​return b
+end
+​-- PAGE CREATION & TAB REGISTRATION
+​local autoFarmPage = createPage(false)
+local moneyPage = createPage(true)
+local aimbotPage = createPage(false)
+local tpPage = createPage(true)
+local ratQuestPage = createPage(true)
+local ratZonePage = createPage(true)
+local lotteryPage = createPage(false)
+local playerPage = createPage(false)
+local playerTpPage = createPage(false)
+local espPage = createPage(true)
+local spammerPage = createPage(true)
+local infYieldPage = createPage(false)
+local safetyPage = createPage(false)
+local jokePage = createPage(false)
+local recipePage = createPage(false)
+local customScriptsPage = createPage(false)
+local devotionPage = createPage(false)
+local funPage = createPage(false)
+local serverPage = createPage(true)
+​local autoFarmTab = makeTab("Automation", autoFarmPage)
+local moneyTab = makeTab("Money Ops", moneyPage)
+local aimbotTab = makeTab("Rat Aimbot", aimbotPage)
+local tpTab = makeTab("Teleports", tpPage)
+local ratQuestTab = makeTab("Rat Quest", ratQuestPage)
+local ratZoneTab = makeTab("Rat Zone", ratZonePage)
+local lotteryTab = makeTab("Lottery Matrix", lotteryPage)
+local playerTab = makeTab("Mechanics", playerPage)
+local playerTpTab = makeTab("Players", playerTpPage)
+local espTab = makeTab("Visual ESP", espPage)
+local spammerTab = makeTab("Auto Spammer", spammerPage)
+local infYieldTab = makeTab("Infinite Yield", infYieldPage)
+local safetyTab = makeTab("Safety Matrix", safetyPage)
+local jokeTab = makeTab("Joke Gen", jokePage)
+local recipeTab = makeTab("Recipes", recipePage)
+local customScriptsTab = makeTab("Other Scripts", customScriptsPage)
+local devotionTab = makeTab("Credits", devotionPage)
+local funTab = makeTab("Fun Zone", funPage)
+local serverTab = makeTab("Server", serverPage)
+​autoFarmPage.Visible = true
+autoFarmTab.BackgroundTransparency = 0.85
+autoFarmTab.TextColor3 = COLORS.TextLight
+autoFarmTab:FindFirstChildOfClass("UIStroke").Transparency = 0.2
+​-- REUSABLE UI WIDGET BUILDERS
+​local function makeButton(parent, text, callback)
+local button = Instance.new("TextButton")
+button.Size = UDim2.new(1, 0, 0, 42)
+button.BackgroundColor3 = COLORS.InnerCard
+button.BackgroundTransparency = 0.15
+button.Text = text
+button.TextSize = 12
+button.Font = Enum.Font.GothamBold
+button.TextColor3 = COLORS.TextLight
+button.ZIndex = 4
+button.Parent = parent
+​Instance.new("UICorner", button).CornerRadius = UDim.new(0, 12)
+​local bStroke = Instance.new("UIStroke", button)
+bStroke.Color = COLORS.GlassBorder
+bStroke.Thickness = 1.2
+​button.MouseEnter:Connect(function()
+playSound(SOUND_IDS.Hover, 0.35)
+TweenService:Create(button, TweenInfo.new(0.2), {
+BackgroundTransparency = 0.05,
+BackgroundColor3 = COLORS.CardHover
+}):Play()
+TweenService:Create(bStroke, TweenInfo.new(0.2), {
+Color = COLORS.GlowAccent
+}):Play()
+end)
+​button.MouseLeave:Connect(function()
+TweenService:Create(button, TweenInfo.new(0.2), {
+BackgroundTransparency = 0.15,
+BackgroundColor3 = COLORS.InnerCard
+}):Play()
+TweenService:Create(bStroke, TweenInfo.new(0.2), {
+Color = COLORS.GlassBorder
+}):Play()
+end)
+​button.MouseButton1Click:Connect(function()
+playSound(SOUND_IDS.Click, 0.45)
+pcall(callback)
+end)
+​return button
+end
+​local function makeToggle(parent, text, default, callback)
+local toggleFrame = Instance.new("Frame")
+toggleFrame.Size = UDim2.new(1, 0, 0, 44)
+toggleFrame.BackgroundColor3 = COLORS.InnerCard
+toggleFrame.BackgroundTransparency = 0.15
+toggleFrame.ZIndex = 4
+toggleFrame.Parent = parent
+Instance.new("UICorner", toggleFrame).CornerRadius = UDim.new(0, 12)
+​local tStroke = Instance.new("UIStroke", toggleFrame)
+tStroke.Color = COLORS.GlassBorder
+tStroke.Thickness = 1
+​local label = Instance.new("TextLabel")
+label.Size = UDim2.new(1, -66, 1, 0)
+label.Position = UDim2.new(0, 14, 0, 0)
+label.BackgroundTransparency = 1
+label.Text = text
+label.Font = Enum.Font.GothamBold
+label.TextSize = 12
+label.TextColor3 = COLORS.TextLight
+label.TextXAlignment = Enum.TextXAlignment.Left
+label.ZIndex = 5
+label.Parent = toggleFrame
+​local switch = Instance.new("TextButton")
+switch.Size = UDim2.new(0, 44, 0, 24)
+switch.Position = UDim2.new(1, -56, 0.5, -12)
+switch.BackgroundColor3 = default and COLORS.GlowAccent or COLORS.GlassMain
+switch.Text = ""
+switch.ZIndex = 5
+switch.Parent = toggleFrame
+Instance.new("UICorner", switch).CornerRadius = UDim.new(0, 12)
+​local active = default
+​local function setState(newState, silent)
+active = not not newState
+TweenService:Create(switch, TweenInfo.new(0.2), {
+BackgroundColor3 = active and COLORS.GlowAccent or COLORS.GlassMain
+}):Play()
+if not silent then
+pcall(callback, active)
+end
+end
+​switch.MouseButton1Click:Connect(function()
+playSound(SOUND_IDS.Click, 0.4)
+setState(not active, false)
+end)
+​return toggleFrame, setState
+end
+​local function makeSlider(parent, text, min, max, default, callback)
+local sliderFrame = Instance.new("Frame")
+sliderFrame.Size = UDim2.new(1, 0, 0, 54)
+sliderFrame.BackgroundColor3 = COLORS.InnerCard
+sliderFrame.BackgroundTransparency = 0.15
+sliderFrame.ZIndex = 4
+sliderFrame.Parent = parent
+Instance.new("UICorner", sliderFrame).CornerRadius = UDim.new(0, 12)
+​local sStroke = Instance.new("UIStroke", sliderFrame)
+sStroke.Color = COLORS.GlassBorder
+sStroke.Thickness = 1
+​local label = Instance.new("TextLabel")
+label.Size = UDim2.new(1, -20, 0, 24)
+label.Position = UDim2.new(0, 14, 0, 4)
+label.BackgroundTransparency = 1
+label.Text = text .. ": " .. default
+label.Font = Enum.Font.GothamBold
+label.TextSize = 12
+label.TextColor3 = COLORS.TextLight
+label.TextXAlignment = Enum.TextXAlignment.Left
+label.ZIndex = 5
+label.Parent = sliderFrame
+​local track = Instance.new("Frame")
+track.Size = UDim2.new(1, -28, 0, 6)
+track.Position = UDim2.new(0, 14, 0, 34)
+track.BackgroundColor3 = COLORS.GlassMain
+track.BorderSizePixel = 0
+track.ZIndex = 5
+track.Parent = sliderFrame
+Instance.new("UICorner", track).CornerRadius = UDim.new(0, 3)
+​local fill = Instance.new("Frame")
+fill.Size = UDim2.new((default - min) / (max - min), 0, 1, 0)
+fill.BackgroundColor3 = COLORS.GlowAccent
+fill.BorderSizePixel = 0
+fill.ZIndex = 5
+fill.Parent = track
+Instance.new("UICorner", fill).CornerRadius = UDim.new(0, 3)
+​local trigger = Instance.new("TextButton")
+trigger.Size = UDim2.new(1, 0, 1, 0)
+trigger.BackgroundTransparency = 1
+trigger.Text = ""
+trigger.ZIndex = 6
+trigger.Parent = track
+​local function updateSlider(input)
+local fraction = math.clamp((input.Position.X - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1), 0, 1)
+fill.Size = UDim2.new(fraction, 0, 1, 0)
+local value = math.round(min + (fraction * (max - min)))
+label.Text = text .. ": " .. value
+pcall(callback, value)
+end
+​local sliding = false
+​trigger.InputBegan:Connect(function(input)
+if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+sliding = true
+updateSlider(input)
+end
+end)
+​UIS.InputChanged:Connect(function(input)
+if sliding and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+updateSlider(input)
+end
+end)
+​UIS.InputEnded:Connect(function(input)
+if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+sliding = false
+end
+end)
+​return sliderFrame
+end
+​local function teleport(cf)
+local hrp = getHRP()
+if hrp and typeof(cf) == "CFrame" then
+pcall(function()
+hrp.AssemblyLinearVelocity = Vector3.zero
+hrp.AssemblyAngularVelocity = Vector3.zero
+hrp.CFrame = cf
+end)
+end
+end
+​-- SHARED GAME OBJECT & INTERACTION HELPERS
+​local function getInteractionRemote()
+local ok, ev = pcall(function()
+local libs = ReplicatedStorage:FindFirstChild("Libs")
+local events = libs and libs:FindFirstChild("Events")
+return events and events:FindFirstChild("RemoteEvent")
+end)
+return ok and ev or nil
+end
+​local function triggerContextActionOn(instanceObj)
+if not instanceObj then
+return false
+end
+local fired = false
+​local directCtx = instanceObj:FindFirstChild("ContextAction")
+if directCtx and directCtx:IsA("RemoteEvent") then
+pcall(function()
+directCtx:FireServer()
+fired = true
+end)
+end
+​if not fired then
+for _, desc in ipairs(instanceObj:GetDescendants()) do
+if desc.Name == "ContextAction" and desc:IsA("RemoteEvent") then
+pcall(function()
+desc:FireServer()
+fired = true
+end)
+end
+end
+end
+​if not fired and instanceObj.Parent then
+local parentCtx = instanceObj.Parent:FindFirstChild("ContextAction")
+if parentCtx and parentCtx:IsA("RemoteEvent") then
+pcall(function()
+parentCtx:FireServer()
+fired = true
+end)
+end
+end
+​return fired
+end
+​local function triggerProximityPromptOn(instanceObj)
+if not instanceObj then
+return false
+end
+local triggered = false
+​local function activatePrompt(prompt)
+if not prompt or not prompt:IsA("ProximityPrompt") or not prompt.Enabled then
+return
+end
+pcall(function()
+if typeof(fireproximityprompt) == "function" then
+fireproximityprompt(prompt)
+else
+prompt:InputHoldBegin()
+task.wait(0.05)
+prompt:InputHoldEnd()
+end
+triggered = true
+end)
+end
+​if instanceObj:IsA("ProximityPrompt") then
+activatePrompt(instanceObj)
+end
+​for _, desc in ipairs(instanceObj:GetDescendants()) do
+if desc:IsA("ProximityPrompt") then
+activatePrompt(desc)
+end
+end
+​if not triggered and instanceObj.Parent then
+for _, child in ipairs(instanceObj.Parent:GetChildren()) do
+if child:IsA("ProximityPrompt") then
+activatePrompt(child)
+end
+end
+end
+​return triggered
+end
+​local function triggerClickDetectorOn(instanceObj)
+if not instanceObj then
+return false
+end
+local clicked = false
+​local function activateDetector(cd)
+if not cd or not cd:IsA("ClickDetector") then
+return
+end
+pcall(function()
+if typeof(fireclickdetector) == "function" then
+fireclickdetector(cd)
+clicked = true
+end
+end)
+end
+​if instanceObj:IsA("ClickDetector") then
+activateDetector(instanceObj)
+end
+​for _, desc in ipairs(instanceObj:GetDescendants()) do
+if desc:IsA("ClickDetector") then
+activateDetector(desc)
+end
+end
+​return clicked
+end
+​local function fireRemoteInteractionFor(targetObj)
+if not targetObj then
+return false
+end
+local ev = getInteractionRemote()
+if not ev then
+return false
+end
+local ok = pcall(function()
+ev:FireServer("interaction", { ["Object"] = targetObj })
+end)
+return ok
+end
+​local function safeClick(x, y)
+pcall(function()
+local vim = game:GetService("VirtualInputManager")
+if vim then
+vim:SendMouseButtonEvent(x, y, 0, true, game, 0)
+task.wait(0.03)
+vim:SendMouseButtonEvent(x, y, 0, false, game, 0)
+end
+end)
+end
+​local function findActionGuiButton(keywords)
+local roots = { player:FindFirstChild("PlayerGui"), getGuiParent() }
+for _, root in ipairs(roots) do
+if root then
+for _, d in ipairs(root:GetDescendants()) do
+if d ~= gui and not d:IsDescendantOf(gui) and d:IsA("GuiButton") and d.Visible and d.Active then
+if d:IsA("TextButton") then
+local txt = safeLower(d.Text or "")
+if containsAny(txt, keywords) then
+return d
+end
+elseif d:IsA("ImageButton") then
+local n = safeLower(d.Name)
+if containsAny(n, keywords) or n == "" then
+return d
+end
+end
+end
+end
+end
+end
+return nil
+end
+​local function clickGuiButtonCenter(btn)
+if not btn or not btn:IsA("GuiButton") then
+return false
+end
+local pos = btn.AbsolutePosition
+local size = btn.AbsoluteSize
+if size.X > 0 and size.Y > 0 then
+safeClick(pos.X + (size.X / 2), pos.Y + (size.Y / 2))
+return true
+end
+return false
+end
+​-- AIMBOT + TELEPORTS + RAT QUEST + RAT ZONE
+​local aimbotInfo = Instance.new("TextLabel")
+aimbotInfo.Size = UDim2.new(1, 0, 0, 50)
+aimbotInfo.BackgroundColor3 = COLORS.InnerCard
+aimbotInfo.BackgroundTransparency = 0.15
+aimbotInfo.Text = "Locks camera projection directly onto nearby rats or morph models."
+aimbotInfo.Font = Enum.Font.GothamMedium
+aimbotInfo.TextSize = 12
+aimbotInfo.TextColor3 = COLORS.TextDim
+aimbotInfo.ZIndex = 4
+aimbotInfo.Parent = aimbotPage
+Instance.new("UICorner", aimbotInfo).CornerRadius = UDim.new(0, 12)
+​makeToggle(aimbotPage, "Lock Vector Active", false, function(state)
+RuntimeState.AimbotEnabled = state
+end)
+​makeSlider(aimbotPage, "Aimbot Matrix Smoothing", 1, 20, 5, function(val)
+RuntimeState.AimbotSmoothing = val
+end)
+​local function getClosestRat()
+local closestTarget = nil
+local shortestDistance = math.huge
+local myHrp = getHRP()
+if not myHrp then
+return nil
+end
+​for _, desc in ipairs(workspace:GetDescendants()) do
+if desc:IsA("Model") and (string.find(string.lower(desc.Name), "rat") or desc:FindFirstChild("Rat")) then
+local targetHrp = desc:FindFirstChild("HumanoidRootPart") or desc:FindFirstChildOfClass("BasePart")
+if targetHrp and targetHrp ~= myHrp then
+local dist = (myHrp.Position - targetHrp.Position).Magnitude
+if dist < shortestDistance then
+shortestDistance = dist
+closestTarget = targetHrp
+end
+end
+end
+end
+return closestTarget
+end
+​RunService.RenderStepped:Connect(function()
+if RuntimeState.AimbotEnabled and camera then
+local target = getClosestRat()
+if target then
+local targetLook = CFrame.new(camera.CFrame.Position, target.Position)
+camera.CFrame = camera.CFrame:Lerp(targetLook, 1 / math.max(RuntimeState.AimbotSmoothing, 1))
+end
+end
+end)
+​makeButton(tpPage, "Freezer Room", function()
+teleport(CFrame.new(15.6269455, 87.1812515, -395.880341))
+end)
+​makeButton(tpPage, "Secret Place (Abobus)", function()
+teleport(CFrame.new(-141.378876, 116.954353, -475.663361))
+end)
+​makeButton(tpPage, "Hardware Store", function()
+teleport(CFrame.new(-164.028275, 87.5612793, -398.208527))
+end)
+​makeButton(tpPage, "Main Spawn Point", function()
+teleport(CFrame.new(-26.3080769, 86.8427734, -269.435303))
+end)
+​makeButton(tpPage, "Bakery Store", function()
+teleport(CFrame.new(19.8120174, 85.7822189, -198.361328))
+end)
+​makeButton(tpPage, "Rat Item Maker", function()
+teleport(CFrame.new(88.1047363, 104.819595, -489.715485))
+end)
+​makeButton(tpPage, "Secret Rat Area", function()
+teleport(CFrame.new(170.343109, 84.0396652, -429.100677))
+end)
+​makeButton(tpPage, "VR Playroom Arcade", function()
+teleport(CFrame.new(307.898804, 112.184853, -54.1805878))
+end)
+​makeButton(tpPage, "Forklift Docks", function()
+teleport(CFrame.new(-149.398788, 87.5365906, -46.1724892))
+end)
+​makeButton(tpPage, "Rat Hat Shop", function()
+teleport(CFrame.new(45.1585884, 111.687233, -1132.51318))
+end)
+​makeButton(tpPage, "ATM Main Street ATM", function()
+teleport(CFrame.new(-159.751251, 85.330101, -336.226471))
+end)
+​makeButton(tpPage, "Sewer Potion Lab", function()
+teleport(CFrame.new(-53.2133408, 71.3668365, -845.111633))
+end)
+​makeButton(tpPage, "Museum Entrance", function()
+teleport(CFrame.new(-188.736862, 85.3386993, -196.805359))
+end)
+​makeButton(tpPage, "Bank Exterior", function()
+teleport(CFrame.new(-56.8941879, 85.3386993, -206.242035))
+end)
+​makeButton(tpPage, "Super Market", function()
+teleport(CFrame.new(114.734055, 85.3386993, -205.729584))
+end)
+​local caseCoords = {
+CFrame.new(61.7869911, 111.547432, -1132.56702),
+CFrame.new(70.7233429, 103.906769, -503.268219),
+CFrame.new(-93.4523697, 73.0886993, -201.313156),
+CFrame.new(-233.611496, 134.338699, -356.997955),
+CFrame.new(-64.9348068, 86.8386688, -555.351196),
+CFrame.new(109.499039, 85.3386993, -362.65918)
+}
+​for i = 1, #caseCoords do
+makeButton(ratQuestPage, "Briefcase Node " .. i, function()
+teleport(caseCoords[i])
+end)
+end
+​makeButton(ratZonePage, "Trigger Rat Morph FE", function()
+local potion = workspace:FindFirstChild("Entities")
+and workspace.Entities:FindFirstChild("Items")
+and workspace.Entities.Items:FindFirstChild("Potion")
+local ctx = potion and potion:FindFirstChild("ContextAction")
+if ctx then
+ctx:FireServer()
+sendNotification("Morph Active", "Successfully triggered the rat transformation layout.")
+else
+sendNotification("Missing Item", "Could not locate a transformation potion model nearby.")
+end
+end)
+​makeButton(ratZonePage, "Reset Character State", function()
+local hum = getHumanoid()
+if hum then
+hum.Health = 0
+sendNotification("Character Cleared", "Reset your status to clear your current avatar structure.")
+end
+end)
+​-- CASINO, SPAMMERS, INFINITE YIELD, SAFETY
+​local casinoDisplay = Instance.new("TextLabel")
+casinoDisplay.Size = UDim2.new(1, 0, 0, 80)
+casinoDisplay.BackgroundColor3 = COLORS.InnerCard
+casinoDisplay.BackgroundTransparency = 0.15
+casinoDisplay.Text = "CASINO MINI-GAME\n\nRoll the wheel for a simulated chance to win a virtual $100,000 cash balance addition!"
+casinoDisplay.Font = Enum.Font.GothamBold
+casinoDisplay.TextSize = 12
+casinoDisplay.TextColor3 = COLORS.TextLight
+casinoDisplay.TextWrapped = true
+casinoDisplay.ZIndex = 4
+casinoDisplay.Parent = lotteryPage
+​Instance.new("UICorner", casinoDisplay).CornerRadius = UDim.new(0, 12)
+local casStroke = Instance.new("UIStroke", casinoDisplay)
+casStroke.Color = COLORS.GlassBorder
+​local lotBtn = makeButton(lotteryPage, "SPIN WHEEL", function()
+if RuntimeState.RollingCasino then
+return
+end
+RuntimeState.RollingCasino = true
+casinoDisplay.TextColor3 = COLORS.GlowSecondary
+​task.spawn(function()
+for _ = 1, 15 do
+casinoDisplay.Text = "ROLLING: [" .. math.random(100, 999) .. "-" .. math.random(100, 999) .. "]"
+task.wait(0.08)
+end
+​local rolledWin = (math.random(1, 100) == 77)
+if rolledWin then
+playSound(SOUND_IDS.Success, 0.5)
+casinoDisplay.TextColor3 = COLORS.GlowAccent
+casinoDisplay.Text = "LUCKY JACKPOT!\n\nYou broke the streak! Virtual balance increased by +$100k!"
+sendNotification("Lucky Spin!", "You managed to hit the grand cash outcome on that roll.")
+else
+casinoDisplay.TextColor3 = COLORS.TextLight
+casinoDisplay.Text = "TRY AGAIN\n\nResult: Missed the match. Better luck on your next roll!"
+sendNotification("Unlucky", "The roll didn't hit. Try spinning the reel again.")
+end
+RuntimeState.RollingCasino = false
+end)
+end)
+lotBtn.Size = UDim2.new(1, 0, 0, 45)
+​makeToggle(spammerPage, "Auto-Spam Plates", false, function(state)
+RuntimeState.ActivePlateLoop = state
+task.spawn(function()
+while RuntimeState.ActivePlateLoop do
+pcall(function()
+local btn = workspace.Restaurant.PlateDispenser.DispenserButton
+if btn and btn:FindFirstChild("ContextAction") then
+btn.ContextAction:FireServer()
+end
+end)
+task.wait(0.15)
+end
+end)
+end)
+​makeToggle(spammerPage, "Spam Freezer/Fridge Doors", false, function(state)
+RuntimeState.ActiveFreezerLoop = state
+task.spawn(function()
+while RuntimeState.ActiveFreezerLoop do
+pcall(function()
+workspace.Restaurant.Freezer.FreezerDoor.FreezerDoor.ContextAction:FireServer()
+workspace.Restaurant.Fridge.FridgeDoor.FridgeDoor.ContextAction:FireServer()
+end)
+task.wait(0.15)
+end
+end)
+end)
+​local function fireOrderButton(buttonName)
+pcall(function()
+local screen = workspace.Restaurant.IngredientsOrderScreens.MainScreen
+local orderBtn = screen:FindFirstChild(buttonName)
+if orderBtn then
+if orderBtn:FindFirstChild("ContextAction") then
+orderBtn.ContextAction:FireServer()
+end
+fireRemoteInteractionFor(orderBtn)
+end
+end)
+end
+​makeToggle(spammerPage, "Auto-Order Burger Buns", false, function(state)
+RuntimeState.ActiveSupplyLoop = state
+task.spawn(function()
+while RuntimeState.ActiveSupplyLoop do
+fireOrderButton("OrderButton1")
+task.wait(0.2)
+end
+end)
+end)
+​makeToggle(spammerPage, "Auto-Spam Meat & Cheese Pack", false, function(state)
+RuntimeState.ActiveMeatCheeseLoop = state
+task.spawn(function()
+while RuntimeState.ActiveMeatCheeseLoop do
+fireOrderButton("OrderButton2")
+fireOrderButton("OrderButton3")
+task.wait(0.2)
+end
+end)
+end)
+​makeToggle(spammerPage, "Auto-Spam Lettuce Crates", false, function(state)
+RuntimeState.ActiveLettuceLoop = state
+task.spawn(function()
+while RuntimeState.ActiveLettuceLoop do
+fireOrderButton("OrderButton4")
+task.wait(0.2)
+end
+end)
+end)
+​makeToggle(spammerPage, "Auto-Spam Restrooms & Main Doors", false, function(state)
+RuntimeState.ActiveDoorLoop = state
+task.spawn(function()
+while RuntimeState.ActiveDoorLoop do
+for _, door in ipairs(workspace:GetDescendants()) do
+if not RuntimeState.ActiveDoorLoop then
+break
+end
+if door:IsA("BasePart") and (string.find(string.lower(door.Name), "door") or door.Name == "Glass") then
+local context = door:FindFirstChild("ContextAction") or (door.Parent and door.Parent:FindFirstChild("ContextAction"))
+if context then
+pcall(function()
+context:FireServer()
+end)
+end
+end
+end
+task.wait(0.4)
+end
+end)
+end)
+​local infYieldInfo = Instance.new("TextLabel")
+infYieldInfo.Size = UDim2.new(1, 0, 0, 60)
+infYieldInfo.BackgroundColor3 = COLORS.InnerCard
+infYieldInfo.BackgroundTransparency = 0.15
+infYieldInfo.Text = "INFINITE YIELD ADMIN TERMINAL\nLoads the universal command utility tool into your active game session."
+infYieldInfo.Font = Enum.Font.GothamBold
+infYieldInfo.TextSize = 11
+infYieldInfo.TextColor3 = COLORS.TextLight
+infYieldInfo.TextWrapped = true
+infYieldInfo.ZIndex = 4
+infYieldInfo.Parent = infYieldPage
+Instance.new("UICorner", infYieldInfo).CornerRadius = UDim.new(0, 10)
+​local injectIYBtn = makeButton(infYieldPage, "INJECT INFINITE YIELD CMD PROTOCOL", function()
+sendNotification("Loading Protocol", "Fetching script resources from repository...")
+local ok, err = pcall(function()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/EdgeIY/infiniteyield/master/source"))()
+end)
+if ok then
+playSound(SOUND_IDS.Success, 0.5)
+sendNotification("Success!", "Infinite Yield dashboard successfully started.")
+else
+sendNotification("Inject Failed", tostring(err))
+end
+end)
+injectIYBtn.Size = UDim2.new(1, 0, 0, 45)
+​makeToggle(safetyPage, "God Mode Protection Matrix", false, function(state)
+RuntimeState.GodMode = state
+local hum = getHumanoid()
+if hum then
+hum.MaxHealth = RuntimeState.GodMode and math.huge or 100
+hum.Health = RuntimeState.GodMode and math.huge or 100
+end
+end)
+​-- MECHANICS, PLAYERS, MONEY, ESP, JOKES
+​player.CharacterAdded:Connect(function()
+task.wait(0.1)
+local hum = getHumanoid()
+if hum and RuntimeState.GodMode then
+hum.MaxHealth = math.huge
+hum.Health = math.huge
+end
+end)
+​makeSlider(playerPage, "Walk Speed Motor", 1, 300, 16, function(val)
+RuntimeState.CurrentSpeed = val
+local hum = getHumanoid()
+if hum then
+hum.WalkSpeed = val
+end
+end)
+​makeSlider(playerPage, "Jump Boost Motor", 1, 300, 50, function(val)
+RuntimeState.CurrentJump = val
+local hum = getHumanoid()
+if hum then
+hum.JumpPower = val
+hum.UseJumpPower = true
+end
+end)
+​makeToggle(playerPage, "Enable No Clip Matrix", false, function(state)
+RuntimeState.NoclipActive = state
+sendNotification(
+"Collision Changed",
+state and "Noclip is now active. Walk through walls." or "Noclip turned off. Physical barriers restored."
+)
+end)
+​local infJumpBtn = makeButton(playerPage, "Infinite Jump Matrix: STANDBY", function()
+RuntimeState.InfJumpActive = not RuntimeState.InfJumpActive
+infJumpBtn.Text = RuntimeState.InfJumpActive and "Infinite Jump Matrix: ACTIVATED" or "Infinite Jump Matrix: STANDBY"
+infJumpBtn.TextColor3 = RuntimeState.InfJumpActive and COLORS.GlowSecondary or COLORS.TextLight
+end)
+infJumpBtn.Size = UDim2.new(1, 0, 0, 38)
+​UIS.JumpRequest:Connect(function()
+local hum = getHumanoid()
+if RuntimeState.InfJumpActive and hum then
+hum:ChangeState(Enum.HumanoidStateType.Jumping)
+end
+end)
+​RunService.Stepped:Connect(function()
+local c = getCharacter()
+if RuntimeState.NoclipActive and c then
+for _, child in ipairs(c:GetDescendants()) do
+if child:IsA("BasePart") then
+child.CanCollide = false
+end
+end
+end
+end)
+​RunService.PostSimulation:Connect(function()
+local hum = getHumanoid()
+if hum then
+hum.WalkSpeed = RuntimeState.CurrentSpeed
+hum.JumpPower = RuntimeState.CurrentJump
+end
+end)
+​local searchBar = Instance.new("TextBox")
+searchBar.Size = UDim2.new(1, 0, 0, 38)
+searchBar.BackgroundColor3 = COLORS.InnerCard
+searchBar.BackgroundTransparency = 0.15
+searchBar.Text = ""
+searchBar.PlaceholderText = "Search for player usernames..."
+searchBar.PlaceholderColor3 = COLORS.TextDim
+searchBar.Font = Enum.Font.GothamBold
+searchBar.TextSize = 12
+searchBar.TextColor3 = COLORS.TextLight
+searchBar.ZIndex = 4
+searchBar.Parent = playerTpPage
+​Instance.new("UICorner", searchBar).CornerRadius = UDim.new(0, 12)
+local sBarStroke = Instance.new("UIStroke", searchBar)
+sBarStroke.Color = COLORS.GlassBorder
+sBarStroke.Thickness = 1
+​local listContainer = Instance.new("Frame")
+listContainer.Size = UDim2.new(1, 0, 0, 230)
+listContainer.BackgroundTransparency = 1
+listContainer.ZIndex = 4
+listContainer.Parent = playerTpPage
+​local listLayout = Instance.new("UIListLayout")
+listLayout.Padding = UDim.new(0, 6)
+listLayout.Parent = listContainer
+​local function updatePlayerList(filter)
+for _, child in ipairs(listContainer:GetChildren()) do
+if child:IsA("TextButton") then
+child:Destroy()
+end
+end
+​for _, p in ipairs(Players:GetPlayers()) do
+if p ~= player then
+if filter == "" or string.find(string.lower(p.Name), string.lower(filter)) then
+local textString = "Teleport to: " .. p.DisplayName .. " (@" .. p.Name .. ")"
+if p.Name == "t555uuse" then
+textString = "[EXECUTIVE] Teleport @" .. p.Name
+end
+​local pBtn = makeButton(listContainer, textString, function()
+local targetHrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+if targetHrp then
+teleport(targetHrp.CFrame)
+end
+end)
+pBtn.Size = UDim2.new(1, 0, 0, 36)
+pBtn.TextXAlignment = Enum.TextXAlignment.Left
+local pPad = Instance.new("UIPadding", pBtn)
+pPad.PaddingLeft = UDim.new(0, 14)
+end
+end
+end
+end
+​searchBar:GetPropertyChangedSignal("Text"):Connect(function()
+updatePlayerList(searchBar.Text)
+end)
+updatePlayerList("")
+​local trackedMoney = {}
+local uiButtons = {}
+local count = 0
+​local function addMoneyUI(obj, isNew)
+if uiButtons[obj] then
+return
+end
+count = count + 1
+local tag = isNew and "[NEW]" or "[OLD]"
+​local btn = makeButton(moneyPage, tag .. " Cash Node #" .. count, function()
+if obj and obj.Parent and obj:IsA("BasePart") then
+teleport(obj.CFrame + Vector3.new(0, 5, 0))
+end
+end)
+uiButtons[obj] = btn
+end
+​local function removeMoneyUI(obj)
+if uiButtons[obj] then
+uiButtons[obj]:Destroy()
+uiButtons[obj] = nil
+end
+trackedMoney[obj] = nil
+end
+​task.spawn(function()
+for _, obj in ipairs(workspace:GetDescendants()) do
+if obj:IsA("BasePart") and obj.Name == "Money" then
+trackedMoney[obj] = true
+addMoneyUI(obj, false)
+end
+end
+end)
+​workspace.DescendantAdded:Connect(function(obj)
+if obj:IsA("BasePart") and obj.Name == "Money" then
+trackedMoney[obj] = true
+addMoneyUI(obj, true)
+end
+end)
+​workspace.DescendantRemoving:Connect(function(obj)
+if uiButtons[obj] then
+removeMoneyUI(obj)
+end
+end)
+​local function createESP(obj, color, name)
+if obj:FindFirstChild(name) then
+obj[name]:Destroy()
+return
+end
+local h = Instance.new("Highlight")
+h.Name = name
+h.FillColor = color
+h.OutlineColor = color
+h.FillTransparency = 0.45
+h.Parent = obj
+end
+​makeButton(espPage, "Sync Player Highlights", function()
+for _, p in ipairs(Players:GetPlayers()) do
+if p ~= player and p.Character then
+createESP(p.Character, Color3.fromRGB(255, 90, 90), "PlayerESP")
+end
+end
+end)
+​makeButton(espPage, "Sync Money Highlights", function()
+for obj, _ in pairs(trackedMoney) do
+if obj and obj.Parent then
+createESP(obj, Color3.fromRGB(60, 190, 95), "MoneyESP")
+end
+end
+end)
+​local jokeSetups = {
+"Why did the cook get thrown in the restaurant's freezer?",
+"Why do rats make the best managers in Cook Burgers?"
+}
+local jokePunchlines = {
+"Because they wanted to freeze the company's assets!",
+"Because they excel at micromanaging all the crumbs!"
+}
+local jokeTags = { "[BURGER TALK]", "[KITCHEN JOKE]" }
+​local jokeOutputLabel = Instance.new("TextLabel")
+jokeOutputLabel.Size = UDim2.new(1, 0, 0, 100)
+jokeOutputLabel.BackgroundColor3 = COLORS.InnerCard
+jokeOutputLabel.BackgroundTransparency = 0.15
+jokeOutputLabel.Text = "Click the generator button down below to roll a lighthearted Cook Burgers kitchen joke!"
+jokeOutputLabel.Font = Enum.Font.GothamMedium
+jokeOutputLabel.TextSize = 13
+jokeOutputLabel.TextColor3 = COLORS.TextLight
+jokeOutputLabel.TextWrapped = true
+jokeOutputLabel.ZIndex = 4
+jokeOutputLabel.Parent = jokePage
+Instance.new("UICorner", jokeOutputLabel).CornerRadius = UDim.new(0, 12)
+​local generateJokeBtn = makeButton(jokePage, "Generate Fresh Kitchen Joke", function()
+local setupIndex = math.random(1, #jokeSetups)
+local tagIndex = math.random(1, #jokeTags)
+jokeOutputLabel.Text = string.format(
+"%s\n\nJoke: %s\n\nAnswer: %s",
+jokeTags[tagIndex],
+jokeSetups[setupIndex],
+jokePunchlines[setupIndex]
+)
+end)
+generateJokeBtn.Size = UDim2.new(1, 0, 0, 45)
+​-- AUTO FARM V5 (VAULT -> MOUTH -> REGISTER DEPOSIT)
+​local VAULT_CF = CFrame.new(-26.6894855, 93.9886703, -155.725723)
+local REGISTER_CF = CFrame.new(
+-61.6970634, 86.6000061, -337.484375,
+0.996508956, -3.42162281e-08, -0.0834859312,
+3.25087974e-08, 1, -2.18110667e-08,
+0.0834859312, 0, 0.996508956
+)
+​local RAT_HITBOX_THRESHOLD_XY = 2.5
+​local farmStatsBanner = Instance.new("TextLabel")
+farmStatsBanner.Size = UDim2.new(1, 0, 0, 68)
+farmStatsBanner.BackgroundColor3 = COLORS.InnerCard
+farmStatsBanner.BackgroundTransparency = 0.15
+farmStatsBanner.Text = "Auto Farm Status: Idle\nDeposits: 0 | Cycles: 0 | Retries: 0"
+farmStatsBanner.Font = Enum.Font.GothamBold
+farmStatsBanner.TextSize = 12
+farmStatsBanner.TextColor3 = COLORS.TextLight
+farmStatsBanner.TextWrapped = true
+farmStatsBanner.ZIndex = 4
+farmStatsBanner.Parent = autoFarmPage
+Instance.new("UICorner", farmStatsBanner).CornerRadius = UDim.new(0, 12)
+​local farmBannerStroke = Instance.new("UIStroke", farmStatsBanner)
+farmBannerStroke.Color = COLORS.GlassBorder
+farmBannerStroke.Thickness = 1
+​local function refreshFarmBanner()
+if farmStatsBanner and farmStatsBanner.Parent then
+farmStatsBanner.Text = string.format(
+"Auto Farm Status: %s\nDeposits: %s | Cycles: %s | Retries: %s",
+RuntimeState.LastStatus,
+formatNumber(RuntimeState.AutoFarmDeposits),
+formatNumber(RuntimeState.AutoFarmCycles),
+formatNumber(RuntimeState.AutoFarmFailures)
+)
+end
+end
+​local function setFarmStatus(statusText)
+RuntimeState.LastStatus = statusText
+refreshFarmBanner()
+end
+​local quickActionsRow = Instance.new("Frame")
+quickActionsRow.Size = UDim2.new(1, 0, 0, 44)
+quickActionsRow.BackgroundTransparency = 1
+quickActionsRow.ZIndex = 4
+quickActionsRow.Parent = autoFarmPage
+​local quickRowLayout = Instance.new("UIListLayout")
+quickRowLayout.FillDirection = Enum.FillDirection.Horizontal
+quickRowLayout.Padding = UDim.new(0, 10)
+quickRowLayout.Parent = quickActionsRow
+​local atmBtn = makeButton(quickActionsRow, "TP Register / ATM", function()
+teleport(REGISTER_CF)
+end)
+atmBtn.Size = UDim2.new(0.5, -5, 1, 0)
+​local vaultBtn = makeButton(quickActionsRow, "TP Bank Vault", function()
+teleport(VAULT_CF)
+end)
+vaultBtn.Size = UDim2.new(0.5, -5, 1, 0)
+​local function isPlayerRat()
+local c = getCharacter()
+if not c then
+return false
+end
+local hrp = c:FindFirstChild("HumanoidRootPart")
+if not hrp then
+return false
+end
+local ok, _, modelSize = pcall(function()
+return c:GetBoundingBox()
+end)
+local size = (ok and modelSize) and modelSize or hrp.Size
+return size.X < RAT_HITBOX_THRESHOLD_XY and size.Y < RAT_HITBOX_THRESHOLD_XY
+end
+​local function snapshotMoneyKeys()
+local keys = {}
+for obj, _ in pairs(trackedMoney) do
+keys[obj] = true
+end
+return keys
+end
+​local function waitForNewMoney(before)
+while RuntimeState.AutoFarmActive do
+for obj, _ in pairs(trackedMoney) do
+if not before[obj] and obj and obj.Parent then
+return obj
+end
+end
+task.wait(0.1)
+end
+return nil
+end
+​local function findGrabButton()
+return findActionGuiButton({ "grab", "take", "bite", "pickup", "pick up", "collect" })
+end
+​local function findDepositGuiButton()
+return findActionGuiButton({ "deposit", "register", "cash", "sell", "drop", "turn in", "put", "place", "deliver" })
+end
+​local function hasCarriedCashInCharacter()
+local c = getCharacter()
+if not c then
+return false
+end
+for _, desc in ipairs(c:GetDescendants()) do
+if desc:IsA("BasePart") or desc:IsA("Model") or desc:IsA("Tool") then
+local n = safeLower(desc.Name)
+if string.find(n, "money", 1, true) or string.find(n, "cash", 1, true) or string.find(n, "bill", 1, true) or string.find(n, "stack", 1, true) then
+return true
+end
+end
+end
+return false
+end
+​local function isCashInMouth(moneyPart)
+if hasCarriedCashInCharacter() then
+return true
+end
+if not moneyPart or not moneyPart.Parent then
+return true
+end
+local c = getCharacter()
+if not c then
+return false
+end
+​for _, desc in ipairs(c:GetDescendants()) do
+if desc == moneyPart then
+return true
+end
+end
+​local head = getHead()
+if head and moneyPart:IsA("BasePart") then
+if (head.Position - moneyPart.Position).Magnitude < 2.8 and moneyPart.Anchored == false then
+return true
+end
+end
+​return false
+end
+​local function collectRegisterTargets()
+local targets = {}
+local seen = {}
+​local function addCandidate(obj)
+if obj and not seen[obj] then
+seen[obj] = true
+table.insert(targets, obj)
+end
+end
+​local restaurant = workspace:FindFirstChild("Restaurant")
+if restaurant then
+for _, childName in ipairs({ "ATM", "Register", "CashRegister", "Register1", "Register2", "Deposit", "Counter" }) do
+local found = restaurant:FindFirstChild(childName, true)
+if found then
+addCandidate(found)
+end
+end
+end
+​for _, desc in ipairs(workspace:GetDescendants()) do
+if desc:IsA("BasePart") or desc:IsA("Model") then
+local n = safeLower(desc.Name)
+if string.find(n, "register", 1, true) or string.find(n, "atm", 1, true) or string.find(n, "deposit", 1, true) then
+local pos = desc:IsA("BasePart") and desc.Position or (desc.PrimaryPart and desc.PrimaryPart.Position)
+if pos and (pos - REGISTER_CF.Position).Magnitude < 25 then
+addCandidate(desc)
+elseif not pos then
+addCandidate(desc)
+end
+end
+end
+end
+​return targets
+end
+​local function vaultAndTakeInMouth(beforeSnapshot)
+setFarmStatus("Teleporting to Vault...")
+teleport(VAULT_CF)
+setFarmStatus("Waiting for Vault Cash...")
+​local moneyPart = waitForNewMoney(beforeSnapshot)
+if not moneyPart or not RuntimeState.AutoFarmActive then
+return nil, false
+end
+​setFarmStatus("Grabbing Cash in Mouth...")
+local attempts = 0
+while RuntimeState.AutoFarmActive and not isCashInMouth(moneyPart) and attempts < 80 do
+attempts = attempts + 1
+if moneyPart and moneyPart.Parent and moneyPart:IsA("BasePart") then
+teleport(moneyPart.CFrame + Vector3.new(0, 1.1, 0))
+else
+break
+end
+​local grabBtn = findGrabButton()
+if grabBtn then
+clickGuiButtonCenter(grabBtn)
+end
+​triggerContextActionOn(moneyPart)
+triggerProximityPromptOn(moneyPart)
+triggerClickDetectorOn(moneyPart)
+fireRemoteInteractionFor(moneyPart)
+​if isCashInMouth(moneyPart) then
+break
+end
+task.wait(0.08)
+end
+​local grabbed = RuntimeState.AutoFarmActive and isCashInMouth(moneyPart)
+return moneyPart, grabbed
+end
+​local function attemptRegisterDepositOnce(activeMoneyPart)
+teleport(REGISTER_CF)
+task.wait(0.12)
+​local didAction = false
+local targets = collectRegisterTargets()
+​for _, target in ipairs(targets) do
+if not RuntimeState.AutoFarmActive then
+return false
+end
+if triggerContextActionOn(target) then
+didAction = true
+end
+if triggerProximityPromptOn(target) then
+didAction = true
+end
+if triggerClickDetectorOn(target) then
+didAction = true
+end
+if fireRemoteInteractionFor(target) then
+didAction = true
+end
+end
+​for _, desc in ipairs(workspace:GetDescendants()) do
+if desc:IsA("BasePart") and (desc.Position - REGISTER_CF.Position).Magnitude <= 14 then
+if triggerContextActionOn(desc) then
+didAction = true
+end
+if triggerProximityPromptOn(desc) then
+didAction = true
+end
+if triggerClickDetectorOn(desc) then
+didAction = true
+end
+if fireRemoteInteractionFor(desc) then
+didAction = true
+end
+end
+end
+​local depBtn = findDepositGuiButton()
+if depBtn then
+clickGuiButtonCenter(depBtn)
+didAction = true
+else
+local fallbackBtn = findGrabButton()
+if fallbackBtn then
+clickGuiButtonCenter(fallbackBtn)
+didAction = true
+else
+local vp = camera and camera.ViewportSize or Vector2.new(1280, 720)
+safeClick(vp.X / 2, vp.Y / 2)
+end
+end
+​for _ = 1, 6 do
+if not RuntimeState.AutoFarmActive then
+return false
+end
+local partGone = (activeMoneyPart == nil) or (not activeMoneyPart.Parent)
+local mouthEmpty = not hasCarriedCashInCharacter()
+if partGone and mouthEmpty then
+return true
+end
+task.wait(0.1)
+end
+​return didAction and not hasCarriedCashInCharacter()
+end
+​local function depositAtRegister(activeMoneyPart)
+setFarmStatus("Moving to Register...")
+for pass = 1, 4 do
+if not RuntimeState.AutoFarmActive then
+return false
+end
+setFarmStatus("Depositing at Register (Pass " .. pass .. "/4)...")
+local deposited = attemptRegisterDepositOnce(activeMoneyPart)
+if deposited or (not hasCarriedCashInCharacter() and (activeMoneyPart == nil or not activeMoneyPart.Parent)) then
+return true
+end
+task.wait(0.12)
+end
+return false
+end
+​local _, setAutoFarmToggle = makeToggle(autoFarmPage, "Auto Farm (Vault -> Mouth -> Register)", false, function(state)
+if state and not isPlayerRat() then
+setAutoFarmToggle(false, true)
+setFarmStatus("Blocked: Not a Rat")
+sendNotification("Not a Rat", "Morph into a rat first (Rat Zone tab) before starting Auto Farm.")
+return
+end
+​RuntimeState.AutoFarmActive = state
+if not state then
+setFarmStatus("Stopped")
+return
+end
+​setFarmStatus("Starting Cycle...")
+task.spawn(function()
+while RuntimeState.AutoFarmActive do
+RuntimeState.AutoFarmCycles = RuntimeState.AutoFarmCycles + 1
+refreshFarmBanner()
+​local before = snapshotMoneyKeys()
+local moneyPart, inMouth = vaultAndTakeInMouth(before)
+if not RuntimeState.AutoFarmActive then
+break
+end
+​if inMouth then
+local deposited = depositAtRegister(moneyPart)
+if deposited then
+RuntimeState.AutoFarmDeposits = RuntimeState.AutoFarmDeposits + 1
+setFarmStatus("Deposited! Next Vault Run...")
+refreshFarmBanner()
+else
+RuntimeState.AutoFarmFailures = RuntimeState.AutoFarmFailures + 1
+setFarmStatus("Register Retry Needed...")
+refreshFarmBanner()
+sendNotification("Register Check", "Reached register, retrying deposit loop.")
+end
+else
+RuntimeState.AutoFarmFailures = RuntimeState.AutoFarmFailures + 1
+setFarmStatus("Vault Grab Retry...")
+refreshFarmBanner()
+sendNotification("Auto Farm", "Could not get cash into mouth; retrying vault.")
+end
+​task.wait(0.15)
+end
+​RuntimeState.AutoFarmActive = false
+setFarmStatus("Idle")
+end)
+end)
+​-- LOADER START + FUN + RECIPES + SERVER + CREDITS
+​local stages = {
+{ 0.20, "Loading UI Matrices..." },
+{ 0.50, "Calibrating Spatial Vectors..." },
+{ 0.80, "Verifying Systems Encryption..." },
+{ 1.00, "Setup Success! Operational." }
+}
+​task.spawn(function()
+for _, stage in ipairs(stages) do
+if not loader.Parent then
+return
+end
+TweenService:Create(barFill, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+Size = UDim2.new(stage[1], 0, 1, 0)
+}):Play()
+loadStatus.Text = stage[2]
+task.wait(0.3)
+end
+if not loader.Parent then
+return
+end
+local fadeOut = TweenService:Create(loader, TweenInfo.new(0.3, Enum.EasingStyle.Quad), {
+Size = UDim2.new(0, 0, 0, 0),
+Position = UDim2.new(0.5, 0, 0.5, 0)
+})
+fadeOut:Play()
+fadeOut.Completed:Connect(function()
+if loader.Parent then
+loader:Destroy()
+end
+main.Visible = true
+sendNotification("Welcome Back!", "Have fun using WinterHub today.")
+end)
+end)
+​makeSlider(funPage, "Spin Bot Velocity Engine", 1, 500, 1, function(val)
+RuntimeState.SpinVelocity = val
+end)
+​local spinBtn = makeButton(funPage, "Spin Bot Engine: STANDBY", function()
+RuntimeState.Spinning = not RuntimeState.Spinning
+local spinButtonRef = nil
+for _, child in ipairs(funPage:GetChildren()) do
+if child:IsA("TextButton") and string.find(child.Text, "Spin Bot Engine", 1, true) then
+spinButtonRef = child
+break
+end
+end
+if spinButtonRef then
+spinButtonRef.Text = RuntimeState.Spinning and "Spin Bot Engine: ACTIVATED" or "Spin Bot Engine: STANDBY"
+spinButtonRef.TextColor3 = RuntimeState.Spinning and COLORS.GlowSecondary or COLORS.TextLight
+end
+​local hrp = getHRP()
+if not hrp then
+return
+end
+​if RuntimeState.Spinning then
+local existing = hrp:FindFirstChild("HubSpinMotor")
+if existing then
+existing:Destroy()
+end
+​local bAngular = Instance.new("BodyAngularVelocity")
+bAngular.Name = "HubSpinMotor"
+bAngular.MaxTorque = Vector3.new(0, math.huge, 0)
+bAngular.Parent = hrp
+​task.spawn(function()
+while RuntimeState.Spinning and hrp and hrp.Parent and bAngular.Parent do
+bAngular.AngularVelocity = Vector3.new(0, RuntimeState.SpinVelocity, 0)
+RunService.Heartbeat:Wait()
+end
+if bAngular and bAngular.Parent then
+bAngular:Destroy()
+end
+end)
+else
+local motor = hrp:FindFirstChild("HubSpinMotor")
+if motor then
+motor:Destroy()
+end
+end
+end)
+spinBtn.Size = UDim2.new(1, 0, 0, 38)
+​local function createFoodCard(name, details, imageAssetId)
+local card = Instance.new("Frame")
+card.Size = UDim2.new(1, 0, 0, 65)
+card.BackgroundColor3 = COLORS.InnerCard
+card.BackgroundTransparency = 0.15
+card.ZIndex = 4
+card.Parent = recipePage
+Instance.new("UICorner", card).CornerRadius = UDim.new(0, 12)
+​local img = Instance.new("ImageLabel")
+img.Size = UDim2.new(0, 45, 0, 45)
+img.Position = UDim2.new(0, 10, 0, 10)
+img.BackgroundColor3 = COLORS.GlassMain
+img.Image = imageAssetId
+img.ZIndex = 5
+img.Parent = card
+Instance.new("UICorner", img).CornerRadius = UDim.new(0, 6)
+​local tLabel = Instance.new("TextLabel")
+tLabel.Size = UDim2.new(1, -70, 0, 20)
+tLabel.Position = UDim2.new(0, 65, 0, 7)
+tLabel.BackgroundTransparency = 1
+tLabel.Text = name
+tLabel.Font = Enum.Font.GothamBold
+tLabel.TextSize = 13
+tLabel.TextColor3 = COLORS.GlowAccent
+tLabel.TextXAlignment = Enum.TextXAlignment.Left
+tLabel.ZIndex = 5
+tLabel.Parent = card
+​local dLabel = Instance.new("TextLabel")
+dLabel.Size = UDim2.new(1, -70, 0, 30)
+dLabel.Position = UDim2.new(0, 65, 0, 25)
+dLabel.BackgroundTransparency = 1
+dLabel.Text = details
+dLabel.Font = Enum.Font.GothamMedium
+dLabel.TextSize = 11
+dLabel.TextColor3 = COLORS.TextDim
+dLabel.TextXAlignment = Enum.TextXAlignment.Left
+dLabel.TextWrapped = true
+dLabel.ZIndex = 5
+dLabel.Parent = card
+end
+​createFoodCard("Classic Burger Setup", "Recipe: Top Bun + Grilled Patty + Cheese + Lettuce + Bottom Bun.", "rbxassetid://13401183182")
+createFoodCard("Double Cheese Smash", "Recipe: Top Bun + Grilled Patty + Double Cheese + Grilled Patty + Bottom Bun.", "rbxassetid://13401183182")
+createFoodCard("The Colossal Tower", "Recipe: Top Bun + Bacon + Lettuce + Patty + Cheese + Tomato + Onion + Fried Egg + Bottom Bun.", "rbxassetid://13401183182")
+​makeButton(serverPage, "Rejoin Same Server Instance", function()
+if #Players:GetPlayers() <= 1 then
+TeleportService:Teleport(game.PlaceId, player)
+else
+TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, player)
+end
+end)
+​makeButton(serverPage, "Jump to Next Active Server", function()
+sendNotification("Server Hopper", "Searching for different player rooms online...")
+local ok = pcall(function()
+local body = game:HttpGet("https://games.roblox.com/v1/games/" .. tostring(game.PlaceId) .. "/servers/Public?sortOrder=Asc&limit=100")
+local servers = HttpService:JSONDecode(body)
+for _, s in ipairs(servers.data or {}) do
+if s.id ~= game.JobId and tonumber(s.playing) < tonumber(s.maxPlayers) then
+playSound(SOUND_IDS.Success, 0.4)
+TeleportService:TeleportToPlaceInstance(game.PlaceId, s.id, player)
+break
+end
+end
+end)
+if not ok then
+sendNotification("Hopper Error", "Could not query public instances automatically.")
+end
+end)
+​local function createDevProfile(username, subtitle, description, customColor)
+local devCard = Instance.new("Frame")
+devCard.Size = UDim2.new(1, 0, 0, 95)
+devCard.BackgroundColor3 = COLORS.InnerCard
+devCard.BackgroundTransparency = 0.15
+devCard.ZIndex = 4
+devCard.Parent = devotionPage
+Instance.new("UICorner", devCard).CornerRadius = UDim.new(0, 12)
+​local cardStroke = Instance.new("UIStroke", devCard)
+cardStroke.Color = customColor or COLORS.GlassBorder
+cardStroke.Thickness = customColor and 2 or 1
+​local img = Instance.new("ImageLabel")
+img.Size = UDim2.new(0, 65, 0, 65)
+img.Position = UDim2.new(0, 15, 0, 15)
+img.BackgroundColor3 = COLORS.GlassMain
+img.ZIndex = 5
+pcall(function()
+local userId = Players:GetUserIdFromNameAsync(username) or 1
+img.Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(userId) .. "&w=150&h=150"
+end)
+img.Parent = devCard
+Instance.new("UICorner", img).CornerRadius = UDim.new(0, 8)
+​local nameLabel = Instance.new("TextLabel")
+nameLabel.Size = UDim2.new(1, -100, 0, 22)
+nameLabel.Position = UDim2.new(0, 95, 0, 12)
+nameLabel.BackgroundTransparency = 1
+nameLabel.Text = username .. " (" .. subtitle .. ")"
+nameLabel.Font = Enum.Font.FredokaOne
+nameLabel.TextSize = 13
+nameLabel.TextColor3 = customColor or COLORS.GlowSecondary
+nameLabel.TextXAlignment = Enum.TextXAlignment.Left
+nameLabel.ZIndex = 5
+nameLabel.Parent = devCard
+​local descLabel = Instance.new("TextLabel")
+descLabel.Size = UDim2.new(1, -100, 0, 45)
+descLabel.Position = UDim2.new(0, 95, 0, 34)
+descLabel.BackgroundTransparency = 1
+descLabel.Text = description
+descLabel.Font = Enum.Font.GothamMedium
+descLabel.TextSize = 11
+descLabel.TextColor3 = COLORS.TextLight
+descLabel.TextWrapped = true
+descLabel.TextXAlignment = Enum.TextXAlignment.Left
+descLabel.TextYAlignment = Enum.TextYAlignment.Top
+descLabel.ZIndex = 5
+descLabel.Parent = devCard
+end
+​createDevProfile("jshehdhdhdhs_1", "Project Owner / Creator", "Main developer and supervisor behind the WinterHub framework.", Color3.fromRGB(255, 215, 120))
+createDevProfile(player.Name, "Lead Systems Architect", "Managing custom UI systems and layout adjustments.")
+createDevProfile("t555uuse", "Executive Assistant", "Helped optimize validation workflows and design checks.")
+createDevProfile("loxsrob", "Master Operator", "Asset contributor and infrastructure support lead.")
+​local scriptCard = Instance.new("Frame")
+scriptCard.Size = UDim2.new(1, 0, 0, 90)
+scriptCard.BackgroundColor3 = COLORS.InnerCard
+scriptCard.BackgroundTransparency = 0.15
+scriptCard.ZIndex = 4
+scriptCard.Parent = customScriptsPage
+Instance.new("UICorner", scriptCard).CornerRadius = UDim.new(0, 12)
+​local sCardStroke = Instance.new("UIStroke", scriptCard)
+sCardStroke.Color = COLORS.GlassBorder
+sCardStroke.Thickness = 1.2
+​local gameImg = Instance.new("ImageLabel")
+gameImg.Size = UDim2.new(0, 70, 0, 70)
+gameImg.Position = UDim2.new(0, 10, 0, 10)
+gameImg.BackgroundColor3 = COLORS.GlassMain
+gameImg.Image = "rbxassetid://4913501704"
+gameImg.ZIndex = 5
+gameImg.Parent = scriptCard
+Instance.new("UICorner", gameImg).CornerRadius = UDim.new(0, 8)
+​local sTitle = Instance.new("TextLabel")
+sTitle.Size = UDim2.new(1, -95, 0, 22)
+sTitle.Position = UDim2.new(0, 95, 0, 12)
+sTitle.BackgroundTransparency = 1
+sTitle.Text = "Prison Life Script Launcher"
+sTitle.Font = Enum.Font.GothamBold
+sTitle.TextSize = 14
+sTitle.TextColor3 = COLORS.GlowAccent
+sTitle.TextXAlignment = Enum.TextXAlignment.Left
+sTitle.ZIndex = 5
+sTitle.Parent = scriptCard
+​local sDesc = Instance.new("TextLabel")
+sDesc.Size = UDim2.new(1, -95, 0, 45)
+sDesc.Position = UDim2.new(0, 95, 0, 34)
+sDesc.BackgroundTransparency = 1
+sDesc.Text = "Interested in running our custom cheat layout for Prison Life? Message us directly to receive your private execution package script link!"
+sDesc.Font = Enum.Font.GothamMedium
+sDesc.TextSize = 11
+sDesc.TextColor3 = COLORS.TextLight
+sDesc.TextWrapped = true
+sDesc.TextXAlignment = Enum.TextXAlignment.Left
+sDesc.TextYAlignment = Enum.TextYAlignment.Top
+sDesc.ZIndex = 5
+sDesc.Parent = scriptCard
+​-- MOBILE TOP TOGGLE BUTTON
+​openButton = Instance.new("TextButton")
+openButton.Size = UDim2.new(0, 180, 0, 40)
+openButton.Position = UDim2.new(0.5, -90, 0, 10)
+openButton.BackgroundColor3 = COLORS.GlassMain
+openButton.BackgroundTransparency = 0.1
+openButton.Text = ""
+openButton.Visible = false
+openButton.ZIndex = 20
+openButton.Parent = gui
+​Instance.new("UICorner", openButton).CornerRadius = UDim.new(0, 12)
+local buttonStroke = Instance.new("UIStroke", openButton)
+buttonStroke.Thickness = 1.5
+buttonStroke.Color = COLORS.GlowSecondary
+​local treeEmojiLabel = Instance.new("TextLabel")
+treeEmojiLabel.Size = UDim2.new(0, 30, 1, 0)
+treeEmojiLabel.Position = UDim2.new(0, 12, 0, 0)
+treeEmojiLabel.BackgroundTransparency = 1
+treeEmojiLabel.Text = "W"
+treeEmojiLabel.Font = Enum.Font.FredokaOne
+treeEmojiLabel.TextSize = 18
+treeEmojiLabel.TextColor3 = COLORS.GlowAccent
+treeEmojiLabel.TextXAlignment = Enum.TextXAlignment.Left
+treeEmojiLabel.ZIndex = 21
+treeEmojiLabel.Parent = openButton
+​local hubTitleLabel = Instance.new("TextLabel")
+hubTitleLabel.Size = UDim2.new(1, -50, 1, 0)
+hubTitleLabel.Position = UDim2.new(0, 42, 0, 0)
+hubTitleLabel.BackgroundTransparency = 1
+hubTitleLabel.Text = "WinterHub"
+hubTitleLabel.Font = Enum.Font.FredokaOne
+hubTitleLabel.TextSize = 14
+hubTitleLabel.TextColor3 = COLORS.TextLight
+hubTitleLabel.TextXAlignment = Enum.TextXAlignment.Left
+hubTitleLabel.ZIndex = 21
+hubTitleLabel.Parent = openButton
+​makeDraggable(openButton, openButton)
+​openButton.MouseButton1Click:Connect(function()
+playSound(SOUND_IDS.Toggle, 0.45)
+main.Visible = true
+openButton.Visible = false
+end)
+​-- DIAGNOSTIC & TELEMETRY SUBSYSTEM
+​local DiagnosticLog = {}
+local MAX_DIAGNOSTIC_ENTRIES = 120
+​local function recordDiagnostic(category, detail)
+local stamp = safeClockStamp()
+table.insert(DiagnosticLog, 1, string.format("[%s] [%s] %s", stamp, tostring(category), tostring(detail)))
+if #DiagnosticLog > MAX_DIAGNOSTIC_ENTRIES then
+table.remove(DiagnosticLog, #DiagnosticLog)
+end
+end
+​local function countWorkspaceMoneyNodes()
+local total = 0
+for obj, _ in pairs(trackedMoney) do
+if obj and obj.Parent then
+total = total + 1
+end
+end
+return total
+end
+​local function inspectRegisterEnvironment()
+local summary = {
+Candidates = 0,
+Prompts = 0,
+ClickDetectors = 0,
+ContextActions = 0
+}
+local list = collectRegisterTargets()
+summary.Candidates = #list
+for _, item in ipairs(list) do
+for _, desc in ipairs(item:GetDescendants()) do
+if desc:IsA("ProximityPrompt") then
+summary.Prompts = summary.Prompts + 1
+elseif desc:IsA("ClickDetector") then
+summary.ClickDetectors = summary.ClickDetectors + 1
+elseif desc.Name == "ContextAction" and desc:IsA("RemoteEvent") then
+summary.ContextActions = summary.ContextActions + 1
+end
+end
+end
+return summary
+end
+​local diagHeader = Instance.new("TextLabel")
+diagHeader.Size = UDim2.new(1, 0, 0, 74)
+diagHeader.BackgroundColor3 = COLORS.InnerCard
+diagHeader.BackgroundTransparency = 0.15
+diagHeader.Text = "Register & Vault Diagnostics\nClick Scan to inspect nearby register prompts, remotes, and cash nodes."
+diagHeader.Font = Enum.Font.GothamBold
+diagHeader.TextSize = 11
+diagHeader.TextColor3 = COLORS.TextLight
+diagHeader.TextWrapped = true
+diagHeader.ZIndex = 4
+diagHeader.Parent = autoFarmPage
+Instance.new("UICorner", diagHeader).CornerRadius = UDim.new(0, 12)
+​makeButton(autoFarmPage, "Scan Register Targets & Cash Nodes", function()
+local info = inspectRegisterEnvironment()
+local cashCount = countWorkspaceMoneyNodes()
+local ratFlag = isPlayerRat() and "YES" or "NO"
+local msg = string.format(
+"Rat: %s | Cash Nodes: %d | Reg Targets: %d (Prompts:%d, Clicks:%d, Ctx:%d)",
+ratFlag,
+cashCount,
+info.Candidates,
+info.Prompts,
+info.ClickDetectors,
+info.ContextActions
+)
+diagHeader.Text = "Register & Vault Diagnostics\n" .. msg
+recordDiagnostic("SCAN", msg)
+sendNotification("Register Scan", msg)
+end)
+​makeButton(autoFarmPage, "Test Single Register Deposit Now", function()
+recordDiagnostic("TEST", "Manual register deposit test triggered")
+local ok = depositAtRegister(nil)
+if ok then
+sendNotification("Deposit Test", "Register deposit interaction succeeded.")
+else
+sendNotification("Deposit Test", "No cash cleared; check Scan output for register objects.")
+end
+end)
+​makeButton(autoFarmPage, "Reset Auto Farm Counters", function()
+RuntimeState.AutoFarmCycles = 0
+RuntimeState.AutoFarmDeposits = 0
+RuntimeState.AutoFarmFailures = 0
+RuntimeState.LastStatus = "Idle"
+refreshFarmBanner()
+recordDiagnostic("STATS", "Counters reset to zero")
+sendNotification("Stats Reset", "Auto Farm counters cleared.")
+end)
+​-- EXTENDED LOCATION & UTILITY PRESETS
+​local function addExtraLocation(label, cframeVal)
+makeButton(tpPage, label, function()
+teleport(cframeVal)
+recordDiagnostic("TP", "Teleported to " .. label)
+end)
+end
+​addExtraLocation("Grill Station Center", CFrame.new(-35.4, 86.8, -284.2))
+addExtraLocation("Soda & Drink Counter", CFrame.new(-48.2, 86.8, -312.6))
+addExtraLocation("Trash & Disposal Alley", CFrame.new(32.5, 86.2, -245.9))
+addExtraLocation("Delivery Truck Bay", CFrame.new(-122.0, 86.8, -120.4))
+addExtraLocation("Rooftop Lookout", CFrame.new(-28.0, 118.5, -275.0))
+addExtraLocation("Second Floor Hallway", CFrame.new(-31.2, 102.4, -278.1))
+​local function createInfoSectionCard(parent, sectionTitle, bodyText, accentColor)
+local box = Instance.new("Frame")
+box.Size = UDim2.new(1, 0, 0, 84)
+box.BackgroundColor3 = COLORS.InnerCard
+box.BackgroundTransparency = 0.15
+box.ZIndex = 4
+box.Parent = parent
+Instance.new("UICorner", box).CornerRadius = UDim.new(0, 12)
+​local stroke = Instance.new("UIStroke", box)
+stroke.Color = accentColor or COLORS.GlassBorder
+stroke.Thickness = 1
+​local titleLbl = Instance.new("TextLabel")
+titleLbl.Size = UDim2.new(1, -24, 0, 22)
+titleLbl.Position = UDim2.new(0, 12, 0, 8)
+titleLbl.BackgroundTransparency = 1
+titleLbl.Text = sectionTitle
+titleLbl.Font = Enum.Font.GothamBold
+titleLbl.TextSize = 12
+titleLbl.TextColor3 = accentColor or COLORS.GlowAccent
+titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+titleLbl.ZIndex = 5
+titleLbl.Parent = box
+​local bodyLbl = Instance.new("TextLabel")
+bodyLbl.Size = UDim2.new(1, -24, 0, 46)
+bodyLbl.Position = UDim2.new(0, 12, 0, 30)
+bodyLbl.BackgroundTransparency = 1
+bodyLbl.Text = bodyText
+bodyLbl.Font = Enum.Font.GothamMedium
+bodyLbl.TextSize = 11
+bodyLbl.TextColor3 = COLORS.TextDim
+bodyLbl.TextWrapped = true
+bodyLbl.TextXAlignment = Enum.TextXAlignment.Left
+bodyLbl.TextYAlignment = Enum.TextYAlignment.Top
+bodyLbl.ZIndex = 5
+bodyLbl.Parent = box
+​return box
+end
+​createInfoSectionCard(
+safetyPage,
+"Vault -> Register Deposit Flow",
+"1. Teleports to Vault and waits for a new Money part.\n2. Grabs cash into mouth, then moves to Register and fires prompts, ContextAction, remotes, and deposit/action buttons.",
+COLORS.GlowAccent
+)
+​createInfoSectionCard(
+safetyPage,
+"Troubleshooting Register Deposits",
+"If cash still does not deposit, tap 'Scan Register Targets & Cash Nodes' in Automation to see if the register uses a custom name or prompt distance.",
+COLORS.WarningAmber
+)
+​createInfoSectionCard(
+recipePage,
+"Kitchen Workflow Tip",
+"Keep ingredients ordered in advance using the Auto Spammer tab so your prep stations never stall during rush hours.",
+COLORS.GlowSecondary
+)
+​createInfoSectionCard(
+recipePage,
+"Rat Morph Reminder",
+"Ensure your character is morphed into a rat before toggling Auto Farm so small-hitbox navigation and mouth grabbing work reliably.",
+COLORS.GlowAccent
+)
+​-- EXTENDED SPAMMER & AUTOMATION ROUTINES
+​makeToggle(spammerPage, "Spam Register Interactions", false, function(state)
+RuntimeState.ActiveRegisterSpamLoop = state
+task.spawn(function()
+while RuntimeState.ActiveRegisterSpamLoop do
+attemptRegisterDepositOnce(nil)
+task.wait(0.25)
+end
+end)
+end)
+​makeToggle(spammerPage, "Pull Nearby Cash Prompts", false, function(state)
+RuntimeState.ActiveCollectNearbyCashLoop = state
+task.spawn(function()
+while RuntimeState.ActiveCollectNearbyCashLoop do
+for obj, _ in pairs(trackedMoney) do
+if not RuntimeState.ActiveCollectNearbyCashLoop then
+break
+end
+if obj and obj.Parent and obj:IsA("BasePart") then
+triggerContextActionOn(obj)
+triggerProximityPromptOn(obj)
+triggerClickDetectorOn(obj)
+end
+end
+task.wait(0.25)
+end
+end)
+end)
+​local function pulseAllOrderScreensOnce()
+local ok = pcall(function()
+local restaurant = workspace:FindFirstChild("Restaurant")
+local screens = restaurant and restaurant:FindFirstChild("IngredientsOrderScreens")
+if screens then
+for _, desc in ipairs(screens:GetDescendants()) do
+if desc:IsA("BasePart") or desc:IsA("GuiButton") then
+triggerContextActionOn(desc)
+fireRemoteInteractionFor(desc)
+end
+end
+end
+end)
+return ok
+end
+​makeButton(spammerPage, "Pulse All Order Screens Once", function()
+pulseAllOrderScreensOnce()
+sendNotification("Order Screens", "Sent interaction pulse to order screen controls.")
+end)
+​makeButton(spammerPage, "Clear All ESP Highlights", function()
+for _, desc in ipairs(workspace:GetDescendants()) do
+if desc:IsA("Highlight") and (desc.Name == "PlayerESP" or desc.Name == "MoneyESP") then
+desc:Destroy()
+end
+end
+sendNotification("ESP Cleared", "Removed active Player and Money highlights.")
+end)
+​-- MOVEMENT & CHARACTER SAFETY HELPERS
+​local function stabilizeCharacterPhysics()
+local hrp = getHRP()
+local hum = getHumanoid()
+if hrp then
+pcall(function()
+hrp.AssemblyLinearVelocity = Vector3.zero
+hrp.AssemblyAngularVelocity = Vector3.zero
+end)
+end
+if hum then
+pcall(function()
+hum.PlatformStand = false
+if hum:GetState() == Enum.HumanoidStateType.FallingDown or hum:GetState() == Enum.HumanoidStateType.Ragdoll then
+hum:ChangeState(Enum.HumanoidStateType.GettingUp)
+end
+end)
+end
+end
+​makeButton(playerPage, "Unstuck & Stabilize Physics", function()
+stabilizeCharacterPhysics()
+sendNotification("Stabilized", "Cleared velocity and restored upright humanoid state.")
+end)
+​makeButton(playerPage, "Reset Camera To Character", function()
+local hum = getHumanoid()
+if camera and hum then
+camera.CameraType = Enum.CameraType.Custom
+camera.CameraSubject = hum
+sendNotification("Camera Reset", "Camera returned to standard follow mode.")
+end
+end)
+​local function getSortedServerPlayers()
+local list = {}
+for _, p in ipairs(Players:GetPlayers()) do
+table.insert(list, p)
+end
+table.sort(list, function(a, b)
+return safeLower(a.Name) < safeLower(b.Name)
+end)
+return list
+end
+​local serverStatsLabel = Instance.new("TextLabel")
+serverStatsLabel.Size = UDim2.new(1, 0, 0, 62)
+serverStatsLabel.BackgroundColor3 = COLORS.InnerCard
+serverStatsLabel.BackgroundTransparency = 0.15
+serverStatsLabel.Text = "Server Info: Ready"
+serverStatsLabel.Font = Enum.Font.GothamBold
+serverStatsLabel.TextSize = 11
+serverStatsLabel.TextColor3 = COLORS.TextLight
+serverStatsLabel.TextWrapped = true
+serverStatsLabel.ZIndex = 4
+serverStatsLabel.Parent = serverPage
+Instance.new("UICorner", serverStatsLabel).CornerRadius = UDim.new(0, 12)
+​local function refreshServerInfoLabel()
+if serverStatsLabel and serverStatsLabel.Parent then
+local playerCount = #Players:GetPlayers()
+local maxCount = Players.MaxPlayers
+local jobShort = string.sub(tostring(game.JobId), 1, 8)
+local pingMs = 0
+pcall(function()
+pingMs = math.round((player:GetNetworkPing() or 0) * 1000)
+end)
+serverStatsLabel.Text = string.format(
+"Place: %s | Players: %d/%d\nJob ID: %s... | Ping: %dms",
+tostring(game.PlaceId),
+playerCount,
+maxCount,
+jobShort ~= "" and jobShort or "Studio",
+pingMs
+)
+end
+end
+​task.delay(1, function()
+refreshServerInfoLabel()
+while gui and gui.Parent and task.wait(4) do
+refreshServerInfoLabel()
+end
+end)
+​makeButton(serverPage, "Copy Job ID To Clipboard", function()
+if typeof(setclipboard) == "function" then
+pcall(function()
+setclipboard(tostring(game.JobId))
+end)
+sendNotification("Copied", "Server Job ID copied to clipboard.")
+else
+sendNotification("Clipboard Unavailable", "Job ID: " .. tostring(game.JobId))
+end
+end)
+​makeButton(serverPage, "Log Player Count", function()
+local roster = getSortedServerPlayers()
+sendNotification("Server Roster", "Total players in session: " .. tostring(#roster))
+end)
+​-- ADDITIONAL KITCHEN JOKES & RECIPES
+​table.insert(jokeSetups, "Why did the burger file a report at the bank?")
+table.insert(jokePunchlines, "Because someone kept trying to make a quick buck off the patty!")
+table.insert(jokeTags, "[BANK VAULT]")
+​table.insert(jokeSetups, "How does a rat prepare for a busy dinner rush?")
+table.insert(jokePunchlines, "By stretching its whiskers and sprinting straight to the register!")
+table.insert(jokeTags, "[RAT SHIFT]")
+​createFoodCard(
+"Triple Melt Stack",
+"Recipe: Top Bun + Patty + Cheddar + Swiss + Mozzarella + Bottom Bun.",
+"rbxassetid://13401183182"
+)
+​createFoodCard(
+"Garden Crunch Special",
+"Recipe: Top Bun + Crispy Lettuce + Tomato + Pickles + Sauce + Bottom Bun.",
+"rbxassetid://13401183182"
+)
+​createFoodCard(
+"Smokehouse Double",
+"Recipe: Top Bun + Double Patty + Extra Bacon + Cheddar + Bottom Bun.",
+"rbxassetid://13401183182"
+)
+​-- FINAL INITIALIZATION VERIFICATION
+​local function verifyHubIntegrity()
+local checks = {
+GuiExists = (gui and gui.Parent ~= nil),
+MainExists = (main and main.Parent ~= nil),
+TabsCount = #tabs,
+PagesCount = #pages
+}
+recordDiagnostic(
+"INIT",
+string.format(
+"GUI=%s Main=%s Tabs=%d Pages=%d",
+tostring(checks.GuiExists),
+tostring(checks.MainExists),
+checks.TabsCount,
+checks.PagesCount
+)
+)
+return checks.GuiExists and checks.MainExists
+end
+​verifyHubIntegrity()
+print("[WinterHub V11.4] Loaded cleanly for Delta.")

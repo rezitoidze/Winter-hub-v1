@@ -1,4 +1,4 @@
--- WINTERHUB: COOK BURGERS NOEL V11.0 (DELTA FIXED)
+-- WINTERHUB: COOK BURGERS NOEL V11.0 (DELTA FIXED + CHRISTMAS HUD & NOEL UI)
 
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -62,10 +62,17 @@ local COLORS = {
 	MinActive = Color3.fromRGB(255, 200, 120),
 	TextLight = Color3.fromRGB(250, 248, 245),
 	TextDim = Color3.fromRGB(175, 150, 150),
-	TerminalGreen = Color3.fromRGB(60, 190, 95)
+	TerminalGreen = Color3.fromRGB(60, 190, 95),
+	SnowWhite = Color3.fromRGB(248, 252, 255),
+	NoelRed = Color3.fromRGB(175, 28, 38),
+	NoelDarkRed = Color3.fromRGB(115, 16, 24),
+	GoldTrim = Color3.fromRGB(255, 215, 110)
 }
 
+local masterMuted = false
+
 local function playSound(soundId, volume)
+	if masterMuted then return end
 	pcall(function()
 		local s = Instance.new("Sound")
 		s.SoundId = "rbxassetid://" .. tostring(soundId)
@@ -148,7 +155,7 @@ glowStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 local uiGradient = Instance.new("UIGradient", glowStroke)
 uiGradient.Color = ColorSequence.new({
 	ColorSequenceKeypoint.new(0, COLORS.GlassBorder),
-	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 215, 120)),
+	ColorSequenceKeypoint.new(0.5, COLORS.GoldTrim),
 	ColorSequenceKeypoint.new(1, COLORS.GlowAccent)
 })
 
@@ -316,6 +323,238 @@ local function sendNotification(titleText, bodyText)
 		end)
 	end)
 end
+
+--------------------------------------------------
+-- SNOW-CAPPED CHRISTMAS UI HELPERS (FROM IMAGE)
+--------------------------------------------------
+
+local function applySnowCap(parentFrame, heightPx, zIndexBase)
+	local cap = Instance.new("Frame")
+	cap.Name = "SnowCap"
+	cap.Size = UDim2.new(1, 4, 0, heightPx or 9)
+	cap.Position = UDim2.new(0, -2, 0, -2)
+	cap.BackgroundColor3 = COLORS.SnowWhite
+	cap.BorderSizePixel = 0
+	cap.ZIndex = (zIndexBase or 5) + 1
+	cap.Parent = parentFrame
+	Instance.new("UICorner", cap).CornerRadius = UDim.new(0, 8)
+
+	local capStroke = Instance.new("UIStroke", cap)
+	capStroke.Color = Color3.fromRGB(205, 224, 245)
+	capStroke.Thickness = 1
+
+	local drip1 = Instance.new("Frame")
+	drip1.Size = UDim2.new(0, 6, 0, (heightPx or 9) + 4)
+	drip1.Position = UDim2.new(0.18, 0, 0, 0)
+	drip1.BackgroundColor3 = COLORS.SnowWhite
+	drip1.BorderSizePixel = 0
+	drip1.ZIndex = cap.ZIndex + 1
+	drip1.Parent = cap
+	Instance.new("UICorner", drip1).CornerRadius = UDim.new(1, 0)
+
+	local drip2 = Instance.new("Frame")
+	drip2.Size = UDim2.new(0, 5, 0, (heightPx or 9) + 6)
+	drip2.Position = UDim2.new(0.74, 0, 0, 0)
+	drip2.BackgroundColor3 = COLORS.SnowWhite
+	drip2.BorderSizePixel = 0
+	drip2.ZIndex = cap.ZIndex + 1
+	drip2.Parent = cap
+	Instance.new("UICorner", drip2).CornerRadius = UDim.new(1, 0)
+end
+
+local function makeSnowMenuButton(parent, labelText, callback)
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(1, 0, 0, 38)
+	btn.BackgroundColor3 = COLORS.NoelRed
+	btn.BorderSizePixel = 0
+	btn.Text = labelText
+	btn.Font = Enum.Font.FredokaOne
+	btn.TextSize = 14
+	btn.TextColor3 = COLORS.SnowWhite
+	btn.ClipsDescendants = true
+	btn.ZIndex = 65
+	btn.Parent = parent
+
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 10)
+	local stroke = Instance.new("UIStroke", btn)
+	stroke.Color = COLORS.GoldTrim
+	stroke.Thickness = 1.6
+
+	applySnowCap(btn, 7, 65)
+
+	btn.MouseEnter:Connect(function()
+		playSound(156750593, 0.3)
+		TweenService:Create(btn, TweenInfo.new(0.15), {BackgroundColor3 = COLORS.GlowSecondary}):Play()
+	end)
+	btn.MouseLeave:Connect(function()
+		TweenService:Create(btn, TweenInfo.new(0.15), {BackgroundColor3 = COLORS.NoelRed}):Play()
+	end)
+	btn.MouseButton1Click:Connect(function()
+		playSound(12221967, 0.4)
+		pcall(callback)
+	end)
+	return btn
+end
+
+-- Right-side Holiday Status Bars (Heart / Shield / Energy)
+local statusStack = Instance.new("Frame")
+statusStack.Name = "ChristmasStatusBars"
+statusStack.Size = UDim2.new(0, 178, 0, 96)
+statusStack.Position = UDim2.new(1, -192, 0.5, -48)
+statusStack.BackgroundTransparency = 1
+statusStack.ZIndex = 20
+statusStack.Parent = gui
+
+local statusList = Instance.new("UIListLayout", statusStack)
+statusList.Padding = UDim.new(0, 8)
+
+local function makeHolidayStatusBar(iconText, badgeColor, fillColor)
+	local row = Instance.new("Frame")
+	row.Size = UDim2.new(1, 0, 0, 26)
+	row.BackgroundTransparency = 1
+	row.ZIndex = 21
+	row.Parent = statusStack
+
+	local badge = Instance.new("TextLabel")
+	badge.Size = UDim2.new(0, 28, 0, 28)
+	badge.Position = UDim2.new(0, -4, 0.5, -14)
+	badge.BackgroundColor3 = badgeColor
+	badge.Text = iconText
+	badge.Font = Enum.Font.FredokaOne
+	badge.TextSize = 14
+	badge.TextColor3 = COLORS.SnowWhite
+	badge.ZIndex = 23
+	badge.Parent = row
+	Instance.new("UICorner", badge).CornerRadius = UDim.new(1, 0)
+	local bStroke = Instance.new("UIStroke", badge)
+	bStroke.Color = COLORS.GoldTrim
+	bStroke.Thickness = 1.5
+
+	local track = Instance.new("Frame")
+	track.Size = UDim2.new(1, -22, 0, 20)
+	track.Position = UDim2.new(0, 22, 0.5, -10)
+	track.BackgroundColor3 = Color3.fromRGB(48, 22, 26)
+	track.ClipsDescendants = true
+	track.ZIndex = 21
+	track.Parent = row
+	Instance.new("UICorner", track).CornerRadius = UDim.new(0, 8)
+	local tStroke = Instance.new("UIStroke", track)
+	tStroke.Color = COLORS.GoldTrim
+	tStroke.Thickness = 1.4
+
+	local fill = Instance.new("Frame")
+	fill.Size = UDim2.new(1, 0, 1, 0)
+	fill.BackgroundColor3 = fillColor
+	fill.BorderSizePixel = 0
+	fill.ZIndex = 22
+	fill.Parent = track
+	Instance.new("UICorner", fill).CornerRadius = UDim.new(0, 6)
+
+	applySnowCap(track, 5, 22)
+	return fill
+end
+
+local hpFill = makeHolidayStatusBar("♥", Color3.fromRGB(215, 38, 52), Color3.fromRGB(225, 55, 65))
+local shieldFill = makeHolidayStatusBar("🛡", Color3.fromRGB(165, 175, 190), Color3.fromRGB(238, 222, 224))
+local energyFill = makeHolidayStatusBar("⚡", Color3.fromRGB(45, 165, 235), Color3.fromRGB(45, 145, 230))
+
+task.spawn(function()
+	while gui and gui.Parent and task.wait(0.2) do
+		local hum = getHumanoid()
+		if hum and hum.MaxHealth > 0 then
+			local hpRatio = math.clamp(hum.Health / hum.MaxHealth, 0, 1)
+			hpFill.Size = UDim2.new(hpRatio, 0, 1, 0)
+			shieldFill.Size = UDim2.new(math.clamp((hum.MaxHealth > 100) and 1 or 0.65, 0, 1), 0, 1, 0)
+			local spdRatio = math.clamp(hum.WalkSpeed / 100, 0.15, 1)
+			energyFill.Size = UDim2.new(spdRatio, 0, 1, 0)
+		end
+	end
+end)
+
+-- Snow-Capped Noel Pause/Options Panel (from image)
+local noelPanel = Instance.new("Frame")
+noelPanel.Name = "NoelHolidayMenu"
+noelPanel.Size = UDim2.new(0, 236, 0, 286)
+noelPanel.Position = UDim2.new(0.5, -340, 0.5, -143)
+noelPanel.BackgroundColor3 = COLORS.NoelDarkRed
+noelPanel.Visible = false
+noelPanel.ZIndex = 64
+noelPanel.Parent = gui
+Instance.new("UICorner", noelPanel).CornerRadius = UDim.new(0, 16)
+
+local noelStroke = Instance.new("UIStroke", noelPanel)
+noelStroke.Color = COLORS.GoldTrim
+noelStroke.Thickness = 2.2
+
+applySnowCap(noelPanel, 10, 64)
+
+local noelHeader = Instance.new("TextLabel")
+noelHeader.Size = UDim2.new(1, -44, 0, 28)
+noelHeader.Position = UDim2.new(0, 12, 0, 12)
+noelHeader.BackgroundColor3 = COLORS.NoelRed
+noelHeader.Text = "🎄 NOEL MENU"
+noelHeader.Font = Enum.Font.FredokaOne
+noelHeader.TextSize = 14
+noelHeader.TextColor3 = COLORS.SnowWhite
+noelHeader.ZIndex = 66
+noelHeader.Parent = noelPanel
+Instance.new("UICorner", noelHeader).CornerRadius = UDim.new(0, 8)
+
+local noelClose = Instance.new("TextButton")
+noelClose.Size = UDim2.new(0, 24, 0, 24)
+noelClose.Position = UDim2.new(1, -32, 0, 14)
+noelClose.BackgroundColor3 = COLORS.CloseActive
+noelClose.Text = "✕"
+noelClose.Font = Enum.Font.GothamBlack
+noelClose.TextSize = 11
+noelClose.TextColor3 = COLORS.TextLight
+noelClose.ZIndex = 67
+noelClose.Parent = noelPanel
+Instance.new("UICorner", noelClose).CornerRadius = UDim.new(1, 0)
+
+makeDraggable(noelPanel, noelPanel)
+
+local noelBtnStack = Instance.new("Frame")
+noelBtnStack.Size = UDim2.new(1, -24, 1, -54)
+noelBtnStack.Position = UDim2.new(0, 12, 0, 46)
+noelBtnStack.BackgroundTransparency = 1
+noelBtnStack.ZIndex = 65
+noelBtnStack.Parent = noelPanel
+
+local noelStackLayout = Instance.new("UIListLayout", noelBtnStack)
+noelStackLayout.Padding = UDim.new(0, 8)
+
+noelClose.MouseButton1Click:Connect(function()
+	noelPanel.Visible = false
+end)
+
+makeSnowMenuButton(noelBtnStack, "▶ RESUME", function()
+	noelPanel.Visible = false
+	main.Visible = true
+end)
+
+local muteBtn = makeSnowMenuButton(noelBtnStack, "🔊 SOUND: ON", function() end)
+muteBtn.MouseButton1Click:Connect(function()
+	masterMuted = not masterMuted
+	muteBtn.Text = masterMuted and "🔇 SOUND: OFF" or "🔊 SOUND: ON"
+end)
+
+makeSnowMenuButton(noelBtnStack, "↻ RESTART", function()
+	if #Players:GetPlayers() <= 1 then
+		TeleportService:Teleport(game.PlaceId, player)
+	else
+		TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, player)
+	end
+end)
+
+makeSnowMenuButton(noelBtnStack, "🏦 VAULT TP", function()
+	local hrp = getHRP()
+	if hrp then hrp.CFrame = CFrame.new(-26.6894855, 93.9886703, -155.725723) end
+end)
+
+makeSnowMenuButton(noelBtnStack, "✕ HIDE MENU", function()
+	noelPanel.Visible = false
+end)
 
 --------------------------------------------------
 -- LOADER SCREEN
@@ -1262,13 +1501,12 @@ end)
 updatePlayerList("")
 
 -- Improved Cook Burgers Money Tracker
-local trackedMoney = {} -- [BasePart] = true
-local uiButtons = {}    -- [BasePart] = TextButton
+local trackedMoney = {}
+local uiButtons = {}
 local count = 0
 
 local function getMoneyTargetPart(obj)
 	if not obj or not obj.Parent then return nil end
-	-- Skip player characters and UI/core services
 	local c = getCharacter()
 	if c and (obj == c or obj:IsDescendantOf(c)) then return nil end
 	for _, p in ipairs(Players:GetPlayers()) do
@@ -1414,7 +1652,7 @@ end)
 generateJokeBtn.Size = UDim2.new(1, 0, 0, 45)
 
 --------------------------------------------------
--- AUTO FARM V3 (VAULT -> MOUTH -> REGISTER -> DROP)
+-- AUTO FARM V3 (VAULT -> MOUTH (<8s) -> REGISTER -> DROP)
 --------------------------------------------------
 
 makeButton(autoFarmPage, "Secure ATM Register Base", function()
@@ -1434,6 +1672,7 @@ local REGISTER_CF = CFrame.new(
 )
 
 local RAT_HITBOX_THRESHOLD_XY = 2.5
+local MOUTH_TIMEOUT_SECONDS = 8
 local autoFarmActive = false
 
 local function isPlayerRat()
@@ -1454,8 +1693,8 @@ local function snapshotMoneyKeys()
 	return keys
 end
 
-local function waitForNewMoney(before)
-	while autoFarmActive do
+local function waitForNewMoney(before, deadline)
+	while autoFarmActive and os.clock() < deadline do
 		for obj, _ in pairs(trackedMoney) do
 			if not before[obj] and obj and obj.Parent then
 				return obj
@@ -1538,19 +1777,17 @@ local function isCashInMouth(moneyPart)
 end
 
 local function vaultAndTakeInMouth(beforeSnapshot)
+	local attemptStart = os.clock()
+	local deadline = attemptStart + MOUTH_TIMEOUT_SECONDS
+
 	teleport(VAULT_CF)
-	local moneyPart = waitForNewMoney(beforeSnapshot)
-	if not moneyPart or not autoFarmActive then
+	local moneyPart = waitForNewMoney(beforeSnapshot, deadline)
+	if not moneyPart or not autoFarmActive or os.clock() >= deadline then
 		return false
 	end
 
-	teleport(moneyPart.CFrame + Vector3.new(0, 1.2, 0))
-	task.wait(0.3)
-
-	local attempts = 0
 	while autoFarmActive and moneyPart.Parent and not isCashInMouth(moneyPart) do
-		attempts += 1
-		if attempts > 60 then
+		if os.clock() >= deadline then
 			return false
 		end
 
@@ -1582,12 +1819,12 @@ local function vaultAndTakeInMouth(beforeSnapshot)
 			end
 		end)
 
-		task.wait(0.2)
+		task.wait(0.15)
 	end
 
-	if autoFarmActive and isCashInMouth(moneyPart) then
-		task.wait(0.35)
-		return true
+	if autoFarmActive and os.clock() < deadline and isCashInMouth(moneyPart) then
+		task.wait(0.25)
+		return isCashInMouth(moneyPart) and (os.clock() < deadline)
 	end
 
 	return false
@@ -1661,8 +1898,8 @@ makeToggle(autoFarmPage, "🌾 Auto Farm (Vault -> Mouth -> Register)", false, f
 				registerAndDrop()
 				task.wait(0.15)
 			else
-				sendNotification("Auto Farm", "Could not get cash into mouth; retrying vault.")
-				task.wait(0.25)
+				teleport(VAULT_CF)
+				task.wait(0.15)
 			end
 		end
 		autoFarmActive = false
@@ -1982,6 +2219,10 @@ end)
 
 makeButton(autoFarmPage, "📊 Cash Rate Calc", function()
 	setCalcWindowVisible(not calcWindow.Visible)
+end)
+
+makeButton(autoFarmPage, "🎄 Noel Menu", function()
+	noelPanel.Visible = not noelPanel.Visible
 end)
 
 task.spawn(function()
@@ -2326,6 +2567,8 @@ rightEmojiLabel.TextColor3 = COLORS.TextLight
 rightEmojiLabel.TextXAlignment = Enum.TextXAlignment.Right
 rightEmojiLabel.ZIndex = 61
 rightEmojiLabel.Parent = openButton
+
+applySnowCap(openButton, 7, 61)
 
 setToggleButtonVisible = function(show)
 	if not openButton then return end

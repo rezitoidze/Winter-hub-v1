@@ -10,14 +10,17 @@ local SoundService = game:GetService("SoundService")
 local Debris = game:GetService("Debris")
 local VirtualUser = game:GetService("VirtualUser")
 
-local player = Players.LocalPlayer
-local camera = workspace.CurrentCamera
+local player = Players.LocalPlayer or Players.PlayerAdded:Wait()
 local startTime = os.time()
 
 if not math.round then
 	math.round = function(x)
 		return math.floor(x + 0.5)
 	end
+end
+
+local function getCamera()
+	return workspace.CurrentCamera
 end
 
 local function getGuiParent()
@@ -36,6 +39,13 @@ local function getGuiParent()
 	end
 	return player:WaitForChild("PlayerGui")
 end
+
+-- Remove old instance if re-executed in Delta
+pcall(function()
+	local parent = getGuiParent()
+	local old = parent:FindFirstChild("WinterHubV11")
+	if old then old:Destroy() end
+end)
 
 local function getCharacter()
 	return player.Character
@@ -136,15 +146,19 @@ main.Parent = gui
 
 local uiScale = Instance.new("UIScale", main)
 local function refreshScale()
-	local vp = camera and camera.ViewportSize or Vector2.new(1280, 720)
+	local cam = getCamera()
+	local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
 	local sx = (vp.X - 24) / 620
 	local sy = (vp.Y - 24) / 390
 	uiScale.Scale = math.clamp(math.min(sx, sy, 1), 0.55, 1)
 end
 refreshScale()
-if camera then
-	camera:GetPropertyChangedSignal("ViewportSize"):Connect(refreshScale)
-end
+task.spawn(function()
+	local cam = getCamera()
+	if cam then
+		cam:GetPropertyChangedSignal("ViewportSize"):Connect(refreshScale)
+	end
+end)
 
 Instance.new("UICorner", main).CornerRadius = UDim.new(0, 24)
 local glowStroke = Instance.new("UIStroke", main)
@@ -197,7 +211,7 @@ task.spawn(function()
 		Instance.new("UICorner", flake).CornerRadius = UDim.new(1, 0)
 
 		task.spawn(function()
-			while flake.Parent do
+			while flake and flake.Parent do
 				local duration = math.random(6, 12)
 				local targetX = math.clamp(flake.Position.X.Scale + math.random(-10, 10) / 100, 0.02, 0.98)
 				local tw = TweenService:Create(flake, TweenInfo.new(duration, Enum.EasingStyle.Linear), {
@@ -205,8 +219,8 @@ task.spawn(function()
 				})
 				tw:Play()
 				task.wait(duration)
-				if flake.Parent then
-					flake.Position = UDim2.new(math.random(), 0, math.random(-1, -0.1), 0)
+				if flake and flake.Parent then
+					flake.Position = UDim2.new(math.random(), 0, math.random(-10, -1) / 10, 0)
 				end
 			end
 		end)
@@ -315,17 +329,17 @@ local function sendNotification(titleText, bodyText)
 
 	TweenService:Create(notifFrame, TweenInfo.new(0.4, Enum.EasingStyle.Back), {Position = UDim2.new(1, -266, 0, 56)}):Play()
 	task.delay(4, function()
-		if not notifFrame.Parent then return end
+		if not notifFrame or not notifFrame.Parent then return end
 		local out = TweenService:Create(notifFrame, TweenInfo.new(0.3, Enum.EasingStyle.Quad), {Position = UDim2.new(1, 40, 0, 56)})
 		out:Play()
 		out.Completed:Connect(function()
-			if notifFrame.Parent then notifFrame:Destroy() end
+			if notifFrame and notifFrame.Parent then notifFrame:Destroy() end
 		end)
 	end)
 end
 
 --------------------------------------------------
--- SNOW-CAPPED CHRISTMAS UI HELPERS (FROM IMAGE)
+-- SNOW-CAPPED CHRISTMAS UI HELPERS
 --------------------------------------------------
 
 local function applySnowCap(parentFrame, heightPx, zIndexBase)
@@ -391,7 +405,9 @@ local function makeSnowMenuButton(parent, labelText, callback)
 	end)
 	btn.MouseButton1Click:Connect(function()
 		playSound(12221967, 0.4)
-		pcall(callback)
+		if callback then
+			pcall(callback, btn)
+		end
 	end)
 	return btn
 end
@@ -471,7 +487,7 @@ task.spawn(function()
 	end
 end)
 
--- Snow-Capped Noel Pause/Options Panel (from image)
+-- Snow-Capped Noel Pause/Options Panel
 local noelPanel = Instance.new("Frame")
 noelPanel.Name = "NoelHolidayMenu"
 noelPanel.Size = UDim2.new(0, 236, 0, 286)
@@ -533,10 +549,9 @@ makeSnowMenuButton(noelBtnStack, "▶ RESUME", function()
 	main.Visible = true
 end)
 
-local muteBtn = makeSnowMenuButton(noelBtnStack, "🔊 SOUND: ON", function() end)
-muteBtn.MouseButton1Click:Connect(function()
+makeSnowMenuButton(noelBtnStack, "🔊 SOUND: ON", function(btn)
 	masterMuted = not masterMuted
-	muteBtn.Text = masterMuted and "🔇 SOUND: OFF" or "🔊 SOUND: ON"
+	btn.Text = masterMuted and "🔇 SOUND: OFF" or "🔊 SOUND: ON"
 end)
 
 makeSnowMenuButton(noelBtnStack, "↻ RESTART", function()
@@ -908,7 +923,9 @@ local function makeButton(parent, text, callback)
 	end)
 	button.MouseButton1Click:Connect(function()
 		playSound(12221967, 0.45)
-		pcall(callback)
+		if callback then
+			pcall(callback, button)
+		end
 	end)
 	return button
 end
@@ -951,7 +968,9 @@ local function makeToggle(parent, text, default, callback)
 		playSound(12221967, 0.4)
 		active = not active
 		TweenService:Create(switch, TweenInfo.new(0.2), {BackgroundColor3 = active and COLORS.GlowAccent or COLORS.GlassMain}):Play()
-		pcall(callback, active)
+		if callback then
+			pcall(callback, active)
+		end
 	end)
 	return toggleFrame
 end
@@ -1005,11 +1024,14 @@ local function makeSlider(parent, text, min, max, default, callback)
 	trigger.Parent = track
 
 	local function updateSlider(input)
+		if track.AbsoluteSize.X <= 0 then return end
 		local fraction = math.clamp((input.Position.X - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
 		fill.Size = UDim2.new(fraction, 0, 1, 0)
 		local value = math.round(min + (fraction * (max - min)))
 		label.Text = text .. ": " .. value
-		pcall(callback, value)
+		if callback then
+			pcall(callback, value)
+		end
 	end
 
 	local sliding = false
@@ -1121,11 +1143,12 @@ local function getClosestRat()
 end
 
 RunService.RenderStepped:Connect(function()
-	if aimbotEnabled and camera then
+	local cam = getCamera()
+	if aimbotEnabled and cam then
 		local target = getClosestRat()
 		if target then
-			local targetLook = CFrame.new(camera.CFrame.Position, target.Position)
-			camera.CFrame = camera.CFrame:Lerp(targetLook, 1 / math.max(aimbotSmoothing, 1))
+			local targetLook = CFrame.new(cam.CFrame.Position, target.Position)
+			cam.CFrame = cam.CFrame:Lerp(targetLook, 1 / math.max(aimbotSmoothing, 1))
 		end
 	end
 end)
@@ -1402,7 +1425,11 @@ makeToggle(playerPage, "🧱 Enable No Clip Matrix", false, function(state)
 	sendNotification("Collision Changed", state and "Noclip is now active. Walk through walls." or "Noclip turned off. Physical barriers restored.")
 end)
 
-local infJumpBtn = makeButton(playerPage, "🦘 Infinite Jump Matrix: STANDBY", function() end)
+local infJumpBtn = makeButton(playerPage, "🦘 Infinite Jump Matrix: STANDBY", function(btn)
+	infJumpActive = not infJumpActive
+	btn.Text = infJumpActive and "🦘 Infinite Jump Matrix: ACTIVATED" or "🦘 Infinite Jump Matrix: STANDBY"
+	btn.TextColor3 = infJumpActive and COLORS.GlowSecondary or COLORS.TextLight
+end)
 infJumpBtn.Size = UDim2.new(1, 0, 0, 38)
 
 UIS.JumpRequest:Connect(function()
@@ -1410,12 +1437,6 @@ UIS.JumpRequest:Connect(function()
 	if infJumpActive and hum then
 		hum:ChangeState(Enum.HumanoidStateType.Jumping)
 	end
-end)
-
-infJumpBtn.MouseButton1Click:Connect(function()
-	infJumpActive = not infJumpActive
-	infJumpBtn.Text = infJumpActive and "🦘 Infinite Jump Matrix: ACTIVATED" or "🦘 Infinite Jump Matrix: STANDBY"
-	infJumpBtn.TextColor3 = infJumpActive and COLORS.GlowSecondary or COLORS.TextLight
 end)
 
 RunService.Stepped:Connect(function()
@@ -1429,11 +1450,15 @@ RunService.Stepped:Connect(function()
 	end
 end)
 
-RunService.PostSimulation:Connect(function()
+RunService.Heartbeat:Connect(function()
 	local hum = getHumanoid()
 	if hum then
-		hum.WalkSpeed = currentSpeed
-		hum.JumpPower = currentJump
+		if currentSpeed ~= 16 then
+			hum.WalkSpeed = currentSpeed
+		end
+		if currentJump ~= 50 then
+			hum.JumpPower = currentJump
+		end
 	end
 end)
 
@@ -1500,7 +1525,7 @@ searchBar:GetPropertyChangedSignal("Text"):Connect(function()
 end)
 updatePlayerList("")
 
--- Improved Cook Burgers Money Tracker
+-- Cook Burgers Money Tracker
 local trackedMoney = {}
 local uiButtons = {}
 local count = 0
@@ -1865,7 +1890,8 @@ local function triggerDropOrRegister()
 	end
 
 	if not fired then
-		local vp = camera and camera.ViewportSize or Vector2.new(1280, 720)
+		local cam = getCamera()
+		local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
 		safeClick(vp.X / 2, vp.Y / 2)
 	end
 
@@ -2246,16 +2272,16 @@ local stages = {
 
 task.spawn(function()
 	for _, stage in ipairs(stages) do
-		if not loader.Parent then return end
+		if not loader or not loader.Parent then return end
 		TweenService:Create(barFill, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = UDim2.new(stage[1], 0, 1, 0)}):Play()
 		loadStatus.Text = stage[2]
 		task.wait(0.3)
 	end
-	if not loader.Parent then return end
+	if not loader or not loader.Parent then return end
 	local fadeOut = TweenService:Create(loader, TweenInfo.new(0.3, Enum.EasingStyle.Quad), {Size = UDim2.new(0, 0, 0, 0), Position = UDim2.new(0.5, 0, 0.5, 0)})
 	fadeOut:Play()
 	fadeOut.Completed:Connect(function()
-		if loader.Parent then loader:Destroy() end
+		if loader and loader.Parent then loader:Destroy() end
 		main.Visible = true
 		if setToggleButtonVisible then
 			setToggleButtonVisible(false)
@@ -2273,13 +2299,10 @@ makeSlider(funPage, "Spin Bot Velocity Engine", 1, 500, 1, function(val)
 	spinVelocity = val
 end)
 
-local spinBtn = makeButton(funPage, "🌀 Spin Bot Engine: STANDBY", function() end)
-spinBtn.Size = UDim2.new(1, 0, 0, 38)
-
-spinBtn.MouseButton1Click:Connect(function()
+local spinBtn = makeButton(funPage, "🌀 Spin Bot Engine: STANDBY", function(btn)
 	spinning = not spinning
-	spinBtn.Text = spinning and "🌀 Spin Bot Engine: ACTIVATED" or "🌀 Spin Bot Engine: STANDBY"
-	spinBtn.TextColor3 = spinning and COLORS.GlowSecondary or COLORS.TextLight
+	btn.Text = spinning and "🌀 Spin Bot Engine: ACTIVATED" or "🌀 Spin Bot Engine: STANDBY"
+	btn.TextColor3 = spinning and COLORS.GlowSecondary or COLORS.TextLight
 
 	local hrp = getHRP()
 	if not hrp then return end
@@ -2307,6 +2330,7 @@ spinBtn.MouseButton1Click:Connect(function()
 		if motor then motor:Destroy() end
 	end
 end)
+spinBtn.Size = UDim2.new(1, 0, 0, 38)
 
 local function createFoodCard(name, details, imageAssetId)
 	local card = Instance.new("Frame")

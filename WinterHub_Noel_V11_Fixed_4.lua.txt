@@ -1,4 +1,4 @@
--- WINTERHUB: COOK BURGERS NOEL V11.0 (DELTA FIXED)
+-- WINTERHUB: COOK BURGERS NOEL V11.0 (DELTA FIXED + FESTIVE SNOW UI & HEALTH BAR)
 
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -51,19 +51,80 @@ local function getHRP()
 	return c and c:FindFirstChild("HumanoidRootPart")
 end
 
+-- Festive palette inspired by the crimson + snow-cap + gold UI sheet
 local COLORS = {
-	GlassMain = Color3.fromRGB(14, 12, 14),
-	GlassBorder = Color3.fromRGB(200, 40, 50),
-	SidebarBg = Color3.fromRGB(16, 13, 14),
-	InnerCard = Color3.fromRGB(26, 20, 21),
-	GlowAccent = Color3.fromRGB(60, 190, 95),
-	GlowSecondary = Color3.fromRGB(220, 50, 60),
-	CloseActive = Color3.fromRGB(255, 90, 90),
-	MinActive = Color3.fromRGB(255, 200, 120),
-	TextLight = Color3.fromRGB(250, 248, 245),
-	TextDim = Color3.fromRGB(175, 150, 150),
-	TerminalGreen = Color3.fromRGB(60, 190, 95)
+	GlassMain = Color3.fromRGB(115, 18, 24),
+	GlassBorder = Color3.fromRGB(248, 252, 255),
+	SidebarBg = Color3.fromRGB(92, 14, 20),
+	InnerCard = Color3.fromRGB(135, 22, 30),
+	SnowCap = Color3.fromRGB(246, 250, 255),
+	SnowShadow = Color3.fromRGB(195, 218, 238),
+	GoldAccent = Color3.fromRGB(255, 205, 65),
+	GlowAccent = Color3.fromRGB(65, 205, 100),
+	GlowSecondary = Color3.fromRGB(255, 212, 95),
+	CloseActive = Color3.fromRGB(255, 85, 95),
+	MinActive = Color3.fromRGB(255, 205, 95),
+	TextLight = Color3.fromRGB(255, 250, 242),
+	TextDim = Color3.fromRGB(235, 195, 195),
+	TerminalGreen = Color3.fromRGB(65, 205, 100)
 }
+
+-- Adds a festive snow-cap strip along the top edge of panels/buttons/bars
+local function applySnowCap(parent, height, zIndex)
+	if not parent then return end
+	local old = parent:FindFirstChild("FestiveSnowCap")
+	if old then old:Destroy() end
+
+	local h = height or 7
+	local z = zIndex or ((parent.ZIndex or 1) + 1)
+
+	local cap = Instance.new("Frame")
+	cap.Name = "FestiveSnowCap"
+	cap.Size = UDim2.new(1, 4, 0, h)
+	cap.Position = UDim2.new(0, -2, 0, -2)
+	cap.BackgroundColor3 = COLORS.SnowCap
+	cap.BorderSizePixel = 0
+	cap.ZIndex = z
+	cap.Parent = parent
+	Instance.new("UICorner", cap).CornerRadius = UDim.new(0, math.max(4, math.floor(h * 0.75)))
+
+	local capGrad = Instance.new("UIGradient", cap)
+	capGrad.Rotation = 90
+	capGrad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, COLORS.SnowCap),
+		ColorSequenceKeypoint.new(0.75, COLORS.SnowCap),
+		ColorSequenceKeypoint.new(1, COLORS.SnowShadow)
+	})
+
+	-- Subtle snow drip bumps
+	local dripPositions = {0.18, 0.46, 0.74, 0.9}
+	for idx, xScale in ipairs(dripPositions) do
+		local drip = Instance.new("Frame")
+		drip.Name = "SnowDrip" .. idx
+		drip.Size = UDim2.new(0, math.max(5, math.floor(h * 0.85)), 0, h + math.random(2, 4))
+		drip.Position = UDim2.new(xScale, 0, 0, -1)
+		drip.BackgroundColor3 = COLORS.SnowCap
+		drip.BorderSizePixel = 0
+		drip.ZIndex = z
+		drip.Parent = cap
+		Instance.new("UICorner", drip).CornerRadius = UDim.new(1, 0)
+	end
+
+	return cap
+end
+
+local function applyFestiveFrameTheme(frame, cornerRadius, snowHeight, strokeColor, strokeThickness)
+	if not frame then return end
+	local corner = frame:FindFirstChildOfClass("UICorner") or Instance.new("UICorner", frame)
+	corner.CornerRadius = UDim.new(0, cornerRadius or 12)
+
+	local stroke = frame:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke", frame)
+	stroke.Color = strokeColor or COLORS.SnowCap
+	stroke.Thickness = strokeThickness or 1.4
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+
+	applySnowCap(frame, snowHeight or 6, (frame.ZIndex or 1) + 1)
+end
 
 local function playSound(soundId, volume)
 	pcall(function()
@@ -123,9 +184,16 @@ main.Name = "MainHub"
 main.Size = UDim2.new(0, 620, 0, 390)
 main.Position = UDim2.new(0.5, -310, 0.5, -195)
 main.BackgroundColor3 = COLORS.GlassMain
-main.BackgroundTransparency = 0.08
+main.BackgroundTransparency = 0.05
 main.Visible = false
 main.Parent = gui
+
+local mainGrad = Instance.new("UIGradient", main)
+mainGrad.Rotation = 90
+mainGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(145, 22, 30)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(78, 12, 18))
+})
 
 local uiScale = Instance.new("UIScale", main)
 local function refreshScale()
@@ -139,30 +207,122 @@ if camera then
 	camera:GetPropertyChangedSignal("ViewportSize"):Connect(refreshScale)
 end
 
-Instance.new("UICorner", main).CornerRadius = UDim.new(0, 24)
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 22)
 local glowStroke = Instance.new("UIStroke", main)
-glowStroke.Thickness = 2
-glowStroke.Color = COLORS.GlassBorder
+glowStroke.Thickness = 2.4
+glowStroke.Color = COLORS.SnowCap
 glowStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 
 local uiGradient = Instance.new("UIGradient", glowStroke)
 uiGradient.Color = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, COLORS.GlassBorder),
-	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 215, 120)),
-	ColorSequenceKeypoint.new(1, COLORS.GlowAccent)
+	ColorSequenceKeypoint.new(0, COLORS.SnowCap),
+	ColorSequenceKeypoint.new(0.5, COLORS.GoldAccent),
+	ColorSequenceKeypoint.new(1, COLORS.SnowCap)
 })
+
+applySnowCap(main, 10, 8)
 
 local bgDecal = Instance.new("ImageLabel")
 bgDecal.Size = UDim2.new(1, 0, 1, 0)
 bgDecal.BackgroundTransparency = 1
 bgDecal.Image = "rbxassetid://13154868265"
-bgDecal.ImageTransparency = 0.82
-bgDecal.ImageColor3 = Color3.fromRGB(200, 60, 65)
+bgDecal.ImageTransparency = 0.85
+bgDecal.ImageColor3 = Color3.fromRGB(255, 195, 160)
 bgDecal.ZIndex = 0
 bgDecal.Parent = main
-Instance.new("UICorner", bgDecal).CornerRadius = UDim.new(0, 24)
+Instance.new("UICorner", bgDecal).CornerRadius = UDim.new(0, 22)
 
 makeDraggable(main, main)
+
+--------------------------------------------------
+-- FESTIVE HEALTH BAR WIDGET (HEART + SNOW BAR)
+--------------------------------------------------
+
+local healthBarFrame = Instance.new("Frame")
+healthBarFrame.Name = "FestiveHealthBar"
+healthBarFrame.Size = UDim2.new(0, 225, 0, 34)
+healthBarFrame.Position = UDim2.new(0.5, -112, 1, -52)
+healthBarFrame.BackgroundColor3 = Color3.fromRGB(92, 14, 20)
+healthBarFrame.BackgroundTransparency = 0.05
+healthBarFrame.ZIndex = 65
+healthBarFrame.Parent = gui
+Instance.new("UICorner", healthBarFrame).CornerRadius = UDim.new(0, 14)
+
+local hpStroke = Instance.new("UIStroke", healthBarFrame)
+hpStroke.Color = COLORS.SnowCap
+hpStroke.Thickness = 2
+applySnowCap(healthBarFrame, 6, 66)
+
+local heartBadge = Instance.new("TextLabel")
+heartBadge.Size = UDim2.new(0, 28, 0, 28)
+heartBadge.Position = UDim2.new(0, 4, 0.5, -14)
+heartBadge.BackgroundColor3 = Color3.fromRGB(165, 22, 32)
+heartBadge.Text = "❤️"
+heartBadge.Font = Enum.Font.FredokaOne
+heartBadge.TextSize = 15
+heartBadge.TextColor3 = COLORS.TextLight
+heartBadge.ZIndex = 68
+heartBadge.Parent = healthBarFrame
+Instance.new("UICorner", heartBadge).CornerRadius = UDim.new(1, 0)
+local heartStroke = Instance.new("UIStroke", heartBadge)
+heartStroke.Color = COLORS.SnowCap
+heartStroke.Thickness = 1.4
+
+local hpTrack = Instance.new("Frame")
+hpTrack.Size = UDim2.new(1, -44, 0, 16)
+hpTrack.Position = UDim2.new(0, 38, 0.5, -8)
+hpTrack.BackgroundColor3 = Color3.fromRGB(48, 8, 12)
+hpTrack.ClipsDescendants = true
+hpTrack.ZIndex = 67
+hpTrack.Parent = healthBarFrame
+Instance.new("UICorner", hpTrack).CornerRadius = UDim.new(0, 8)
+
+local hpFill = Instance.new("Frame")
+hpFill.Size = UDim2.new(1, 0, 1, 0)
+hpFill.BackgroundColor3 = COLORS.GlowAccent
+hpFill.BorderSizePixel = 0
+hpFill.ZIndex = 67
+hpFill.Parent = hpTrack
+Instance.new("UICorner", hpFill).CornerRadius = UDim.new(0, 8)
+
+local hpGrad = Instance.new("UIGradient", hpFill)
+hpGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(220, 45, 55)),
+	ColorSequenceKeypoint.new(0.5, COLORS.GoldAccent),
+	ColorSequenceKeypoint.new(1, COLORS.GlowAccent)
+})
+
+local hpText = Instance.new("TextLabel")
+hpText.Size = UDim2.new(1, 0, 1, 0)
+hpText.BackgroundTransparency = 1
+hpText.Text = "HP: 100 / 100"
+hpText.Font = Enum.Font.GothamBlack
+hpText.TextSize = 10
+hpText.TextColor3 = COLORS.TextLight
+hpText.ZIndex = 69
+hpText.Parent = hpTrack
+
+makeDraggable(healthBarFrame, healthBarFrame)
+
+task.spawn(function()
+	while gui and gui.Parent and task.wait(0.15) do
+		local hum = getHumanoid()
+		if hum and hum.MaxHealth > 0 then
+			local hp = math.max(0, hum.Health)
+			local maxHp = hum.MaxHealth
+			local ratio = math.clamp(hp / maxHp, 0, 1)
+			TweenService:Create(hpFill, TweenInfo.new(0.15), {Size = UDim2.new(ratio, 0, 1, 0)}):Play()
+			if hp == math.huge or maxHp == math.huge then
+				hpText.Text = "HP: INF (GOD)"
+			else
+				hpText.Text = string.format("HP: %d / %d", math.round(hp), math.round(maxHp))
+			end
+		else
+			hpFill.Size = UDim2.new(0, 0, 1, 0)
+			hpText.Text = "HP: --"
+		end
+	end
+end)
 
 --------------------------------------------------
 -- SNOW LAYER
@@ -239,8 +399,9 @@ local function createControlBtn(text, activeColor, callback)
 
 	Instance.new("UICorner", btn).CornerRadius = UDim.new(1, 0)
 	local stroke = Instance.new("UIStroke", btn)
-	stroke.Thickness = 1
-	stroke.Color = COLORS.TextDim
+	stroke.Thickness = 1.4
+	stroke.Color = COLORS.SnowCap
+	applySnowCap(btn, 4, 12)
 
 	btn.MouseEnter:Connect(function()
 		TweenService:Create(btn, TweenInfo.new(0.2), {BackgroundColor3 = activeColor}):Play()
@@ -276,26 +437,23 @@ local function sendNotification(titleText, bodyText)
 	notifFrame.ZIndex = 50
 	notifFrame.Parent = gui
 
-	Instance.new("UICorner", notifFrame).CornerRadius = UDim.new(0, 12)
-	local nStroke = Instance.new("UIStroke", notifFrame)
-	nStroke.Color = COLORS.GlowSecondary
-	nStroke.Thickness = 1.5
+	applyFestiveFrameTheme(notifFrame, 12, 6, COLORS.SnowCap, 1.6)
 
 	local nTitle = Instance.new("TextLabel")
 	nTitle.Size = UDim2.new(1, -20, 0, 20)
-	nTitle.Position = UDim2.new(0, 12, 0, 6)
+	nTitle.Position = UDim2.new(0, 12, 0, 7)
 	nTitle.BackgroundTransparency = 1
 	nTitle.Text = titleText
 	nTitle.Font = Enum.Font.FredokaOne
 	nTitle.TextSize = 13
-	nTitle.TextColor3 = COLORS.GlowSecondary
+	nTitle.TextColor3 = COLORS.GoldAccent
 	nTitle.TextXAlignment = Enum.TextXAlignment.Left
-	nTitle.ZIndex = 51
+	nTitle.ZIndex = 52
 	nTitle.Parent = notifFrame
 
 	local nBody = Instance.new("TextLabel")
 	nBody.Size = UDim2.new(1, -24, 0, 28)
-	nBody.Position = UDim2.new(0, 12, 0, 26)
+	nBody.Position = UDim2.new(0, 12, 0, 27)
 	nBody.BackgroundTransparency = 1
 	nBody.Text = bodyText
 	nBody.Font = Enum.Font.GothamMedium
@@ -303,7 +461,7 @@ local function sendNotification(titleText, bodyText)
 	nBody.TextColor3 = COLORS.TextLight
 	nBody.TextWrapped = true
 	nBody.TextXAlignment = Enum.TextXAlignment.Left
-	nBody.ZIndex = 51
+	nBody.ZIndex = 52
 	nBody.Parent = notifFrame
 
 	TweenService:Create(notifFrame, TweenInfo.new(0.4, Enum.EasingStyle.Back), {Position = UDim2.new(1, -266, 0, 56)}):Play()
@@ -326,14 +484,10 @@ loader.Name = "WinterLoader"
 loader.Size = UDim2.new(0, 340, 0, 190)
 loader.Position = UDim2.new(0.5, -170, 0.5, -95)
 loader.BackgroundColor3 = COLORS.GlassMain
-loader.ClipsDescendants = true
 loader.ZIndex = 30
 loader.Parent = gui
 
-Instance.new("UICorner", loader).CornerRadius = UDim.new(0, 16)
-local loaderStroke = Instance.new("UIStroke", loader)
-loaderStroke.Thickness = 2
-loaderStroke.Color = COLORS.GlassBorder
+applyFestiveFrameTheme(loader, 16, 8, COLORS.SnowCap, 2.2)
 
 local loadTitle = Instance.new("TextLabel")
 loadTitle.Size = UDim2.new(1, 0, 0, 40)
@@ -343,7 +497,7 @@ loadTitle.Text = "🎄 WINTERHUB NOEL V11"
 loadTitle.Font = Enum.Font.FredokaOne
 loadTitle.TextSize = 22
 loadTitle.TextColor3 = COLORS.TextLight
-loadTitle.ZIndex = 31
+loadTitle.ZIndex = 32
 loadTitle.Parent = loader
 
 local loadStatus = Instance.new("TextLabel")
@@ -354,26 +508,29 @@ loadStatus.BackgroundTransparency = 1
 loadStatus.Text = "Unwrapping interface links..."
 loadStatus.Font = Enum.Font.GothamMedium
 loadStatus.TextSize = 12
-loadStatus.TextColor3 = COLORS.GlowSecondary
-loadStatus.ZIndex = 31
+loadStatus.TextColor3 = COLORS.GoldAccent
+loadStatus.ZIndex = 32
 loadStatus.Parent = loader
 
 local barBackground = Instance.new("Frame")
-barBackground.Size = UDim2.new(0, 270, 0, 6)
-barBackground.Position = UDim2.new(0.5, -135, 0, 120)
-barBackground.BackgroundColor3 = COLORS.InnerCard
+barBackground.Size = UDim2.new(0, 270, 0, 10)
+barBackground.Position = UDim2.new(0.5, -135, 0, 118)
+barBackground.BackgroundColor3 = Color3.fromRGB(58, 8, 12)
 barBackground.BorderSizePixel = 0
-barBackground.ZIndex = 31
+barBackground.ZIndex = 32
 barBackground.Parent = loader
-Instance.new("UICorner", barBackground).CornerRadius = UDim.new(0, 3)
+Instance.new("UICorner", barBackground).CornerRadius = UDim.new(0, 5)
+local barStroke = Instance.new("UIStroke", barBackground)
+barStroke.Color = COLORS.SnowCap
+barStroke.Thickness = 1.2
 
 local barFill = Instance.new("Frame")
 barFill.Size = UDim2.new(0, 0, 1, 0)
 barFill.BackgroundColor3 = COLORS.GlowAccent
 barFill.BorderSizePixel = 0
-barFill.ZIndex = 32
+barFill.ZIndex = 33
 barFill.Parent = barBackground
-Instance.new("UICorner", barFill).CornerRadius = UDim.new(0, 3)
+Instance.new("UICorner", barFill).CornerRadius = UDim.new(0, 5)
 
 --------------------------------------------------
 -- SIDEBAR, HEADER, PROFILE & TAB SYSTEM
@@ -382,10 +539,10 @@ Instance.new("UICorner", barFill).CornerRadius = UDim.new(0, 3)
 local sidebar = Instance.new("Frame")
 sidebar.Size = UDim2.new(0, 160, 1, 0)
 sidebar.BackgroundColor3 = COLORS.SidebarBg
-sidebar.BackgroundTransparency = 0.15
+sidebar.BackgroundTransparency = 0.1
 sidebar.ZIndex = 2
 sidebar.Parent = main
-Instance.new("UICorner", sidebar).CornerRadius = UDim.new(0, 24)
+Instance.new("UICorner", sidebar).CornerRadius = UDim.new(0, 22)
 
 local clipFix = Instance.new("Frame")
 clipFix.Size = UDim2.new(0, 25, 1, 0)
@@ -436,7 +593,7 @@ title.TextXAlignment = Enum.TextXAlignment.Left
 title.Font = Enum.Font.FredokaOne
 title.TextSize = 20
 title.TextColor3 = COLORS.TextLight
-title.ZIndex = 3
+title.ZIndex = 4
 title.Parent = header
 
 local pagesContainer = Instance.new("Frame")
@@ -450,20 +607,17 @@ local profileCard = Instance.new("Frame")
 profileCard.Size = UDim2.new(0, 144, 0, 85)
 profileCard.Position = UDim2.new(0, 8, 0, 12)
 profileCard.BackgroundColor3 = COLORS.InnerCard
-profileCard.BackgroundTransparency = 0.4
-profileCard.ZIndex = 3
+profileCard.BackgroundTransparency = 0.15
+profileCard.ZIndex = 4
 profileCard.Parent = sidebar
-Instance.new("UICorner", profileCard).CornerRadius = UDim.new(0, 14)
 
-local pStroke = Instance.new("UIStroke", profileCard)
-pStroke.Color = COLORS.GlassBorder
-pStroke.Thickness = 1
+applyFestiveFrameTheme(profileCard, 14, 5, COLORS.SnowCap, 1.3)
 
 local pAvatar = Instance.new("ImageLabel")
 pAvatar.Size = UDim2.new(0, 38, 0, 38)
 pAvatar.Position = UDim2.new(0, 10, 0, 12)
 pAvatar.BackgroundColor3 = COLORS.GlassMain
-pAvatar.ZIndex = 4
+pAvatar.ZIndex = 5
 pAvatar.Parent = profileCard
 Instance.new("UICorner", pAvatar).CornerRadius = UDim.new(1, 0)
 pcall(function()
@@ -479,7 +633,7 @@ pUser.Font = Enum.Font.GothamBold
 pUser.TextSize = 11
 pUser.TextColor3 = COLORS.TextLight
 pUser.TextXAlignment = Enum.TextXAlignment.Left
-pUser.ZIndex = 4
+pUser.ZIndex = 5
 pUser.Parent = profileCard
 
 local pHandle = Instance.new("TextLabel")
@@ -491,7 +645,7 @@ pHandle.Font = Enum.Font.GothamMedium
 pHandle.TextSize = 9
 pHandle.TextColor3 = COLORS.TextDim
 pHandle.TextXAlignment = Enum.TextXAlignment.Left
-pHandle.ZIndex = 4
+pHandle.ZIndex = 5
 pHandle.Parent = profileCard
 
 local pTimer = Instance.new("TextLabel")
@@ -501,9 +655,9 @@ pTimer.BackgroundTransparency = 1
 pTimer.Text = "Active: 00h 00m 00s"
 pTimer.Font = Enum.Font.Code
 pTimer.TextSize = 10
-pTimer.TextColor3 = COLORS.GlowSecondary
+pTimer.TextColor3 = COLORS.GoldAccent
 pTimer.TextXAlignment = Enum.TextXAlignment.Center
-pTimer.ZIndex = 4
+pTimer.ZIndex = 5
 pTimer.Parent = profileCard
 
 task.spawn(function()
@@ -524,7 +678,7 @@ local function createPage(isGrid)
 	page.Size = UDim2.new(1, 0, 1, 0)
 	page.BackgroundTransparency = 1
 	page.ScrollBarThickness = 3
-	page.ScrollBarImageColor3 = COLORS.GlowSecondary
+	page.ScrollBarImageColor3 = COLORS.GoldAccent
 	page.CanvasSize = UDim2.new(0, 0, 0, 0)
 	page.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	page.ScrollingDirection = Enum.ScrollingDirection.Y
@@ -558,7 +712,7 @@ end
 local function makeTab(label, targetPage)
 	local b = Instance.new("TextButton")
 	b.Size = UDim2.new(0, 144, 0, 36)
-	b.BackgroundColor3 = COLORS.GlassBorder
+	b.BackgroundColor3 = COLORS.InnerCard
 	b.BackgroundTransparency = 1
 	b.Text = "  " .. label
 	b.TextSize = 12
@@ -570,9 +724,11 @@ local function makeTab(label, targetPage)
 
 	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 10)
 	local bStroke = Instance.new("UIStroke", b)
-	bStroke.Thickness = 1
-	bStroke.Color = COLORS.GlassBorder
+	bStroke.Thickness = 1.2
+	bStroke.Color = COLORS.SnowCap
 	bStroke.Transparency = 1
+	local tabSnow = applySnowCap(b, 4, 5)
+	if tabSnow then tabSnow.Visible = false end
 
 	table.insert(pages, targetPage)
 	table.insert(tabs, b)
@@ -588,11 +744,14 @@ local function makeTab(label, targetPage)
 			TweenService:Create(t, TweenInfo.new(0.2), {BackgroundTransparency = 1, TextColor3 = COLORS.TextDim}):Play()
 			local stroke = t:FindFirstChildOfClass("UIStroke")
 			if stroke then stroke.Transparency = 1 end
+			local sn = t:FindFirstChild("FestiveSnowCap")
+			if sn then sn.Visible = false end
 		end
 		targetPage.Visible = true
 		title.Text = label
-		TweenService:Create(b, TweenInfo.new(0.2), {BackgroundTransparency = 0.85, TextColor3 = COLORS.TextLight}):Play()
-		bStroke.Transparency = 0.2
+		TweenService:Create(b, TweenInfo.new(0.2), {BackgroundTransparency = 0.15, TextColor3 = COLORS.TextLight}):Play()
+		bStroke.Transparency = 0.1
+		if tabSnow then tabSnow.Visible = true end
 	end)
 	return b
 end
@@ -638,14 +797,17 @@ local funTab = makeTab("🎉 Fun Zone", funPage)
 local serverTab = makeTab("⚙️ Server", serverPage)
 
 autoFarmPage.Visible = true
-autoFarmTab.BackgroundTransparency = 0.85
+autoFarmTab.BackgroundTransparency = 0.15
 autoFarmTab.TextColor3 = COLORS.TextLight
-autoFarmTab:FindFirstChildOfClass("UIStroke").Transparency = 0.2
+autoFarmTab:FindFirstChildOfClass("UIStroke").Transparency = 0.1
+if autoFarmTab:FindFirstChild("FestiveSnowCap") then
+	autoFarmTab.FestiveSnowCap.Visible = true
+end
 
 local function makeButton(parent, text, callback)
 	local button = Instance.new("TextButton")
 	button.BackgroundColor3 = COLORS.InnerCard
-	button.BackgroundTransparency = 0.15
+	button.BackgroundTransparency = 0.08
 	button.Text = text
 	button.TextSize = 12
 	button.Font = Enum.Font.GothamBold
@@ -653,19 +815,21 @@ local function makeButton(parent, text, callback)
 	button.ZIndex = 4
 	button.Parent = parent
 
-	Instance.new("UICorner", button).CornerRadius = UDim.new(0, 12)
-	local bStroke = Instance.new("UIStroke", button)
-	bStroke.Color = COLORS.GlassBorder
-	bStroke.Thickness = 1.2
+	applyFestiveFrameTheme(button, 12, 5, COLORS.SnowCap, 1.35)
+	local bStroke = button:FindFirstChildOfClass("UIStroke")
 
 	button.MouseEnter:Connect(function()
 		playSound(156750593, 0.35)
-		TweenService:Create(button, TweenInfo.new(0.2), {BackgroundTransparency = 0.05}):Play()
-		TweenService:Create(bStroke, TweenInfo.new(0.2), {Color = COLORS.GlowAccent}):Play()
+		TweenService:Create(button, TweenInfo.new(0.2), {BackgroundTransparency = 0}):Play()
+		if bStroke then
+			TweenService:Create(bStroke, TweenInfo.new(0.2), {Color = COLORS.GoldAccent}):Play()
+		end
 	end)
 	button.MouseLeave:Connect(function()
-		TweenService:Create(button, TweenInfo.new(0.2), {BackgroundTransparency = 0.15}):Play()
-		TweenService:Create(bStroke, TweenInfo.new(0.2), {Color = COLORS.GlassBorder}):Play()
+		TweenService:Create(button, TweenInfo.new(0.2), {BackgroundTransparency = 0.08}):Play()
+		if bStroke then
+			TweenService:Create(bStroke, TweenInfo.new(0.2), {Color = COLORS.SnowCap}):Play()
+		end
 	end)
 	button.MouseButton1Click:Connect(function()
 		playSound(12221967, 0.45)
@@ -678,18 +842,15 @@ local function makeToggle(parent, text, default, callback)
 	local toggleFrame = Instance.new("Frame")
 	toggleFrame.Size = UDim2.new(1, 0, 0, 44)
 	toggleFrame.BackgroundColor3 = COLORS.InnerCard
-	toggleFrame.BackgroundTransparency = 0.15
+	toggleFrame.BackgroundTransparency = 0.08
 	toggleFrame.ZIndex = 4
 	toggleFrame.Parent = parent
-	Instance.new("UICorner", toggleFrame).CornerRadius = UDim.new(0, 12)
 
-	local tStroke = Instance.new("UIStroke", toggleFrame)
-	tStroke.Color = COLORS.GlassBorder
-	tStroke.Thickness = 1
+	applyFestiveFrameTheme(toggleFrame, 12, 5, COLORS.SnowCap, 1.3)
 
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.new(1, -60, 1, 0)
-	label.Position = UDim2.new(0, 14, 0, 0)
+	label.Position = UDim2.new(0, 14, 0, 2)
 	label.BackgroundTransparency = 1
 	label.Text = text
 	label.Font = Enum.Font.GothamBold
@@ -700,18 +861,23 @@ local function makeToggle(parent, text, default, callback)
 
 	local switch = Instance.new("TextButton")
 	switch.Size = UDim2.new(0, 44, 0, 24)
-	switch.Position = UDim2.new(1, -56, 0.5, -12)
-	switch.BackgroundColor3 = default and COLORS.GlowAccent or COLORS.GlassMain
+	switch.Position = UDim2.new(1, -56, 0.5, -11)
+	switch.BackgroundColor3 = default and COLORS.GlowAccent or Color3.fromRGB(62, 10, 14)
 	switch.Text = ""
 	switch.ZIndex = 5
 	switch.Parent = toggleFrame
 	Instance.new("UICorner", switch).CornerRadius = UDim.new(0, 12)
+	local swStroke = Instance.new("UIStroke", switch)
+	swStroke.Color = COLORS.SnowCap
+	swStroke.Thickness = 1.2
 
 	local active = default
 	switch.MouseButton1Click:Connect(function()
 		playSound(12221967, 0.4)
 		active = not active
-		TweenService:Create(switch, TweenInfo.new(0.2), {BackgroundColor3 = active and COLORS.GlowAccent or COLORS.GlassMain}):Play()
+		TweenService:Create(switch, TweenInfo.new(0.2), {
+			BackgroundColor3 = active and COLORS.GlowAccent or Color3.fromRGB(62, 10, 14)
+		}):Play()
 		pcall(callback, active)
 	end)
 	return toggleFrame
@@ -721,14 +887,11 @@ local function makeSlider(parent, text, min, max, default, callback)
 	local sliderFrame = Instance.new("Frame")
 	sliderFrame.Size = UDim2.new(1, 0, 0, 54)
 	sliderFrame.BackgroundColor3 = COLORS.InnerCard
-	sliderFrame.BackgroundTransparency = 0.15
+	sliderFrame.BackgroundTransparency = 0.08
 	sliderFrame.ZIndex = 4
 	sliderFrame.Parent = parent
-	Instance.new("UICorner", sliderFrame).CornerRadius = UDim.new(0, 12)
 
-	local sStroke = Instance.new("UIStroke", sliderFrame)
-	sStroke.Color = COLORS.GlassBorder
-	sStroke.Thickness = 1
+	applyFestiveFrameTheme(sliderFrame, 12, 5, COLORS.SnowCap, 1.3)
 
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.new(1, -20, 0, 24)
@@ -742,21 +905,24 @@ local function makeSlider(parent, text, min, max, default, callback)
 	label.Parent = sliderFrame
 
 	local track = Instance.new("Frame")
-	track.Size = UDim2.new(1, -28, 0, 6)
+	track.Size = UDim2.new(1, -28, 0, 8)
 	track.Position = UDim2.new(0, 14, 0, 34)
-	track.BackgroundColor3 = COLORS.GlassMain
+	track.BackgroundColor3 = Color3.fromRGB(58, 8, 12)
 	track.BorderSizePixel = 0
 	track.ZIndex = 5
 	track.Parent = sliderFrame
-	Instance.new("UICorner", track).CornerRadius = UDim.new(0, 3)
+	Instance.new("UICorner", track).CornerRadius = UDim.new(0, 4)
+	local trStroke = Instance.new("UIStroke", track)
+	trStroke.Color = COLORS.SnowCap
+	trStroke.Thickness = 1
 
 	local fill = Instance.new("Frame")
 	fill.Size = UDim2.new((default - min) / (max - min), 0, 1, 0)
-	fill.BackgroundColor3 = COLORS.GlowAccent
+	fill.BackgroundColor3 = COLORS.GoldAccent
 	fill.BorderSizePixel = 0
 	fill.ZIndex = 5
 	fill.Parent = track
-	Instance.new("UICorner", fill).CornerRadius = UDim.new(0, 3)
+	Instance.new("UICorner", fill).CornerRadius = UDim.new(0, 4)
 
 	local trigger = Instance.new("TextButton")
 	trigger.Size = UDim2.new(1, 0, 1, 0)
@@ -843,14 +1009,14 @@ local aimbotSmoothing = 5
 local aimbotInfo = Instance.new("TextLabel")
 aimbotInfo.Size = UDim2.new(1, 0, 0, 50)
 aimbotInfo.BackgroundColor3 = COLORS.InnerCard
-aimbotInfo.BackgroundTransparency = 0.15
+aimbotInfo.BackgroundTransparency = 0.08
 aimbotInfo.Text = "🎯 Locks camera projection directly onto nearby rats or morph models."
 aimbotInfo.Font = Enum.Font.GothamMedium
 aimbotInfo.TextSize = 12
 aimbotInfo.TextColor3 = COLORS.TextDim
 aimbotInfo.ZIndex = 4
 aimbotInfo.Parent = aimbotPage
-Instance.new("UICorner", aimbotInfo).CornerRadius = UDim.new(0, 12)
+applyFestiveFrameTheme(aimbotInfo, 12, 5, COLORS.SnowCap, 1.3)
 
 makeToggle(aimbotPage, "Lock Vector Active", false, function(state)
 	aimbotEnabled = state
@@ -946,7 +1112,7 @@ end)
 local casinoDisplay = Instance.new("TextLabel")
 casinoDisplay.Size = UDim2.new(1, 0, 0, 80)
 casinoDisplay.BackgroundColor3 = COLORS.InnerCard
-casinoDisplay.BackgroundTransparency = 0.15
+casinoDisplay.BackgroundTransparency = 0.08
 casinoDisplay.Text = "🎰 CASINO MINI-GAME 🎰\n\nRoll the wheel for a simulated chance to win a virtual $100,000 cash balance addition!"
 casinoDisplay.Font = Enum.Font.GothamBold
 casinoDisplay.TextSize = 12
@@ -955,15 +1121,13 @@ casinoDisplay.TextWrapped = true
 casinoDisplay.ZIndex = 4
 casinoDisplay.Parent = lotteryPage
 
-Instance.new("UICorner", casinoDisplay).CornerRadius = UDim.new(0, 12)
-local casStroke = Instance.new("UIStroke", casinoDisplay)
-casStroke.Color = COLORS.GlassBorder
+applyFestiveFrameTheme(casinoDisplay, 12, 6, COLORS.SnowCap, 1.4)
 
 local rollingState = false
 local lotBtn = makeButton(lotteryPage, "💎 SPIN WHEEL", function()
 	if rollingState then return end
 	rollingState = true
-	casinoDisplay.TextColor3 = COLORS.GlowSecondary
+	casinoDisplay.TextColor3 = COLORS.GoldAccent
 
 	task.spawn(function()
 		for _ = 1, 15 do
@@ -1091,7 +1255,7 @@ end)
 local infYieldInfo = Instance.new("TextLabel")
 infYieldInfo.Size = UDim2.new(1, 0, 0, 60)
 infYieldInfo.BackgroundColor3 = COLORS.InnerCard
-infYieldInfo.BackgroundTransparency = 0.15
+infYieldInfo.BackgroundTransparency = 0.08
 infYieldInfo.Text = "🌀 INFINITE YIELD ADMIN TERMINAL\nLoads the universal command utility tool into your active game session."
 infYieldInfo.Font = Enum.Font.GothamBold
 infYieldInfo.TextSize = 11
@@ -1099,7 +1263,7 @@ infYieldInfo.TextColor3 = COLORS.TextLight
 infYieldInfo.TextWrapped = true
 infYieldInfo.ZIndex = 4
 infYieldInfo.Parent = infYieldPage
-Instance.new("UICorner", infYieldInfo).CornerRadius = UDim.new(0, 10)
+applyFestiveFrameTheme(infYieldInfo, 10, 5, COLORS.SnowCap, 1.3)
 
 local injectIYBtn = makeButton(infYieldPage, "⚡ INJECT INFINITE YIELD CMD PROTOCOL", function()
 	sendNotification("Loading Protocol", "Fetching script resources from repository...")
@@ -1176,7 +1340,7 @@ end)
 infJumpBtn.MouseButton1Click:Connect(function()
 	infJumpActive = not infJumpActive
 	infJumpBtn.Text = infJumpActive and "🦘 Infinite Jump Matrix: ACTIVATED" or "🦘 Infinite Jump Matrix: STANDBY"
-	infJumpBtn.TextColor3 = infJumpActive and COLORS.GlowSecondary or COLORS.TextLight
+	infJumpBtn.TextColor3 = infJumpActive and COLORS.GoldAccent or COLORS.TextLight
 end)
 
 RunService.Stepped:Connect(function()
@@ -1201,7 +1365,7 @@ end)
 local searchBar = Instance.new("TextBox")
 searchBar.Size = UDim2.new(1, 0, 0, 38)
 searchBar.BackgroundColor3 = COLORS.InnerCard
-searchBar.BackgroundTransparency = 0.15
+searchBar.BackgroundTransparency = 0.08
 searchBar.Text = ""
 searchBar.PlaceholderText = "Search for player usernames..."
 searchBar.PlaceholderColor3 = COLORS.TextDim
@@ -1211,10 +1375,7 @@ searchBar.TextColor3 = COLORS.TextLight
 searchBar.ZIndex = 4
 searchBar.Parent = playerTpPage
 
-Instance.new("UICorner", searchBar).CornerRadius = UDim.new(0, 12)
-local sBarStroke = Instance.new("UIStroke", searchBar)
-sBarStroke.Color = COLORS.GlassBorder
-sBarStroke.Thickness = 1
+applyFestiveFrameTheme(searchBar, 12, 5, COLORS.SnowCap, 1.3)
 
 local listContainer = Instance.new("Frame")
 listContainer.Size = UDim2.new(1, 0, 0, 230)
@@ -1268,7 +1429,6 @@ local count = 0
 
 local function getMoneyTargetPart(obj)
 	if not obj or not obj.Parent then return nil end
-	-- Skip player characters and UI/core services
 	local c = getCharacter()
 	if c and (obj == c or obj:IsDescendantOf(c)) then return nil end
 	for _, p in ipairs(Players:GetPlayers()) do
@@ -1396,7 +1556,7 @@ local jokeTags = { "[BURGER TALK]", "[KITCHEN JOKE]" }
 local jokeOutputLabel = Instance.new("TextLabel")
 jokeOutputLabel.Size = UDim2.new(1, 0, 0, 100)
 jokeOutputLabel.BackgroundColor3 = COLORS.InnerCard
-jokeOutputLabel.BackgroundTransparency = 0.15
+jokeOutputLabel.BackgroundTransparency = 0.08
 jokeOutputLabel.Text = "Click the generator button down below to roll a lighthearted Cook Burgers kitchen joke!"
 jokeOutputLabel.Font = Enum.Font.GothamMedium
 jokeOutputLabel.TextSize = 13
@@ -1404,7 +1564,7 @@ jokeOutputLabel.TextColor3 = COLORS.TextLight
 jokeOutputLabel.TextWrapped = true
 jokeOutputLabel.ZIndex = 4
 jokeOutputLabel.Parent = jokePage
-Instance.new("UICorner", jokeOutputLabel).CornerRadius = UDim.new(0, 12)
+applyFestiveFrameTheme(jokeOutputLabel, 12, 6, COLORS.SnowCap, 1.35)
 
 local generateJokeBtn = makeButton(jokePage, "Generate Fresh Kitchen Joke", function()
 	local setupIndex = math.random(1, #jokeSetups)
@@ -1715,36 +1875,25 @@ local calcWindow = Instance.new("Frame")
 calcWindow.Name = "ChristmasCashCalc"
 calcWindow.Size = UDim2.new(0, 310, 0, 255)
 calcWindow.Position = UDim2.new(0.5, 40, 0.5, -125)
-calcWindow.BackgroundColor3 = Color3.fromRGB(18, 13, 15)
-calcWindow.BackgroundTransparency = 0.05
-calcWindow.ClipsDescendants = true
+calcWindow.BackgroundColor3 = Color3.fromRGB(115, 18, 24)
+calcWindow.BackgroundTransparency = 0.04
 calcWindow.Visible = false
 calcWindow.ZIndex = 55
 calcWindow.Parent = gui
 
-Instance.new("UICorner", calcWindow).CornerRadius = UDim.new(0, 18)
-
-local calcStroke = Instance.new("UIStroke", calcWindow)
-calcStroke.Thickness = 2.2
-calcStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-
-local calcGrad = Instance.new("UIGradient", calcStroke)
-calcGrad.Color = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(235, 45, 60)),
-	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 215, 110)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(55, 205, 95))
-})
+applyFestiveFrameTheme(calcWindow, 18, 8, COLORS.SnowCap, 2.2)
 
 local calcHeader = Instance.new("Frame")
 calcHeader.Size = UDim2.new(1, 0, 0, 38)
-calcHeader.BackgroundColor3 = Color3.fromRGB(38, 16, 20)
+calcHeader.BackgroundColor3 = Color3.fromRGB(82, 12, 18)
 calcHeader.BorderSizePixel = 0
 calcHeader.ZIndex = 56
 calcHeader.Parent = calcWindow
+Instance.new("UICorner", calcHeader).CornerRadius = UDim.new(0, 16)
 
 local calcTitle = Instance.new("TextLabel")
 calcTitle.Size = UDim2.new(1, -44, 1, 0)
-calcTitle.Position = UDim2.new(0, 12, 0, 0)
+calcTitle.Position = UDim2.new(0, 12, 0, 2)
 calcTitle.BackgroundTransparency = 1
 calcTitle.Text = "🎄 12-Cash Holiday Rate Calc ❄️"
 calcTitle.Font = Enum.Font.FredokaOne
@@ -1756,7 +1905,7 @@ calcTitle.Parent = calcHeader
 
 local calcCloseBtn = Instance.new("TextButton")
 calcCloseBtn.Size = UDim2.new(0, 24, 0, 24)
-calcCloseBtn.Position = UDim2.new(1, -32, 0.5, -12)
+calcCloseBtn.Position = UDim2.new(1, -32, 0.5, -11)
 calcCloseBtn.BackgroundColor3 = COLORS.CloseActive
 calcCloseBtn.Text = "✕"
 calcCloseBtn.Font = Enum.Font.GothamBlack
@@ -1765,6 +1914,9 @@ calcCloseBtn.TextColor3 = COLORS.TextLight
 calcCloseBtn.ZIndex = 58
 calcCloseBtn.Parent = calcHeader
 Instance.new("UICorner", calcCloseBtn).CornerRadius = UDim.new(1, 0)
+local cCloseStroke = Instance.new("UIStroke", calcCloseBtn)
+cCloseStroke.Color = COLORS.SnowCap
+cCloseStroke.Thickness = 1.2
 
 makeDraggable(calcWindow, calcHeader)
 
@@ -1794,7 +1946,7 @@ ratePromptLabel.BackgroundTransparency = 1
 ratePromptLabel.Text = "⏱️ Seconds to get 12 cash:"
 ratePromptLabel.Font = Enum.Font.GothamBold
 ratePromptLabel.TextSize = 11
-ratePromptLabel.TextColor3 = Color3.fromRGB(255, 215, 125)
+ratePromptLabel.TextColor3 = COLORS.GoldAccent
 ratePromptLabel.TextXAlignment = Enum.TextXAlignment.Left
 ratePromptLabel.ZIndex = 57
 ratePromptLabel.Parent = calcBody
@@ -1817,11 +1969,14 @@ minusSecBtn.TextColor3 = COLORS.TextLight
 minusSecBtn.ZIndex = 58
 minusSecBtn.Parent = inputRow
 Instance.new("UICorner", minusSecBtn).CornerRadius = UDim.new(0, 8)
+local mStroke = Instance.new("UIStroke", minusSecBtn)
+mStroke.Color = COLORS.SnowCap
+mStroke.Thickness = 1.2
 
 local secondsBox = Instance.new("TextBox")
 secondsBox.Size = UDim2.new(1, -76, 1, 0)
 secondsBox.Position = UDim2.new(0, 38, 0, 0)
-secondsBox.BackgroundColor3 = COLORS.InnerCard
+secondsBox.BackgroundColor3 = Color3.fromRGB(68, 10, 14)
 secondsBox.Text = "6"
 secondsBox.Font = Enum.Font.GothamBold
 secondsBox.TextSize = 13
@@ -1829,6 +1984,9 @@ secondsBox.TextColor3 = COLORS.TextLight
 secondsBox.ZIndex = 58
 secondsBox.Parent = inputRow
 Instance.new("UICorner", secondsBox).CornerRadius = UDim.new(0, 8)
+local sBoxStroke = Instance.new("UIStroke", secondsBox)
+sBoxStroke.Color = COLORS.SnowCap
+sBoxStroke.Thickness = 1.2
 
 local plusSecBtn = Instance.new("TextButton")
 plusSecBtn.Size = UDim2.new(0, 32, 1, 0)
@@ -1841,12 +1999,15 @@ plusSecBtn.TextColor3 = COLORS.TextLight
 plusSecBtn.ZIndex = 58
 plusSecBtn.Parent = inputRow
 Instance.new("UICorner", plusSecBtn).CornerRadius = UDim.new(0, 8)
+local pStroke = Instance.new("UIStroke", plusSecBtn)
+pStroke.Color = COLORS.SnowCap
+pStroke.Thickness = 1.2
 
 local projectionLabel = Instance.new("TextLabel")
 projectionLabel.Size = UDim2.new(1, 0, 1, -92)
 projectionLabel.Position = UDim2.new(0, 0, 0, 88)
-projectionLabel.BackgroundColor3 = COLORS.InnerCard
-projectionLabel.BackgroundTransparency = 0.2
+projectionLabel.BackgroundColor3 = Color3.fromRGB(72, 11, 16)
+projectionLabel.BackgroundTransparency = 0.1
 projectionLabel.Text = ""
 projectionLabel.Font = Enum.Font.GothamMedium
 projectionLabel.TextSize = 11
@@ -1857,6 +2018,9 @@ projectionLabel.TextYAlignment = Enum.TextYAlignment.Top
 projectionLabel.ZIndex = 57
 projectionLabel.Parent = calcBody
 Instance.new("UICorner", projectionLabel).CornerRadius = UDim.new(0, 10)
+local projStroke = Instance.new("UIStroke", projectionLabel)
+projStroke.Color = COLORS.SnowCap
+projStroke.Thickness = 1.1
 
 local projPad = Instance.new("UIPadding", projectionLabel)
 projPad.PaddingTop = UDim.new(0, 8)
@@ -2038,7 +2202,7 @@ spinBtn.Size = UDim2.new(1, 0, 0, 38)
 spinBtn.MouseButton1Click:Connect(function()
 	spinning = not spinning
 	spinBtn.Text = spinning and "🌀 Spin Bot Engine: ACTIVATED" or "🌀 Spin Bot Engine: STANDBY"
-	spinBtn.TextColor3 = spinning and COLORS.GlowSecondary or COLORS.TextLight
+	spinBtn.TextColor3 = spinning and COLORS.GoldAccent or COLORS.TextLight
 
 	local hrp = getHRP()
 	if not hrp then return end
@@ -2071,14 +2235,14 @@ local function createFoodCard(name, details, imageAssetId)
 	local card = Instance.new("Frame")
 	card.Size = UDim2.new(1, 0, 0, 65)
 	card.BackgroundColor3 = COLORS.InnerCard
-	card.BackgroundTransparency = 0.15
+	card.BackgroundTransparency = 0.08
 	card.ZIndex = 4
 	card.Parent = recipePage
-	Instance.new("UICorner", card).CornerRadius = UDim.new(0, 12)
+	applyFestiveFrameTheme(card, 12, 5, COLORS.SnowCap, 1.3)
 
 	local img = Instance.new("ImageLabel")
 	img.Size = UDim2.new(0, 45, 0, 45)
-	img.Position = UDim2.new(0, 10, 0, 10)
+	img.Position = UDim2.new(0, 10, 0, 12)
 	img.BackgroundColor3 = COLORS.GlassMain
 	img.Image = imageAssetId
 	img.ZIndex = 5
@@ -2087,19 +2251,19 @@ local function createFoodCard(name, details, imageAssetId)
 
 	local tLabel = Instance.new("TextLabel")
 	tLabel.Size = UDim2.new(1, -70, 0, 20)
-	tLabel.Position = UDim2.new(0, 65, 0, 7)
+	tLabel.Position = UDim2.new(0, 65, 0, 9)
 	tLabel.BackgroundTransparency = 1
 	tLabel.Text = name
 	tLabel.Font = Enum.Font.GothamBold
 	tLabel.TextSize = 13
-	tLabel.TextColor3 = COLORS.GlowAccent
+	tLabel.TextColor3 = COLORS.GoldAccent
 	tLabel.TextXAlignment = Enum.TextXAlignment.Left
 	tLabel.ZIndex = 5
 	tLabel.Parent = card
 
 	local dLabel = Instance.new("TextLabel")
 	dLabel.Size = UDim2.new(1, -70, 0, 30)
-	dLabel.Position = UDim2.new(0, 65, 0, 25)
+	dLabel.Position = UDim2.new(0, 65, 0, 27)
 	dLabel.BackgroundTransparency = 1
 	dLabel.Text = details
 	dLabel.Font = Enum.Font.GothamMedium
@@ -2145,18 +2309,14 @@ local function createDevProfile(username, subtitle, description, customColor)
 	local devCard = Instance.new("Frame")
 	devCard.Size = UDim2.new(1, 0, 0, 95)
 	devCard.BackgroundColor3 = COLORS.InnerCard
-	devCard.BackgroundTransparency = 0.15
+	devCard.BackgroundTransparency = 0.08
 	devCard.ZIndex = 4
 	devCard.Parent = devotionPage
-	Instance.new("UICorner", devCard).CornerRadius = UDim.new(0, 12)
-
-	local cardStroke = Instance.new("UIStroke", devCard)
-	cardStroke.Color = customColor or COLORS.GlassBorder
-	cardStroke.Thickness = customColor and 2 or 1
+	applyFestiveFrameTheme(devCard, 12, 5, customColor or COLORS.SnowCap, customColor and 2 or 1.3)
 
 	local img = Instance.new("ImageLabel")
 	img.Size = UDim2.new(0, 65, 0, 65)
-	img.Position = UDim2.new(0, 15, 0, 15)
+	img.Position = UDim2.new(0, 15, 0, 17)
 	img.BackgroundColor3 = COLORS.GlassMain
 	img.ZIndex = 5
 	pcall(function()
@@ -2168,19 +2328,19 @@ local function createDevProfile(username, subtitle, description, customColor)
 
 	local nameLabel = Instance.new("TextLabel")
 	nameLabel.Size = UDim2.new(1, -100, 0, 22)
-	nameLabel.Position = UDim2.new(0, 95, 0, 12)
+	nameLabel.Position = UDim2.new(0, 95, 0, 14)
 	nameLabel.BackgroundTransparency = 1
 	nameLabel.Text = username .. " (" .. subtitle .. ")"
 	nameLabel.Font = Enum.Font.FredokaOne
 	nameLabel.TextSize = 13
-	nameLabel.TextColor3 = customColor or COLORS.GlowSecondary
+	nameLabel.TextColor3 = customColor or COLORS.GoldAccent
 	nameLabel.TextXAlignment = Enum.TextXAlignment.Left
 	nameLabel.ZIndex = 5
 	nameLabel.Parent = devCard
 
 	local descLabel = Instance.new("TextLabel")
 	descLabel.Size = UDim2.new(1, -100, 0, 45)
-	descLabel.Position = UDim2.new(0, 95, 0, 34)
+	descLabel.Position = UDim2.new(0, 95, 0, 36)
 	descLabel.BackgroundTransparency = 1
 	descLabel.Text = description
 	descLabel.Font = Enum.Font.GothamMedium
@@ -2201,18 +2361,14 @@ createDevProfile("loxsrob", "Master Operator", "Asset contributor and infrastruc
 local scriptCard = Instance.new("Frame")
 scriptCard.Size = UDim2.new(1, 0, 0, 90)
 scriptCard.BackgroundColor3 = COLORS.InnerCard
-scriptCard.BackgroundTransparency = 0.15
+scriptCard.BackgroundTransparency = 0.08
 scriptCard.ZIndex = 4
 scriptCard.Parent = customScriptsPage
-Instance.new("UICorner", scriptCard).CornerRadius = UDim.new(0, 12)
-
-local sCardStroke = Instance.new("UIStroke", scriptCard)
-sCardStroke.Color = COLORS.GlassBorder
-sCardStroke.Thickness = 1.2
+applyFestiveFrameTheme(scriptCard, 12, 5, COLORS.SnowCap, 1.35)
 
 local gameImg = Instance.new("ImageLabel")
 gameImg.Size = UDim2.new(0, 70, 0, 70)
-gameImg.Position = UDim2.new(0, 10, 0, 10)
+gameImg.Position = UDim2.new(0, 10, 0, 12)
 gameImg.BackgroundColor3 = COLORS.GlassMain
 gameImg.Image = "rbxassetid://4913501704"
 gameImg.ZIndex = 5
@@ -2221,19 +2377,19 @@ Instance.new("UICorner", gameImg).CornerRadius = UDim.new(0, 8)
 
 local sTitle = Instance.new("TextLabel")
 sTitle.Size = UDim2.new(1, -95, 0, 22)
-sTitle.Position = UDim2.new(0, 95, 0, 12)
+sTitle.Position = UDim2.new(0, 95, 0, 14)
 sTitle.BackgroundTransparency = 1
 sTitle.Text = "🚨 Prison Life Script Launcher"
 sTitle.Font = Enum.Font.GothamBold
 sTitle.TextSize = 14
-sTitle.TextColor3 = COLORS.GlowAccent
+sTitle.TextColor3 = COLORS.GoldAccent
 sTitle.TextXAlignment = Enum.TextXAlignment.Left
 sTitle.ZIndex = 5
 sTitle.Parent = scriptCard
 
 local sDesc = Instance.new("TextLabel")
 sDesc.Size = UDim2.new(1, -95, 0, 45)
-sDesc.Position = UDim2.new(0, 95, 0, 34)
+sDesc.Position = UDim2.new(0, 95, 0, 36)
 sDesc.BackgroundTransparency = 1
 sDesc.Text = "Interested in running our custom cheat layout for Prison Life? Message us directly to receive your private execution package script link!"
 sDesc.Font = Enum.Font.GothamMedium
@@ -2253,7 +2409,7 @@ openButton = Instance.new("TextButton")
 openButton.Name = "WinterHubReopenBtn"
 openButton.Size = UDim2.new(0, 224, 0, 52)
 openButton.Position = UDim2.new(0.5, -112, 0, 44)
-openButton.BackgroundColor3 = Color3.fromRGB(22, 16, 18)
+openButton.BackgroundColor3 = Color3.fromRGB(125, 18, 24)
 openButton.BackgroundTransparency = 0.05
 openButton.Text = ""
 openButton.Visible = false
@@ -2261,6 +2417,7 @@ openButton.ZIndex = 60
 openButton.Parent = gui
 
 Instance.new("UICorner", openButton).CornerRadius = UDim.new(0, 15)
+applySnowCap(openButton, 8, 62)
 
 local toggleScale = Instance.new("UIScale", openButton)
 toggleScale.Scale = 1
@@ -2271,16 +2428,16 @@ buttonStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 
 local btnGradient = Instance.new("UIGradient", buttonStroke)
 btnGradient.Color = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(235, 45, 60)),
-	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 215, 100)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(50, 205, 95))
+	ColorSequenceKeypoint.new(0, COLORS.SnowCap),
+	ColorSequenceKeypoint.new(0.5, COLORS.GoldAccent),
+	ColorSequenceKeypoint.new(1, COLORS.SnowCap)
 })
 
 local bgFestiveGrad = Instance.new("UIGradient", openButton)
 bgFestiveGrad.Color = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(80, 16, 22)),
-	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(24, 20, 24)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(16, 66, 32))
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(150, 22, 30)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(110, 16, 22)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 22, 30))
 })
 
 task.spawn(function()
@@ -2293,7 +2450,7 @@ end)
 
 local leftEmojiLabel = Instance.new("TextLabel")
 leftEmojiLabel.Size = UDim2.new(0, 34, 1, 0)
-leftEmojiLabel.Position = UDim2.new(0, 12, 0, 0)
+leftEmojiLabel.Position = UDim2.new(0, 12, 0, 2)
 leftEmojiLabel.BackgroundTransparency = 1
 leftEmojiLabel.Text = "🎄"
 leftEmojiLabel.Font = Enum.Font.FredokaOne
@@ -2305,7 +2462,7 @@ leftEmojiLabel.Parent = openButton
 
 local hubTitleLabel = Instance.new("TextLabel")
 hubTitleLabel.Size = UDim2.new(1, -82, 1, 0)
-hubTitleLabel.Position = UDim2.new(0, 44, 0, 0)
+hubTitleLabel.Position = UDim2.new(0, 44, 0, 2)
 hubTitleLabel.BackgroundTransparency = 1
 hubTitleLabel.Text = "WinterHub"
 hubTitleLabel.Font = Enum.Font.FredokaOne
@@ -2317,7 +2474,7 @@ hubTitleLabel.Parent = openButton
 
 local rightEmojiLabel = Instance.new("TextLabel")
 rightEmojiLabel.Size = UDim2.new(0, 34, 1, 0)
-rightEmojiLabel.Position = UDim2.new(1, -46, 0, 0)
+rightEmojiLabel.Position = UDim2.new(1, -46, 0, 2)
 rightEmojiLabel.BackgroundTransparency = 1
 rightEmojiLabel.Text = "❄️"
 rightEmojiLabel.Font = Enum.Font.FredokaOne
@@ -2365,4 +2522,4 @@ openButton.MouseButton1Click:Connect(function()
 	}):Play()
 end)
 
-print("[WinterHub V11] Loaded cleanly for Delta.")
+print("[WinterHub V11] Loaded cleanly for Delta with Festive Snow UI & Health Bar.")

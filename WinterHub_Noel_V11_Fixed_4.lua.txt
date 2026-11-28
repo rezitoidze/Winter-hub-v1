@@ -37,7 +37,17 @@ local function getGuiParent()
 		end)
 		if canWrite then return core end
 	end
-	return player:WaitForChild("PlayerGui")
+	-- Bounded fallback: never hang the whole script forever waiting on PlayerGui.
+	local okWait, pg = pcall(function()
+		return player:WaitForChild("PlayerGui", 10)
+	end)
+	if okWait and pg then return pg end
+	-- Last resort: PlayerGui should already exist for a LocalPlayer in a live game,
+	-- so just grab it directly rather than yielding again.
+	local okDirect, pg2 = pcall(function() return player.PlayerGui end)
+	if okDirect and pg2 then return pg2 end
+	warn("[WinterHub] Could not resolve a GUI parent (gethui/CoreGui/PlayerGui all failed).")
+	return nil
 end
 
 -- Remove old instance if re-executed in Delta
@@ -133,7 +143,17 @@ gui.Name = "WinterHubV11"
 gui.ResetOnSpawn = false
 gui.DisplayOrder = 999
 gui.IgnoreGuiInset = true
-gui.Parent = getGuiParent()
+
+do
+	local parentTarget = getGuiParent()
+	if not parentTarget then
+		-- Absolute last resort so the GUI still appears somewhere instead of
+		-- silently failing to parent at all.
+		parentTarget = player:FindFirstChildOfClass("PlayerGui") or player
+	end
+	gui.Parent = parentTarget
+end
+print("[WinterHub] GUI parented to: " .. tostring(gui.Parent))
 
 local main = Instance.new("Frame")
 main.Name = "MainHub"
@@ -2288,6 +2308,8 @@ end)
 --------------------------------------------------
 -- LOADER START + FUN + RECIPES + SERVER + CREDITS
 --------------------------------------------------
+
+print("[WinterHub] Reached loader stage — UI build completed without errors.")
 
 local stages = {
 	{0.20, "Loading UI Matrices..."},

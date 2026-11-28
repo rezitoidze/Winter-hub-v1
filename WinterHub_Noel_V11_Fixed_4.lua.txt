@@ -37,13 +37,10 @@ local function getGuiParent()
 		end)
 		if canWrite then return core end
 	end
-	-- Bounded fallback: never hang the whole script forever waiting on PlayerGui.
 	local okWait, pg = pcall(function()
 		return player:WaitForChild("PlayerGui", 10)
 	end)
 	if okWait and pg then return pg end
-	-- Last resort: PlayerGui should already exist for a LocalPlayer in a live game,
-	-- so just grab it directly rather than yielding again.
 	local okDirect, pg2 = pcall(function() return player.PlayerGui end)
 	if okDirect and pg2 then return pg2 end
 	warn("[WinterHub] Could not resolve a GUI parent (gethui/CoreGui/PlayerGui all failed).")
@@ -53,8 +50,15 @@ end
 -- Remove old instance if re-executed in Delta
 pcall(function()
 	local parent = getGuiParent()
-	local old = parent:FindFirstChild("WinterHubV11")
-	if old then old:Destroy() end
+	if parent then
+		local old = parent:FindFirstChild("WinterHubV11")
+		if old then old:Destroy() end
+	end
+	local pg = player:FindFirstChild("PlayerGui")
+	if pg then
+		local oldPg = pg:FindFirstChild("WinterHubV11")
+		if oldPg then oldPg:Destroy() end
+	end
 end)
 
 local function getCharacter()
@@ -125,11 +129,13 @@ local function makeDraggable(frame, inputObjectFrame)
 
 	UIS.InputChanged:Connect(function(input)
 		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-			local delta = input.Position - dragStart
-			targetFrame.Position = UDim2.new(
-				startPos.X.Scale, startPos.X.Offset + delta.X,
-				startPos.Y.Scale, startPos.Y.Offset + delta.Y
-			)
+			if dragStart and startPos and targetFrame and targetFrame.Parent then
+				local delta = input.Position - dragStart
+				targetFrame.Position = UDim2.new(
+					startPos.X.Scale, startPos.X.Offset + delta.X,
+					startPos.Y.Scale, startPos.Y.Offset + delta.Y
+				)
+			end
 		end
 	end)
 end
@@ -147,8 +153,6 @@ gui.IgnoreGuiInset = true
 do
 	local parentTarget = getGuiParent()
 	if not parentTarget then
-		-- Absolute last resort so the GUI still appears somewhere instead of
-		-- silently failing to parent at all.
 		parentTarget = player:FindFirstChildOfClass("PlayerGui") or player
 	end
 	gui.Parent = parentTarget
@@ -219,6 +223,7 @@ snowLayer.Parent = main
 
 task.spawn(function()
 	for _ = 1, 18 do
+		if not gui or not gui.Parent then break end
 		local flake = Instance.new("Frame")
 		local size = math.random(2, 4)
 		flake.Size = UDim2.new(0, size, 0, size)
@@ -231,7 +236,7 @@ task.spawn(function()
 		Instance.new("UICorner", flake).CornerRadius = UDim.new(1, 0)
 
 		task.spawn(function()
-			while flake and flake.Parent do
+			while gui and gui.Parent and flake and flake.Parent do
 				local duration = math.random(6, 12)
 				local targetX = math.clamp(flake.Position.X.Scale + math.random(-10, 10) / 100, 0.02, 0.98)
 				local tw = TweenService:Create(flake, TweenInfo.new(duration, Enum.EasingStyle.Linear), {
@@ -239,7 +244,7 @@ task.spawn(function()
 				})
 				tw:Play()
 				task.wait(duration)
-				if flake and flake.Parent then
+				if gui and gui.Parent and flake and flake.Parent then
 					flake.Position = UDim2.new(math.random(), 0, math.random(-10, -1) / 10, 0)
 				end
 			end
@@ -782,7 +787,7 @@ pTimer.Parent = profileCard
 
 task.spawn(function()
 	while gui and gui.Parent and task.wait(1) do
-		local elapsed = os.time() - startTime
+		local elapsed = math.max(0, os.time() - startTime)
 		local hours = math.floor(elapsed / 3600)
 		local minutes = math.floor((elapsed % 3600) / 60)
 		local seconds = elapsed % 60
@@ -950,7 +955,6 @@ local function makeButton(parent, text, callback)
 	return button
 end
 
--- Supports optional `allowToggle` validator returning `false` to reject turning ON
 local function makeToggle(parent, text, default, callback, validator)
 	local toggleFrame = Instance.new("Frame")
 	toggleFrame.Size = UDim2.new(1, 0, 0, 44)
@@ -1037,7 +1041,7 @@ local function makeSlider(parent, text, min, max, default, callback)
 	Instance.new("UICorner", track).CornerRadius = UDim.new(0, 3)
 
 	local fill = Instance.new("Frame")
-	fill.Size = UDim2.new((default - min) / (max - min), 0, 1, 0)
+	fill.Size = UDim2.new(math.clamp((default - min) / math.max(max - min, 1), 0, 1), 0, 1, 0)
 	fill.BackgroundColor3 = COLORS.GlowAccent
 	fill.BorderSizePixel = 0
 	fill.ZIndex = 5
@@ -1052,7 +1056,7 @@ local function makeSlider(parent, text, min, max, default, callback)
 	trigger.Parent = track
 
 	local function updateSlider(input)
-		if track.AbsoluteSize.X <= 0 then return end
+		if not track or not track.Parent or track.AbsoluteSize.X <= 0 then return end
 		local fraction = math.clamp((input.Position.X - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
 		fill.Size = UDim2.new(fraction, 0, 1, 0)
 		local value = math.round(min + (fraction * (max - min)))
@@ -1171,6 +1175,7 @@ local function getClosestRat()
 end
 
 RunService.RenderStepped:Connect(function()
+	if not gui or not gui.Parent then return end
 	local cam = getCamera()
 	if aimbotEnabled and cam then
 		local target = getClosestRat()
@@ -1213,7 +1218,7 @@ makeButton(ratZonePage, "🐭 Trigger Rat Morph FE", function()
 		and workspace.Entities:FindFirstChild("Items")
 		and workspace.Entities.Items:FindFirstChild("Potion")
 	local ctx = potion and potion:FindFirstChild("ContextAction")
-	if ctx then
+	if ctx and ctx:IsA("RemoteEvent") then
 		ctx:FireServer()
 		sendNotification("Morph Active", "Successfully triggered the rat transformation layout.")
 	else
@@ -1257,8 +1262,14 @@ local lotBtn = makeButton(lotteryPage, "💎 SPIN WHEEL", function()
 
 	task.spawn(function()
 		for _ = 1, 15 do
+			if not gui or not gui.Parent then break end
 			casinoDisplay.Text = "🎰 ROLLING: [" .. math.random(100, 999) .. "-" .. math.random(100, 999) .. "] 🎰"
 			task.wait(0.08)
+		end
+
+		if not gui or not gui.Parent then
+			rollingState = false
+			return
 		end
 
 		local rolledWin = (math.random(1, 100) == 77)
@@ -1281,7 +1292,7 @@ local activePlateLoop = false
 makeToggle(spammerPage, "🔄 Auto-Spam Plates", false, function(state)
 	activePlateLoop = state
 	task.spawn(function()
-		while activePlateLoop do
+		while activePlateLoop and gui and gui.Parent do
 			pcall(function()
 				local btn = workspace.Restaurant.PlateDispenser.DispenserButton
 				if btn and btn:FindFirstChild("ContextAction") then
@@ -1297,7 +1308,7 @@ local activeFreezerLoop = false
 makeToggle(spammerPage, "❄️ Spam Freezer/Fridge Doors", false, function(state)
 	activeFreezerLoop = state
 	task.spawn(function()
-		while activeFreezerLoop do
+		while activeFreezerLoop and gui and gui.Parent do
 			pcall(function()
 				workspace.Restaurant.Freezer.FreezerDoor.FreezerDoor.ContextAction:FireServer()
 				workspace.Restaurant.Fridge.FridgeDoor.FridgeDoor.ContextAction:FireServer()
@@ -1329,7 +1340,7 @@ local activeSupplyLoop = false
 makeToggle(spammerPage, "📦 Auto-Order Burger Buns", false, function(state)
 	activeSupplyLoop = state
 	task.spawn(function()
-		while activeSupplyLoop do
+		while activeSupplyLoop and gui and gui.Parent do
 			fireOrderButton("OrderButton1")
 			task.wait(0.2)
 		end
@@ -1340,7 +1351,7 @@ local activeMeatCheeseLoop = false
 makeToggle(spammerPage, "🥩🧀 Auto-Spam Meat & Cheese Pack", false, function(state)
 	activeMeatCheeseLoop = state
 	task.spawn(function()
-		while activeMeatCheeseLoop do
+		while activeMeatCheeseLoop and gui and gui.Parent do
 			fireOrderButton("OrderButton2")
 			fireOrderButton("OrderButton3")
 			task.wait(0.2)
@@ -1352,7 +1363,7 @@ local activeLettuceLoop = false
 makeToggle(spammerPage, "🥬 Auto-Spam Lettuce Crates", false, function(state)
 	activeLettuceLoop = state
 	task.spawn(function()
-		while activeLettuceLoop do
+		while activeLettuceLoop and gui and gui.Parent do
 			fireOrderButton("OrderButton4")
 			task.wait(0.2)
 		end
@@ -1363,7 +1374,7 @@ local activeDoorLoop = false
 makeToggle(spammerPage, "🚪 Auto-Spam Restrooms & Main Doors", false, function(state)
 	activeDoorLoop = state
 	task.spawn(function()
-		while activeDoorLoop do
+		while activeDoorLoop and gui and gui.Parent do
 			for _, door in ipairs(workspace:GetDescendants()) do
 				if not activeDoorLoop then break end
 				if door:IsA("BasePart") and (string.find(string.lower(door.Name), "door") or door.Name == "Glass") then
@@ -1394,7 +1405,10 @@ Instance.new("UICorner", infYieldInfo).CornerRadius = UDim.new(0, 10)
 local injectIYBtn = makeButton(infYieldPage, "⚡ INJECT INFINITE YIELD CMD PROTOCOL", function()
 	sendNotification("Loading Protocol", "Fetching script resources from repository...")
 	local ok, err = pcall(function()
-		loadstring(game:HttpGet("https://raw.githubusercontent.com/EdgeIY/infiniteyield/master/source"))()
+		local src = game:HttpGet("https://raw.githubusercontent.com/EdgeIY/infiniteyield/master/source")
+		local fn = loadstring(src)
+		assert(type(fn) == "function", "Failed to compile Infinite Yield source")
+		fn()
 	end)
 	if ok then
 		playSound(4590662766, 0.5)
@@ -1461,6 +1475,7 @@ end)
 infJumpBtn.Size = UDim2.new(1, 0, 0, 38)
 
 UIS.JumpRequest:Connect(function()
+	if not gui or not gui.Parent then return end
 	local hum = getHumanoid()
 	if infJumpActive and hum then
 		hum:ChangeState(Enum.HumanoidStateType.Jumping)
@@ -1468,6 +1483,7 @@ UIS.JumpRequest:Connect(function()
 end)
 
 RunService.Stepped:Connect(function()
+	if not gui or not gui.Parent then return end
 	local c = getCharacter()
 	if noclipActive and c then
 		for _, child in ipairs(c:GetDescendants()) do
@@ -1479,6 +1495,7 @@ RunService.Stepped:Connect(function()
 end)
 
 RunService.Heartbeat:Connect(function()
+	if not gui or not gui.Parent then return end
 	local hum = getHumanoid()
 	if hum then
 		if currentSpeed ~= 16 then
@@ -1635,7 +1652,9 @@ end
 
 workspace.DescendantAdded:Connect(function(obj)
 	task.defer(function()
-		registerMoneyCandidate(obj, true)
+		if gui and gui.Parent then
+			registerMoneyCandidate(obj, true)
+		end
 	end)
 end)
 
@@ -1755,7 +1774,7 @@ local function snapshotMoneyKeys()
 end
 
 local function waitForNewMoney(before, deadline)
-	while autoFarmActive and os.clock() < deadline do
+	while autoFarmActive and gui and gui.Parent and os.clock() < deadline do
 		for obj, _ in pairs(trackedMoney) do
 			if not before[obj] and obj and obj.Parent then
 				return obj
@@ -1946,7 +1965,7 @@ makeToggle(
 		if not state then return end
 
 		task.spawn(function()
-			while autoFarmActive do
+			while autoFarmActive and gui and gui.Parent do
 				local before = snapshotMoneyKeys()
 				local inMouth = vaultAndTakeInMouth(before)
 				if not autoFarmActive then break end
@@ -2007,7 +2026,7 @@ local function detectCurrentCash()
 	local activeMoneyParts = 0
 	for obj, _ in pairs(trackedMoney) do
 		if obj and obj.Parent then
-			activeMoneyParts += 1
+			activeMoneyParts = activeMoneyParts + 1
 		end
 	end
 	return activeMoneyParts, "Workspace Money Nodes"
@@ -2243,10 +2262,12 @@ end)
 
 UIS.InputChanged:Connect(function(input)
 	if resizing and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-		local delta = input.Position - resizeStartPos
-		local newW = math.clamp(resizeStartSize.X.Offset + delta.X, 240, 520)
-		local newH = math.clamp(resizeStartSize.Y.Offset + delta.Y, 200, 420)
-		calcWindow.Size = UDim2.new(0, newW, 0, newH)
+		if resizeStartPos and resizeStartSize and calcWindow and calcWindow.Parent then
+			local delta = input.Position - resizeStartPos
+			local newW = math.clamp(resizeStartSize.X.Offset + delta.X, 240, 520)
+			local newH = math.clamp(resizeStartSize.Y.Offset + delta.Y, 200, 420)
+			calcWindow.Size = UDim2.new(0, newW, 0, newH)
+		end
 	end
 end)
 
@@ -2330,7 +2351,7 @@ task.spawn(function()
 	fadeOut:Play()
 	fadeOut.Completed:Connect(function()
 		if loader and loader.Parent then loader:Destroy() end
-		main.Visible = true
+		if main and main.Parent then main.Visible = true end
 		if setToggleButtonVisible then
 			setToggleButtonVisible(false)
 		elseif openButton then
@@ -2471,13 +2492,19 @@ local function createDevProfile(username, subtitle, description, customColor)
 	img.Size = UDim2.new(0, 65, 0, 65)
 	img.Position = UDim2.new(0, 15, 0, 15)
 	img.BackgroundColor3 = COLORS.GlassMain
+	img.Image = "rbxthumb://type=AvatarHeadShot&id=1&w=150&h=150"
 	img.ZIndex = 5
-	pcall(function()
-		local userId = Players:GetUserIdFromNameAsync(username) or 1
-		img.Image = "rbxthumb://type=AvatarHeadShot&id=" .. userId .. "&w=150&h=150"
-	end)
 	img.Parent = devCard
 	Instance.new("UICorner", img).CornerRadius = UDim.new(0, 8)
+
+	task.spawn(function()
+		local ok, userId = pcall(function()
+			return Players:GetUserIdFromNameAsync(username)
+		end)
+		if ok and tonumber(userId) and img and img.Parent then
+			img.Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(userId) .. "&w=150&h=150"
+		end
+	end)
 
 	local nameLabel = Instance.new("TextLabel")
 	nameLabel.Size = UDim2.new(1, -100, 0, 22)

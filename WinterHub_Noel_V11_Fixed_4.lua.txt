@@ -8,6 +8,7 @@ local TeleportService = game:GetService("TeleportService")
 local HttpService = game:GetService("HttpService")
 local SoundService = game:GetService("SoundService")
 local Debris = game:GetService("Debris")
+local VirtualUser = game:GetService("VirtualUser")
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
@@ -799,6 +800,40 @@ local function teleport(cf)
 end
 
 --------------------------------------------------
+-- ANTI-AFK SYSTEM (AUTOMATION TAB)
+--------------------------------------------------
+
+local antiAfkEnabled = false
+
+player.Idled:Connect(function()
+	if antiAfkEnabled then
+		pcall(function()
+			VirtualUser:CaptureController()
+			VirtualUser:ClickButton2(Vector2.new())
+		end)
+	end
+end)
+
+task.spawn(function()
+	while gui and gui.Parent and task.wait(45) do
+		if antiAfkEnabled then
+			pcall(function()
+				VirtualUser:CaptureController()
+				VirtualUser:ClickButton2(Vector2.new())
+			end)
+		end
+	end
+end)
+
+makeToggle(autoFarmPage, "💤 Anti-AFK Protection", false, function(state)
+	antiAfkEnabled = state
+	sendNotification(
+		"Anti-AFK",
+		state and "Anti-AFK enabled. You will stay connected while idle." or "Anti-AFK disabled."
+	)
+end)
+
+--------------------------------------------------
 -- AIMBOT + TELEPORTS + RAT QUEST + RAT ZONE
 --------------------------------------------------
 
@@ -1091,7 +1126,7 @@ makeToggle(safetyPage, "🛡️ God Mode Protection Matrix", false, function(sta
 end)
 
 --------------------------------------------------
--- MECHANICS, PLAYERS, MONEY, ESP, JOKES
+-- MECHANICS, PLAYERS, MONEY TRACKER (COOK BURGERS), ESP, JOKES
 --------------------------------------------------
 
 local currentSpeed = 16
@@ -1226,48 +1261,102 @@ searchBar:GetPropertyChangedSignal("Text"):Connect(function()
 end)
 updatePlayerList("")
 
-local trackedMoney = {}
-local uiButtons = {}
+-- Improved Cook Burgers Money Tracker
+local trackedMoney = {} -- [BasePart] = true
+local uiButtons = {}    -- [BasePart] = TextButton
 local count = 0
 
-local function addMoneyUI(obj, isNew)
-	if uiButtons[obj] then return end
-	count = count + 1
-	local tag = isNew and "[NEW]" or "[OLD]"
-
-	local btn = makeButton(moneyPage, "💸 " .. tag .. " Cash Node #" .. count, function()
-		if obj and obj.Parent and obj:IsA("BasePart") then
-			teleport(obj.CFrame + Vector3.new(0, 5, 0))
+local function getMoneyTargetPart(obj)
+	if not obj or not obj.Parent then return nil end
+	-- Skip player characters and UI/core services
+	local c = getCharacter()
+	if c and (obj == c or obj:IsDescendantOf(c)) then return nil end
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p.Character and (obj == p.Character or obj:IsDescendantOf(p.Character)) then
+			return nil
 		end
-	end)
-	uiButtons[obj] = btn
+	end
+
+	if obj:IsA("BasePart") then
+		local lower = string.lower(obj.Name)
+		if lower == "money" or lower == "cash" or string.find(lower, "money") or string.find(lower, "cash") or string.find(lower, "bill") or string.find(lower, "dollar") then
+			return obj
+		end
+		if obj.Parent and obj.Parent:IsA("Model") then
+			local pLower = string.lower(obj.Parent.Name)
+			if pLower == "money" or pLower == "cash" or string.find(pLower, "money") or string.find(pLower, "cash") or string.find(pLower, "bill") then
+				return obj.Parent.PrimaryPart or obj.Parent:FindFirstChildWhichIsA("BasePart") or obj
+			end
+		end
+	elseif obj:IsA("Model") then
+		local lower = string.lower(obj.Name)
+		if lower == "money" or lower == "cash" or string.find(lower, "money") or string.find(lower, "cash") or string.find(lower, "bill") then
+			return obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart")
+		end
+	end
+
+	return nil
 end
 
-local function removeMoneyUI(obj)
-	if uiButtons[obj] then
-		uiButtons[obj]:Destroy()
-		uiButtons[obj] = nil
+local function addMoneyUI(part, isNew)
+	if not part or not part:IsA("BasePart") or uiButtons[part] then return end
+	count = count + 1
+	local tag = isNew and "[NEW]" or "[OLD]"
+	local labelName = (part.Parent and part.Parent ~= workspace and part.Parent:IsA("Model")) and part.Parent.Name or part.Name
+
+	local btn = makeButton(moneyPage, "💸 " .. tag .. " " .. labelName .. " #" .. count, function()
+		if part and part.Parent and part:IsA("BasePart") then
+			teleport(part.CFrame + Vector3.new(0, 4, 0))
+		end
+	end)
+	uiButtons[part] = btn
+end
+
+local function removeMoneyUI(part)
+	if uiButtons[part] then
+		uiButtons[part]:Destroy()
+		uiButtons[part] = nil
 	end
-	trackedMoney[obj] = nil
+	trackedMoney[part] = nil
+end
+
+local function registerMoneyCandidate(obj, isNew)
+	local part = getMoneyTargetPart(obj)
+	if part and not trackedMoney[part] then
+		trackedMoney[part] = true
+		addMoneyUI(part, isNew)
+	end
 end
 
 for _, obj in ipairs(workspace:GetDescendants()) do
-	if obj:IsA("BasePart") and obj.Name == "Money" then
-		trackedMoney[obj] = true
-		addMoneyUI(obj, false)
-	end
+	registerMoneyCandidate(obj, false)
 end
 
 workspace.DescendantAdded:Connect(function(obj)
-	if obj:IsA("BasePart") and obj.Name == "Money" then
-		trackedMoney[obj] = true
-		addMoneyUI(obj, true)
-	end
+	task.defer(function()
+		registerMoneyCandidate(obj, true)
+	end)
 end)
 
 workspace.DescendantRemoving:Connect(function(obj)
-	if uiButtons[obj] then
+	if trackedMoney[obj] then
 		removeMoneyUI(obj)
+	elseif obj:IsA("Model") then
+		for part, _ in pairs(trackedMoney) do
+			if not part or not part.Parent or part:IsDescendantOf(obj) then
+				removeMoneyUI(part)
+			end
+		end
+	end
+end)
+
+task.spawn(function()
+	while gui and gui.Parent and task.wait(1.5) do
+		for part, _ in pairs(trackedMoney) do
+			if not part or not part.Parent or not part:IsDescendantOf(workspace) then
+				removeMoneyUI(part)
+			end
+		end
 	end
 end)
 

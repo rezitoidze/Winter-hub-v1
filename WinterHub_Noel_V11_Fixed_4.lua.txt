@@ -1,4 +1,4 @@
--- WINTERHUB: COOK BURGERS NOEL V11.10 (CHUNK 1/3 - CORE UI, SNOW & TABS)
+-- WINTERHUB: COOK BURGERS NOEL V11.11 (CHUNK 1/3 - CORE UI, FLUFFIER SNOW & TABS)
 
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -145,8 +145,8 @@ local COLORS = {
 	TextBrightCyan = Color3.fromRGB(195, 252, 255),
 	TextDimCyan = Color3.fromRGB(105, 200, 225),
 	SnowBright = Color3.fromRGB(255, 255, 255),
-	SnowMid = Color3.fromRGB(224, 246, 255),
-	SnowShade = Color3.fromRGB(152, 212, 244),
+	SnowMid = Color3.fromRGB(232, 250, 255),
+	SnowShade = Color3.fromRGB(168, 222, 248),
 	IcicleTip = Color3.fromRGB(110, 198, 246),
 	RatBrown = Color3.fromRGB(142, 88, 48),
 	HumanRed = Color3.fromRGB(255, 75, 85)
@@ -397,14 +397,14 @@ end
 
 local function spawnTabClickSnowBurst(buttonFrame)
 	if not buttonFrame or not buttonFrame.Parent then return end
-	for i = 1, 12 do
+	for i = 1, 14 do
 		local flake = safeNew("Frame", {
 			Name = "TabClickSnow",
-			Size = UDim2.new(0, math.random(3, 6), 0, math.random(3, 6)),
+			Size = UDim2.new(0, math.random(4, 7), 0, math.random(4, 7)),
 			Position = UDim2.new(math.random(12, 88) / 100, 0, math.random(20, 80) / 100, 0),
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			BackgroundColor3 = (i % 2 == 0) and COLORS.SnowBright or COLORS.TextBrightCyan,
-			BackgroundTransparency = 0.05,
+			BackgroundTransparency = 0.04,
 			BorderSizePixel = 0,
 			ZIndex = (buttonFrame.ZIndex or 15) + 5
 		}, buttonFrame)
@@ -439,14 +439,14 @@ local function attachSnowAnimation(parentFrame, flakeCount, cornerRadiusPx, zIdx
 	end
 
 	task.spawn(function()
-		for _ = 1, (flakeCount or 14) do
+		for _ = 1, (flakeCount or 18) do
 			if not snowLayer.Parent then break end
-			local size = math.random(2, 4)
+			local size = math.random(3, 5)
 			local flake = safeNew("Frame", {
 				Size = UDim2.new(0, size, 0, size),
 				Position = UDim2.new(math.random(), 0, math.random(-100, 100) / 100, 0),
-				BackgroundColor3 = COLORS.TextBrightCyan,
-				BackgroundTransparency = math.random(25, 65) / 100,
+				BackgroundColor3 = COLORS.SnowBright,
+				BackgroundTransparency = math.random(18, 55) / 100,
 				BorderSizePixel = 0,
 				ZIndex = snowLayer.ZIndex
 			}, snowLayer)
@@ -486,7 +486,7 @@ local function addTaperedIcicle(parent, xScale, xOffset, widthPx, heightPx, zIdx
 			Size = UDim2.new(0, segW, 0, segH + 1),
 			Position = UDim2.new(xScale, xOffset - (segW / 2), 0, yPos),
 			BackgroundColor3 = COLORS.SnowMid:Lerp(COLORS.IcicleTip, t1),
-			BackgroundTransparency = 0.05 + (t0 * 0.08),
+			BackgroundTransparency = 0.04 + (t0 * 0.08),
 			BorderSizePixel = 0,
 			ZIndex = zIdx
 		}, parent)
@@ -499,16 +499,16 @@ end
 local function buildSculptedSnowAndIce(parentFrame, opts)
 	if not parentFrame then return nil end
 	opts = opts or {}
-	local canopyHeight = opts.canopyHeight or 22
-	local lobeCount = opts.lobeCount or 9
+	local canopyHeight = (opts.canopyHeight or 22) + 8
+	local lobeCount = (opts.lobeCount or 9) + 3
 	local bottomIcicleCount = opts.bottomIcicleCount or 7
 	local bottomIcicles = (opts.bottomIcicles ~= false)
 	local baseZ = (parentFrame.ZIndex or 10) + 14
 
 	local canopy = safeNew("Frame", {
 		Name = "SculptedSnowCanopy",
-		Size = UDim2.new(1, 10, 0, canopyHeight + 8),
-		Position = UDim2.new(0, -5, 0, -math.floor(canopyHeight * 0.36)),
+		Size = UDim2.new(1, 14, 0, canopyHeight + 12),
+		Position = UDim2.new(0, -7, 0, -math.floor(canopyHeight * 0.44)),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ZIndex = baseZ
@@ -517,26 +517,26 @@ local function buildSculptedSnowAndIce(parentFrame, opts)
 
 	local baseCushion = safeNew("Frame", {
 		Name = "SnowBaseCushion",
-		Size = UDim2.new(1, 0, 0, math.max(8, math.round(canopyHeight * 0.6))),
-		Position = UDim2.new(0, 0, 0, math.round(canopyHeight * 0.28)),
+		Size = UDim2.new(1, 0, 0, math.max(11, math.round(canopyHeight * 0.68))),
+		Position = UDim2.new(0, 0, 0, math.round(canopyHeight * 0.26)),
 		BackgroundColor3 = COLORS.SnowMid,
-		BackgroundTransparency = 0.03,
+		BackgroundTransparency = 0.02,
 		BorderSizePixel = 0,
 		ZIndex = baseZ + 1
 	}, canopy)
 	if baseCushion then
-		safeNew("UICorner", { CornerRadius = UDim.new(0, 10) }, baseCushion)
+		safeNew("UICorner", { CornerRadius = UDim.new(0, 13) }, baseCushion)
 		safeNew("UIGradient", {
 			Rotation = 90,
 			Color = ColorSequence.new({
 				ColorSequenceKeypoint.new(0, COLORS.SnowBright),
-				ColorSequenceKeypoint.new(0.65, COLORS.SnowMid),
+				ColorSequenceKeypoint.new(0.62, COLORS.SnowMid),
 				ColorSequenceKeypoint.new(1, COLORS.SnowShade)
 			})
 		}, baseCushion)
 	end
 
-	local lobeWeights = { 1.15, 0.9, 1.3, 1.0, 1.25, 0.85, 1.2, 0.95, 1.15 }
+	local lobeWeights = { 1.35, 1.05, 1.5, 1.15, 1.45, 1.0, 1.4, 1.1, 1.35, 1.2 }
 	local totalW = 0
 	for i = 1, lobeCount do
 		totalW += lobeWeights[((i - 1) % #lobeWeights) + 1]
@@ -545,16 +545,16 @@ local function buildSculptedSnowAndIce(parentFrame, opts)
 	local cursorScale = 0
 	for i = 1, lobeCount do
 		local wNorm = lobeWeights[((i - 1) % #lobeWeights) + 1] / totalW
-		local puffWidthScale = wNorm * 1.36
-		local puffH = math.round(canopyHeight * (0.7 + ((i % 3) * 0.13)))
-		local puffY = (i % 2 == 0) and 2 or 0
+		local puffWidthScale = wNorm * 1.52
+		local puffH = math.round(canopyHeight * (0.82 + ((i % 3) * 0.16)))
+		local puffY = (i % 2 == 0) and 1 or -2
 
 		local puff = safeNew("Frame", {
 			Name = "FluffyLobe" .. i,
 			Size = UDim2.new(puffWidthScale, 0, 0, puffH),
-			Position = UDim2.new(cursorScale - (wNorm * 0.14), 0, 0, puffY),
+			Position = UDim2.new(cursorScale - (wNorm * 0.18), 0, 0, puffY),
 			BackgroundColor3 = COLORS.SnowBright,
-			BackgroundTransparency = 0.02,
+			BackgroundTransparency = 0.01,
 			BorderSizePixel = 0,
 			ZIndex = baseZ + 2
 		}, canopy)
@@ -564,8 +564,8 @@ local function buildSculptedSnowAndIce(parentFrame, opts)
 				Rotation = 90,
 				Color = ColorSequence.new({
 					ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-					ColorSequenceKeypoint.new(0.58, Color3.fromRGB(234, 250, 255)),
-					ColorSequenceKeypoint.new(1, Color3.fromRGB(168, 222, 248))
+					ColorSequenceKeypoint.new(0.62, Color3.fromRGB(238, 252, 255)),
+					ColorSequenceKeypoint.new(1, Color3.fromRGB(172, 226, 250))
 				})
 			}, puff)
 		end
@@ -575,7 +575,7 @@ local function buildSculptedSnowAndIce(parentFrame, opts)
 	if bottomIcicles then
 		local botHolder = safeNew("Frame", {
 			Name = "BottomIcicleHolder",
-			Size = UDim2.new(1, 0, 0, 14),
+			Size = UDim2.new(1, 0, 0, 16),
 			Position = UDim2.new(0, 0, 1, -2),
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
@@ -584,8 +584,8 @@ local function buildSculptedSnowAndIce(parentFrame, opts)
 		if botHolder then
 			for i = 1, bottomIcicleCount do
 				local frac = i / (bottomIcicleCount + 1)
-				local len = (i % 2 == 1) and 12 or 8
-				local wid = (i % 2 == 1) and 6 or 4
+				local len = (i % 2 == 1) and 14 or 9
+				local wid = (i % 2 == 1) and 7 or 4
 				addTaperedIcicle(botHolder, frac, 0, wid, len, baseZ + 2)
 			end
 		end
@@ -672,13 +672,13 @@ local bgDecal = safeNew("ImageLabel", {
 if bgDecal then safeNew("UICorner", { CornerRadius = UDim.new(0, 22) }, bgDecal) end
 
 buildSculptedSnowAndIce(main, {
-	canopyHeight = 24,
-	lobeCount = 10,
+	canopyHeight = 26,
+	lobeCount = 11,
 	bottomIcicles = true,
-	bottomIcicleCount = 7
+	bottomIcicleCount = 8
 })
 makeDraggable(main, main)
-attachSnowAnimation(main, 22, 22, 12)
+attachSnowAnimation(main, 26, 22, 12)
 
 local function sendNotification(titleText, bodyText)
 	if not gui or not gui.Parent then return end
@@ -696,8 +696,8 @@ local function sendNotification(titleText, bodyText)
 
 		safeNew("UICorner", { CornerRadius = UDim.new(0, 14) }, notifFrame)
 		safeNew("UIStroke", { Color = COLORS.GlowAccent, Thickness = 1.6 }, notifFrame)
-		buildSculptedSnowAndIce(notifFrame, { canopyHeight = 14, lobeCount = 6, bottomIcicles = true, bottomIcicleCount = 3 })
-		attachSnowAnimation(notifFrame, 8, 14, 51)
+		buildSculptedSnowAndIce(notifFrame, { canopyHeight = 15, lobeCount = 7, bottomIcicles = true, bottomIcicleCount = 3 })
+		attachSnowAnimation(notifFrame, 10, 14, 51)
 		buildSnowflakeOrbIcon(notifFrame, 32, UDim2.new(0, 27, 0.5, 2), 52)
 
 		safeNew("TextLabel", {
@@ -1284,7 +1284,7 @@ local function teleport(cf)
 	local hrp = getHRP()
 	if hrp then hrp.CFrame = cf end
 end
--- WINTERHUB: COOK BURGERS NOEL V11.10 (CHUNK 2/3 - FEATURES, TELEPORTS & MECHANICS)
+-- WINTERHUB: COOK BURGERS NOEL V11.11 (CHUNK 2/3 - FEATURES, TELEPORTS & MECHANICS)
 
 local function firePathAction(list)
 	local cur = workspace
@@ -1592,10 +1592,18 @@ workspace.DescendantRemoving:Connect(function(obj)
 	if HubState.uiButtons[obj] then HubState.uiButtons[obj]:Destroy(); HubState.uiButtons[obj] = nil end
 	HubState.trackedMoney[obj] = nil
 end)
--- WINTERHUB: COOK BURGERS NOEL V11.10 (CHUNK 3/3 - FIXED AUTO FARM, TP MONEY TO PLAYER, BOXES & UI FINAL)
+-- WINTERHUB: COOK BURGERS NOEL V11.11 (CHUNK 3/3 - V11.0 AUTO FARM + 7.4S VAULT TIMER + RAT DEATH TRACKER)
 
 local VAULT_CF = CFrame.new(-26.6894855, 93.9886703, -155.725723)
-local REGISTER_CF = CFrame.new(-61.6970634, 86.6000061, -337.484375)
+local REGISTER_CF = CFrame.new(
+	-61.6970634, 86.6000061, -337.484375,
+	0.996508956, -3.42162281e-08, -0.0834859312,
+	3.25087974e-08, 1, -2.18110667e-08,
+	0.0834859312, 0, 0.996508956
+)
+
+local VAULT_REENTRY_SECONDS = 7.4
+local RAT_HITBOX_THRESHOLD_XY = 2.5
 
 local function isCharacterRat(char)
 	if not char or not char.Parent then return false end
@@ -1605,80 +1613,38 @@ local function isCharacterRat(char)
 	if not hrp then return false end
 	local ok, _, modelSize = pcall(function() return char:GetBoundingBox() end)
 	local sz = (ok and modelSize) and modelSize or hrp.Size
-	return sz.X < 2.6 and sz.Y < 2.6
+	return sz.X < RAT_HITBOX_THRESHOLD_XY and sz.Y < RAT_HITBOX_THRESHOLD_XY
 end
 
-local function hasCashInMouth(moneyPart)
-	if not moneyPart or not moneyPart.Parent then return false end
-	local c = getCharacter()
-	if not c then return false end
-	if moneyPart:IsDescendantOf(c) then return true end
-	for _, d in ipairs(c:GetDescendants()) do
-		if (d:IsA("WeldConstraint") or d:IsA("Weld") or d:IsA("ManualWeld") or d:IsA("Motor6D"))
-			and (d.Part0 == moneyPart or d.Part1 == moneyPart) then
-			return true
-		end
-	end
-	return false
+local function isPlayerRat()
+	return isCharacterRat(getCharacter())
 end
 
-local function getVaultCashCandidate()
-	for obj, _ in pairs(HubState.trackedMoney) do
-		if obj and obj.Parent and obj:IsA("BasePart") then
-			if (obj.Position - VAULT_CF.Position).Magnitude < 45 then
-				return obj
+local function ensureRatMorphIfDeadOrNormal(shouldContinue)
+	local char = getCharacter()
+	local hum = getHumanoid()
+	if not char or not hum or hum.Health <= 0 then
+		local deadline = os.clock() + 6
+		while (not shouldContinue or shouldContinue()) and os.clock() < deadline do
+			char = getCharacter()
+			hum = getHumanoid()
+			if char and char.Parent and hum and hum.Health > 0 then
+				break
 			end
+			task.wait(0.15)
 		end
-	end
-	for obj, _ in pairs(HubState.trackedMoney) do
-		if obj and obj.Parent and obj:IsA("BasePart") then
-			return obj
-		end
-	end
-	return nil
-end
-
-local function grabSingleVaultCash(shouldContinue)
-	if not isCharacterRat(getCharacter()) then
-		triggerRatMorphRemote()
-		task.wait(0.3)
+		task.wait(0.25)
 	end
 
-	teleport(VAULT_CF)
-	task.wait(0.25)
-
-	local targetMoney = getVaultCashCandidate()
-	if not targetMoney then
-		task.wait(0.5)
-		return false
-	end
-
-	local deadline = os.clock() + 3.5
-	while shouldContinue() and targetMoney.Parent and os.clock() < deadline do
-		if hasCashInMouth(targetMoney) then
-			return true
-		end
-
-		teleport(targetMoney.CFrame + Vector3.new(0, 1.2, 0))
-		local ctx = targetMoney:FindFirstChild("ContextAction")
-			or (targetMoney.Parent and targetMoney.Parent:FindFirstChild("ContextAction"))
-		if ctx and ctx:IsA("RemoteEvent") then
-			pcall(function() ctx:FireServer() end)
-		end
-
-		local prompt = targetMoney:FindFirstChildOfClass("ProximityPrompt")
-			or (targetMoney.Parent and targetMoney.Parent:FindFirstChildOfClass("ProximityPrompt"))
-		if prompt and prompt.Enabled and typeof(fireproximityprompt) == "function" then
-			pcall(function() fireproximityprompt(prompt) end)
-		end
-
-		task.wait(0.16)
-		if not targetMoney.Parent or hasCashInMouth(targetMoney) then
-			return true
+	if not isPlayerRat() then
+		for _ = 1, 3 do
+			if shouldContinue and not shouldContinue() then break end
+			triggerRatMorphRemote()
+			task.wait(0.25)
+			if isPlayerRat() then break end
 		end
 	end
-
-	return false
+	return isPlayerRat()
 end
 
 -- TP MONEY TAB (TARGET PLAYER SELECT + TOGGLE LOOP: RAT -> VAULT -> GRAB MONEY -> DROP TO PLAYER)
@@ -1754,33 +1720,39 @@ do
 			return
 		end
 
-		local function isDropRunning()
-			return HubState.tpMoneyToPlayerActive and HubState.tpMoneySessionToken == myToken
-		end
-
 		sendNotification("TP Money Loop", "Rat-farming vault cash to drop for " .. HubState.tpMoneyTargetPlayer.Name .. "...")
 
 		task.spawn(function()
-			while isDropRunning() do
+			while HubState.tpMoneyToPlayerActive and HubState.tpMoneySessionToken == myToken do
 				local target = HubState.tpMoneyTargetPlayer
-				if not target or target == player or not target.Parent then
-					break
-				end
+				if not target or target == player or not target.Parent then break end
 
-				local gotCash = grabSingleVaultCash(isDropRunning)
-				if not isDropRunning() then break end
+				ensureRatMorphIfDeadOrNormal(function()
+					return HubState.tpMoneyToPlayerActive and HubState.tpMoneySessionToken == myToken
+				end)
+				teleport(VAULT_CF)
+				task.wait(0.35)
 
-				if gotCash then
-					local tHrp = target.Character and target.Character:FindFirstChild("HumanoidRootPart")
-					if tHrp then
-						teleport(tHrp.CFrame + Vector3.new(0, 1.5, 0))
-						task.wait(0.22)
-						dropCashAtCurrentSpot()
+				for obj, _ in pairs(HubState.trackedMoney) do
+					if not HubState.tpMoneyToPlayerActive or HubState.tpMoneySessionToken ~= myToken then break end
+					if obj and obj.Parent and obj:IsA("BasePart") then
+						teleport(obj.CFrame + Vector3.new(0, 1.2, 0))
+						local ctx = obj:FindFirstChild("ContextAction") or (obj.Parent and obj.Parent:FindFirstChild("ContextAction"))
+						if ctx and ctx:IsA("RemoteEvent") then
+							pcall(function() ctx:FireServer() end)
+						end
+						task.wait(0.18)
 					end
-					task.wait(0.25)
-				else
-					task.wait(0.4)
 				end
+
+				if not HubState.tpMoneyToPlayerActive or HubState.tpMoneySessionToken ~= myToken then break end
+				local tHrp = target.Character and target.Character:FindFirstChild("HumanoidRootPart")
+				if tHrp then
+					teleport(tHrp.CFrame + Vector3.new(0, 1.5, 0))
+					task.wait(0.2)
+					dropCashAtCurrentSpot()
+				end
+				task.wait(0.25)
 			end
 		end)
 	end, "money")
@@ -2010,28 +1982,255 @@ do
 	end)
 end
 
--- FIXED AUTOMATION TAB AUTO FARM (VAULT -> GRAB -> REGISTER)
+-- V11.0 AUTO FARM (VAULT -> MOUTH -> REGISTER -> DROP) + 7.4S VAULT RE-ENTRY + DEATH RAT TRACKER
 do
-	local clickLock = false
+	makeButton(autoFarmPage, "Secure ATM Register Base", function()
+		teleport(CFrame.new(-61.7220993, 86.6000061, -342.366882))
+	end, "money")
+
+	makeButton(autoFarmPage, "Breach Bank Vault Room", function()
+		teleport(VAULT_CF)
+	end, "vault")
+
+	local lastVaultEntryClock = 0
+
+	local function shouldForceVaultReentry()
+		if lastVaultEntryClock == 0 then return true end
+		return (os.clock() - lastVaultEntryClock) >= VAULT_REENTRY_SECONDS
+	end
+
+	local function enterVault(isRunning)
+		lastVaultEntryClock = os.clock()
+		ensureRatMorphIfDeadOrNormal(isRunning)
+		teleport(VAULT_CF)
+	end
+
+	local function snapshotMoneyKeys()
+		local keys = {}
+		for obj, _ in pairs(HubState.trackedMoney) do
+			keys[obj] = true
+		end
+		return keys
+	end
+
+	local function waitForNewMoney(before, isRunning)
+		while isRunning() do
+			if shouldForceVaultReentry() then
+				enterVault(isRunning)
+				before = snapshotMoneyKeys()
+			end
+			for obj, _ in pairs(HubState.trackedMoney) do
+				if not before[obj] and obj and obj.Parent then
+					return obj
+				end
+			end
+			task.wait(0.1)
+		end
+		return nil
+	end
+
 	local function safeClick(x, y)
-		if clickLock then return end
-		clickLock = true
 		pcall(function()
 			local vim = game:GetService("VirtualInputManager")
 			if vim then
 				vim:SendMouseButtonEvent(x, y, 0, true, game, 0)
-				task.wait(0.03)
+				task.wait(0.02)
 				vim:SendMouseButtonEvent(x, y, 0, false, game, 0)
 			end
 		end)
-		task.wait(0.12)
-		clickLock = false
 	end
 
-	makeButton(autoFarmPage, "Secure ATM Register Base", function() teleport(CFrame.new(-61.7220993, 86.6000061, -342.366882)) end, "money")
-	makeButton(autoFarmPage, "Breach Bank Vault Room", function() teleport(VAULT_CF) end, "vault")
+	local function findActionButton(keywords)
+		local roots = { player:FindFirstChild("PlayerGui"), primaryParent, fallbackParent }
+		for _, root in ipairs(roots) do
+			if root then
+				for _, d in ipairs(root:GetDescendants()) do
+					if d ~= gui and d:IsA("GuiButton") and d.Visible and d.Active then
+						local txt = d:IsA("TextButton") and string.lower(d.Text or "") or ""
+						for _, kw in ipairs(keywords) do
+							if string.find(txt, kw) then
+								return d
+							end
+						end
+						if #keywords == 0 and d:IsA("ImageButton") then
+							return d
+						end
+					end
+				end
+			end
+		end
+		return nil
+	end
 
-	makeToggle(autoFarmPage, "Auto Farm (Vault -> Register)", false, function(state)
+	local function findGrabButton()
+		return findActionButton({ "grab", "take", "pickup", "pick up" }) or findActionButton({})
+	end
+
+	local function findDropButton()
+		return findActionButton({ "drop", "place", "put", "deposit", "release" })
+	end
+
+	local function isCashInMouth(moneyPart)
+		if not moneyPart or not moneyPart.Parent then
+			return false
+		end
+		local c = getCharacter()
+		if not c then return false end
+
+		if moneyPart:IsDescendantOf(c) then
+			return true
+		end
+
+		for _, desc in ipairs(c:GetDescendants()) do
+			if desc:IsA("WeldConstraint") or desc:IsA("Weld") or desc:IsA("ManualWeld") or desc:IsA("Motor6D") then
+				if desc.Part0 == moneyPart or desc.Part1 == moneyPart then
+					return true
+				end
+			end
+		end
+
+		for _, desc in ipairs(moneyPart:GetDescendants()) do
+			if desc:IsA("WeldConstraint") or desc:IsA("Weld") or desc:IsA("ManualWeld") then
+				if (desc.Part0 and desc.Part0:IsDescendantOf(c)) or (desc.Part1 and desc.Part1:IsDescendantOf(c)) then
+					return true
+				end
+			end
+		end
+
+		return false
+	end
+
+	local function vaultAndTakeInMouth(beforeSnapshot, isRunning)
+		enterVault(isRunning)
+		local moneyPart = waitForNewMoney(beforeSnapshot, isRunning)
+		if not moneyPart or not isRunning() then
+			return false
+		end
+
+		ensureRatMorphIfDeadOrNormal(isRunning)
+		teleport(moneyPart.CFrame + Vector3.new(0, 1.2, 0))
+		task.wait(0.3)
+
+		local attempts = 0
+		while isRunning() and moneyPart.Parent and not isCashInMouth(moneyPart) do
+			attempts += 1
+			if attempts > 60 then
+				return false
+			end
+
+			ensureRatMorphIfDeadOrNormal(isRunning)
+			if shouldForceVaultReentry() then
+				enterVault(isRunning)
+			end
+			teleport(moneyPart.CFrame + Vector3.new(0, 1.2, 0))
+			task.wait(0.1)
+
+			local grab = findGrabButton()
+			if grab then
+				local pos = grab.AbsolutePosition
+				local size = grab.AbsoluteSize
+				safeClick(pos.X + size.X / 2, pos.Y + size.Y / 2)
+			end
+
+			pcall(function()
+				local context = moneyPart:FindFirstChild("ContextAction") or (moneyPart.Parent and moneyPart.Parent:FindFirstChild("ContextAction"))
+				if context then context:FireServer() end
+			end)
+
+			pcall(function()
+				local prompt = moneyPart:FindFirstChildOfClass("ProximityPrompt") or (moneyPart.Parent and moneyPart.Parent:FindFirstChildOfClass("ProximityPrompt"))
+				if prompt and prompt.Enabled then
+					if typeof(fireproximityprompt) == "function" then
+						fireproximityprompt(prompt)
+					else
+						prompt:InputHoldBegin()
+						task.wait(0.1)
+						prompt:InputHoldEnd()
+					end
+				end
+			end)
+
+			task.wait(0.2)
+		end
+
+		if isRunning() and isCashInMouth(moneyPart) then
+			task.wait(0.35)
+			return true
+		end
+
+		return false
+	end
+
+	local function triggerDropOrRegister()
+		local dropBtn = findDropButton()
+		if dropBtn then
+			local pos = dropBtn.AbsolutePosition
+			local size = dropBtn.AbsoluteSize
+			safeClick(pos.X + size.X / 2, pos.Y + size.Y / 2)
+			return true
+		end
+
+		local fired = false
+		pcall(function()
+			if workspace:FindFirstChild("Restaurant") and workspace.Restaurant:FindFirstChild("ATM") then
+				local ctx = workspace.Restaurant.ATM:FindFirstChild("ContextAction")
+				if ctx then
+					ctx:FireServer()
+					fired = true
+				end
+			end
+		end)
+
+		if not fired then
+			pcall(function()
+				for _, d in ipairs(workspace:GetDescendants()) do
+					if d:IsA("BasePart") and d:FindFirstChild("ContextAction") then
+						if (d.Position - REGISTER_CF.Position).Magnitude < 15 then
+							d.ContextAction:FireServer()
+							fired = true
+							break
+						end
+					end
+				end
+			end)
+		end
+
+		if not fired then
+			local vp = camera and camera.ViewportSize or Vector2.new(1280, 720)
+			safeClick(vp.X / 2, vp.Y / 2)
+		end
+
+		return true
+	end
+
+	local function registerAndDrop(isRunning)
+		if not isRunning() then return end
+		ensureRatMorphIfDeadOrNormal(isRunning)
+		teleport(REGISTER_CF)
+		task.wait(0.2)
+		if not isRunning() then return end
+		triggerDropOrRegister()
+	end
+
+	-- Keep rat morph active automatically on death/respawn while Auto Farm is enabled
+	player.CharacterAdded:Connect(function(newChar)
+		if not HubState.autoFarmActive then return end
+		task.spawn(function()
+			local hum = newChar:WaitForChild("Humanoid", 5)
+			if hum then
+				local t0 = os.clock()
+				while HubState.autoFarmActive and hum.Health <= 0 and (os.clock() - t0) < 4 do
+					task.wait(0.1)
+				end
+			end
+			task.wait(0.25)
+			if HubState.autoFarmActive and not isPlayerRat() then
+				ensureRatMorphIfDeadOrNormal(function() return HubState.autoFarmActive end)
+			end
+		end)
+	end)
+
+	makeToggle(autoFarmPage, "Auto Farm (Vault -> Mouth -> Register)", false, function(state)
 		HubState.autoFarmActive = state
 		HubState.farmSessionToken += 1
 		local token = HubState.farmSessionToken
@@ -2041,20 +2240,32 @@ do
 			return HubState.autoFarmActive and HubState.farmSessionToken == token
 		end
 
+		if not ensureRatMorphIfDeadOrNormal(isRunning) then
+			sendNotification("Rat Morph", "Attempting rat morph + entering vault...")
+		end
+
+		lastVaultEntryClock = 0
+
 		task.spawn(function()
 			while isRunning() do
-				local gotCash = grabSingleVaultCash(isRunning)
+				local before = snapshotMoneyKeys()
+				local inMouth = vaultAndTakeInMouth(before, isRunning)
 				if not isRunning() then break end
 
-				if gotCash then
-					teleport(REGISTER_CF)
-					task.wait(0.22)
-					local vp = camera and camera.ViewportSize or Vector2.new(1280, 720)
-					safeClick(vp.X / 2, vp.Y / 2)
-					task.wait(0.25)
+				if inMouth then
+					registerAndDrop(isRunning)
+					task.wait(0.15)
 				else
-					task.wait(0.4)
+					sendNotification("Auto Farm", "Could not get cash into mouth; retrying vault.")
+					task.wait(0.25)
 				end
+
+				if isRunning() and shouldForceVaultReentry() then
+					enterVault(isRunning)
+				end
+			end
+			if HubState.farmSessionToken == token then
+				HubState.autoFarmActive = false
 			end
 		end)
 	end, "rat")
@@ -2216,5 +2427,5 @@ do
 end
 
 if main then main.Visible = true; refreshScale() end
-sendNotification("WinterHub V11.10", "All 3 chunks loaded with fixed Automation auto-farm.")
-print("[WinterHub V11.10] Loaded cleanly.")
+sendNotification("WinterHub V11.11", "V11.0 Auto Farm + 7.4s vault timer + death rat morph loaded.")
+print("[WinterHub V11.11] Loaded cleanly.")

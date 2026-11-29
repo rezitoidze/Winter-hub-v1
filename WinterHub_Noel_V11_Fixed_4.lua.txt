@@ -1722,15 +1722,11 @@ workspace.DescendantRemoving:Connect(function(obj)
 	if HubState.uiButtons[obj] then HubState.uiButtons[obj]:Destroy(); HubState.uiButtons[obj] = nil end
 	HubState.trackedMoney[obj] = nil
 end)
--- WINTERHUB: COOK BURGERS NOEL V11.16 (CHUNK 3/3 - VAULT->SUITCASE->REGISTER AUTO FARM + FAST DROP)
+-- WINTERHUB: COOK BURGERS NOEL V11.16 (CHUNK 3/3 - VAULT->SUITCASE->PLACE CASH SPOT AUTO FARM + FAST DROP)
 
 local VAULT_CF = CFrame.new(-26.6894855, 93.9886703, -155.725723)
-local REGISTER_CF = CFrame.new(
-	-61.6970634, 86.6000061, -337.484375,
-	0.996508956, -3.42162281e-08, -0.0834859312,
-	3.25087974e-08, 1, -2.18110667e-08,
-	0.0834859312, 0, 0.996508956
-)
+local PLACE_CASH_CF = CFrame.new(-60.9414635, 85.7494202, -338.049683)
+local REGISTER_CF = PLACE_CASH_CF
 
 local VAULT_REENTRY_SECONDS = 7.4
 local RAT_HITBOX_THRESHOLD_XY = 2.5
@@ -2061,10 +2057,10 @@ do
 	end)
 end
 
--- AUTO FARM MONEY (VAULT ENTRANCE -> SUITCASE -> GRAB ITEM AS ANIMAL -> FAST CASH REGISTER DROP)
+-- AUTO FARM MONEY (VAULT ENTRANCE -> SUITCASE -> GRAB ITEM AS ANIMAL -> FAST PLACE CASH DROP)
 do
-	makeButton(autoFarmPage, "Secure ATM Register Base", function()
-		teleport(REGISTER_CF, true)
+	makeButton(autoFarmPage, "Place Cash Spot", function()
+		teleport(PLACE_CASH_CF, true)
 	end, "money")
 
 	makeButton(autoFarmPage, "Breach Bank Vault Room", function()
@@ -2077,79 +2073,34 @@ do
 		return events and events:FindFirstChild("RemoteEvent")
 	end
 
-	local function getRegisterDropTarget(register)
-		if not register then return nil end
-
-		local children = register:GetChildren()
-		local preferred = children[3]
-		if preferred then
-			if preferred:IsA("BasePart") then
-				return preferred
-			elseif preferred:IsA("Model") then
-				local pPart = preferred.PrimaryPart or preferred:FindFirstChildWhichIsA("BasePart", true)
-				if pPart then return pPart end
-			end
-		end
-
-		local detector = register:FindFirstChildWhichIsA("ClickDetector", true)
-		if detector and detector.Parent and detector.Parent:IsA("BasePart") then
-			return detector.Parent
-		end
-
-		local prompt = register:FindFirstChildWhichIsA("ProximityPrompt", true)
-		if prompt and prompt.Parent and prompt.Parent:IsA("BasePart") then
-			return prompt.Parent
-		end
-
-		for _, desc in ipairs(register:GetDescendants()) do
-			if desc:IsA("BasePart") then
-				local lname = string.lower(desc.Name)
-				if string.find(lname, "drop") or string.find(lname, "deposit") or string.find(lname, "cash") or string.find(lname, "slot") or string.find(lname, "tray") then
-					return desc
-				end
-			end
-		end
-
-		return register:IsA("BasePart") and register or register:FindFirstChildWhichIsA("BasePart", true)
-	end
-
-	local function dropMoneyAtRegisterFast(isRunning)
+	local function dropMoneyAtPlaceCashFast(isRunning)
 		if not isRunning() or HubState.stayHumanMode then return end
+		-- Fast double-snap directly onto the "Place cash here" spot
+		teleport(PLACE_CASH_CF, true)
+		task.wait(0.04)
+		teleport(PLACE_CASH_CF, true)
+		task.wait(0.06)
+
 		local restaurant = workspace:FindFirstChild("Restaurant")
 		local register = restaurant and restaurant:FindFirstChild("CashRegister")
-		local targetPart = getRegisterDropTarget(register)
+		local detector = register and register:FindFirstChildWhichIsA("ClickDetector", true)
+		if detector and fireclickdetector then
+			pcall(function()
+				fireclickdetector(detector)
+			end)
+		end
 
-		if targetPart then
-			local dropCf = targetPart.CFrame * CFrame.new(0, 1.5, 0)
-			teleport(dropCf, true)
-			task.wait(0.05)
-			teleport(dropCf, true)
-			task.wait(0.08)
-
-			local detector = (targetPart.Parent and targetPart.Parent:FindFirstChildWhichIsA("ClickDetector", true))
-				or (register and register:FindFirstChildWhichIsA("ClickDetector", true))
-			if detector and fireclickdetector then
-				pcall(function()
-					fireclickdetector(detector)
-				end)
-			end
-
-			local prompt = (targetPart.Parent and targetPart.Parent:FindFirstChildWhichIsA("ProximityPrompt", true))
-				or (register and register:FindFirstChildWhichIsA("ProximityPrompt", true))
-			if prompt and prompt.Enabled then
-				pcall(function()
-					if typeof(fireproximityprompt) == "function" then
-						fireproximityprompt(prompt)
-					else
-						prompt:InputHoldBegin()
-						task.wait(0.05)
-						prompt:InputHoldEnd()
-					end
-				end)
-			end
-		else
-			teleport(REGISTER_CF, true)
-			task.wait(0.08)
+		local prompt = register and register:FindFirstChildWhichIsA("ProximityPrompt", true)
+		if prompt and prompt.Enabled then
+			pcall(function()
+				if typeof(fireproximityprompt) == "function" then
+					fireproximityprompt(prompt)
+				else
+					prompt:InputHoldBegin()
+					task.wait(0.04)
+					prompt:InputHoldEnd()
+				end
+			end)
 		end
 	end
 
@@ -2211,14 +2162,14 @@ do
 							end)
 						end
 
-						task.wait(0.3)
+						task.wait(0.25)
 						if not isRunning() then break end
 
-						dropMoneyAtRegisterFast(isRunning)
+						dropMoneyAtPlaceCashFast(isRunning)
 					end
 				end
 
-				task.wait(0.4)
+				task.wait(0.35)
 			end
 			if HubState.farmSessionToken == token then
 				HubState.autoFarmActive = false

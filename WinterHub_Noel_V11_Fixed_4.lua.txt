@@ -1,4 +1,4 @@
--- WINTERHUB: COOK BURGERS NOEL V11.13 (CHUNK 1/3 - BIGGER FLUFFIER UI SNOW, BIGGER ICICLES & TABS)
+-- WINTERHUB: COOK BURGERS NOEL V11.14 (CHUNK 1/3 - SLIGHTLY SMALLER ICICLES & UI TABS)
 
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -29,6 +29,11 @@ local HubState = {
 	actionDebounces = {},
 	lastTpClock = 0,
 	antiAfkEnabled = false,
+	activeMicrowaveLoop = false,
+	activeExtinguisherLoop = false,
+	activeFridgeDoorLoop = false,
+	activeFreezerDoorLoop = false,
+	activeTrashLoop = false,
 	activePlateLoop = false,
 	activeSupplyLoop = false,
 	activeMeatCheeseLoop = false,
@@ -386,7 +391,7 @@ local function inferCookBurgersStyle(text)
 	if string.find(s, "vault") or string.find(s, "bank") then return "vault" end
 	if string.find(s, "rat") or string.find(s, "morph") then return "rat" end
 	if string.find(s, "potion") or string.find(s, "sewer") then return "potion" end
-	if string.find(s, "briefcase") or string.find(s, "case") then return "case" end
+	if string.find(s, "briefcase") or string.find(s, "case") or string.find(s, "trash") or string.find(s, "lid") then return "case" end
 	if string.find(s, "hat") or string.find(s, "shop") or string.find(s, "yield") then return "hat" end
 	if string.find(s, "god") or string.find(s, "afk") or string.find(s, "clip") then return "shield" end
 	if string.find(s, "speed") or string.find(s, "jump") then return "boot" end
@@ -478,8 +483,8 @@ local function addTaperedIcicle(parent, xScale, xOffset, widthPx, heightPx, zIdx
 	for s = 1, segments do
 		local t0 = (s - 1) / segments
 		local t1 = s / segments
-		local segH = math.max(3, math.ceil(heightPx / segments))
-		local segW = math.max(3, math.round(widthPx * (1 - t1 * 0.78)))
+		local segH = math.max(2, math.ceil(heightPx / segments))
+		local segW = math.max(2, math.round(widthPx * (1 - t1 * 0.78)))
 		local yPos = math.floor(t0 * heightPx)
 
 		local seg = safeNew("Frame", {
@@ -500,17 +505,17 @@ end
 local function buildSculptedSnowAndIce(parentFrame, opts)
 	if not parentFrame then return nil end
 	opts = opts or {}
-	local canopyHeight = (opts.canopyHeight or 24) + 14
-	local lobeCount = (opts.lobeCount or 10) + 4
-	local bottomIcicleCount = (opts.bottomIcicleCount or 8) + 3
-	local icicleScale = opts.icicleScale or 1.45
+	local canopyHeight = (opts.canopyHeight or 22) + 8
+	local lobeCount = (opts.lobeCount or 10) + 2
+	local bottomIcicleCount = (opts.bottomIcicleCount or 7) + 1
+	local icicleScale = opts.icicleScale or 1.1
 	local bottomIcicles = (opts.bottomIcicles ~= false)
 	local baseZ = (parentFrame.ZIndex or 10) + 14
 
 	local canopy = safeNew("Frame", {
 		Name = "SculptedSnowCanopy",
-		Size = UDim2.new(1, 18, 0, canopyHeight + 16),
-		Position = UDim2.new(0, -9, 0, -math.floor(canopyHeight * 0.52)),
+		Size = UDim2.new(1, 14, 0, canopyHeight + 12),
+		Position = UDim2.new(0, -7, 0, -math.floor(canopyHeight * 0.48)),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ZIndex = baseZ
@@ -519,7 +524,7 @@ local function buildSculptedSnowAndIce(parentFrame, opts)
 
 	local baseCushion = safeNew("Frame", {
 		Name = "SnowBaseCushion",
-		Size = UDim2.new(1, 0, 0, math.max(15, math.round(canopyHeight * 0.72))),
+		Size = UDim2.new(1, 0, 0, math.max(12, math.round(canopyHeight * 0.68))),
 		Position = UDim2.new(0, 0, 0, math.round(canopyHeight * 0.24)),
 		BackgroundColor3 = COLORS.SnowMid,
 		BackgroundTransparency = 0.01,
@@ -527,7 +532,7 @@ local function buildSculptedSnowAndIce(parentFrame, opts)
 		ZIndex = baseZ + 1
 	}, canopy)
 	if baseCushion then
-		safeNew("UICorner", { CornerRadius = UDim.new(0, 16) }, baseCushion)
+		safeNew("UICorner", { CornerRadius = UDim.new(0, 14) }, baseCushion)
 		safeNew("UIGradient", {
 			Rotation = 90,
 			Color = ColorSequence.new({
@@ -538,7 +543,7 @@ local function buildSculptedSnowAndIce(parentFrame, opts)
 		}, baseCushion)
 	end
 
-	local lobeWeights = { 1.45, 1.15, 1.65, 1.25, 1.55, 1.1, 1.5, 1.2, 1.45, 1.3 }
+	local lobeWeights = { 1.4, 1.15, 1.6, 1.25, 1.5, 1.1, 1.45, 1.2, 1.4, 1.25 }
 	local totalW = 0
 	for i = 1, lobeCount do
 		totalW += lobeWeights[((i - 1) % #lobeWeights) + 1]
@@ -547,14 +552,14 @@ local function buildSculptedSnowAndIce(parentFrame, opts)
 	local cursorScale = 0
 	for i = 1, lobeCount do
 		local wNorm = lobeWeights[((i - 1) % #lobeWeights) + 1] / totalW
-		local puffWidthScale = wNorm * 1.64
-		local puffH = math.round(canopyHeight * (0.9 + ((i % 3) * 0.18)))
-		local puffY = (i % 2 == 0) and 0 or -3
+		local puffWidthScale = wNorm * 1.60
+		local puffH = math.round(canopyHeight * (0.86 + ((i % 3) * 0.14)))
+		local puffY = (i % 2 == 0) and 0 or -2
 
 		local puff = safeNew("Frame", {
 			Name = "FluffyLobe" .. i,
 			Size = UDim2.new(puffWidthScale, 0, 0, puffH),
-			Position = UDim2.new(cursorScale - (wNorm * 0.22), 0, 0, puffY),
+			Position = UDim2.new(cursorScale - (wNorm * 0.20), 0, 0, puffY),
 			BackgroundColor3 = COLORS.SnowBright,
 			BackgroundTransparency = 0.01,
 			BorderSizePixel = 0,
@@ -577,7 +582,7 @@ local function buildSculptedSnowAndIce(parentFrame, opts)
 	if bottomIcicles then
 		local botHolder = safeNew("Frame", {
 			Name = "BottomIcicleHolder",
-			Size = UDim2.new(1, 0, 0, math.round(28 * icicleScale)),
+			Size = UDim2.new(1, 0, 0, math.round(20 * icicleScale)),
 			Position = UDim2.new(0, 0, 1, -2),
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
@@ -586,8 +591,8 @@ local function buildSculptedSnowAndIce(parentFrame, opts)
 		if botHolder then
 			for i = 1, bottomIcicleCount do
 				local frac = i / (bottomIcicleCount + 1)
-				local rawLen = (i % 3 == 0) and 26 or ((i % 2 == 1) and 20 or 14)
-				local rawWid = (i % 3 == 0) and 11 or ((i % 2 == 1) and 9 or 6)
+				local rawLen = (i % 3 == 0) and 18 or ((i % 2 == 1) and 14 or 10)
+				local rawWid = (i % 3 == 0) and 8 or ((i % 2 == 1) and 7 or 5)
 				addTaperedIcicle(botHolder, frac, 0, math.round(rawWid * icicleScale), math.round(rawLen * icicleScale), baseZ + 2)
 			end
 		end
@@ -674,11 +679,11 @@ local bgDecal = safeNew("ImageLabel", {
 if bgDecal then safeNew("UICorner", { CornerRadius = UDim.new(0, 22) }, bgDecal) end
 
 buildSculptedSnowAndIce(main, {
-	canopyHeight = 36,
-	lobeCount = 13,
+	canopyHeight = 28,
+	lobeCount = 12,
 	bottomIcicles = true,
-	bottomIcicleCount = 11,
-	icicleScale = 1.65
+	bottomIcicleCount = 9,
+	icicleScale = 1.2
 })
 makeDraggable(main, main)
 attachSnowAnimation(main, 30, 22, 12)
@@ -699,7 +704,7 @@ local function sendNotification(titleText, bodyText)
 
 		safeNew("UICorner", { CornerRadius = UDim.new(0, 14) }, notifFrame)
 		safeNew("UIStroke", { Color = COLORS.GlowAccent, Thickness = 1.6 }, notifFrame)
-		buildSculptedSnowAndIce(notifFrame, { canopyHeight = 16, lobeCount = 7, bottomIcicles = true, bottomIcicleCount = 4, icicleScale = 1.25 })
+		buildSculptedSnowAndIce(notifFrame, { canopyHeight = 14, lobeCount = 7, bottomIcicles = true, bottomIcicleCount = 4, icicleScale = 1.0 })
 		attachSnowAnimation(notifFrame, 10, 14, 51)
 		buildSnowflakeOrbIcon(notifFrame, 32, UDim2.new(0, 27, 0.5, 2), 52)
 
@@ -1056,7 +1061,7 @@ local ratZonePage = createPage(true)
 local playerPage = createPage(false)
 local playerTpPage = createPage(false)
 local espPage = createPage(false)
-local spammerPage = createPage(true)
+local spammerPage = createPage(false)
 local boxesPage = createPage(false)
 local infYieldPage = createPage(false)
 local safetyPage = createPage(false)
@@ -1287,7 +1292,7 @@ local function teleport(cf)
 	local hrp = getHRP()
 	if hrp then hrp.CFrame = cf end
 end
--- WINTERHUB: COOK BURGERS NOEL V11.13 (CHUNK 2/3 - HUMAN MORPH, RAT ZONE, TELEPORTS & MECHANICS)
+-- WINTERHUB: COOK BURGERS NOEL V11.14 (CHUNK 2/3 - AUTO SPAMMER TOGGLES, HUMAN MORPH & TELEPORTS)
 
 local function firePathAction(list)
 	local cur = workspace
@@ -1320,7 +1325,6 @@ local function revertToHumanNow(keepHumanOnReset)
 		HubState.tpMoneySessionToken += 1
 	end
 
-	-- Clear any rat morph tools/models/welds if present, then reset character so Roblox loads clean human morph
 	pcall(function()
 		local c = getCharacter()
 		if c then
@@ -1454,24 +1458,54 @@ makeButton(ratZonePage, "Reset Character State", function()
 	if hum then hum.Health = 0 end
 end, "rat")
 
-makeButton(spammerPage, "Microwave", function()
-	firePathAction({ "Entities", "Items", "Microwave", "Body", "ContextAction" })
+makeToggle(spammerPage, "Auto-Spam Microwave", false, function(state)
+	HubState.activeMicrowaveLoop = state
+	task.spawn(function()
+		while HubState.activeMicrowaveLoop do
+			firePathAction({ "Entities", "Items", "Microwave", "Body", "ContextAction" })
+			task.wait(0.2)
+		end
+	end)
 end, "plate")
 
-makeButton(spammerPage, "Fire Extinguisher", function()
-	firePathAction({ "Entities", "Items", "Extinguisher", "Extinguisher", "ContextAction" })
+makeToggle(spammerPage, "Auto-Spam Fire Extinguisher", false, function(state)
+	HubState.activeExtinguisherLoop = state
+	task.spawn(function()
+		while HubState.activeExtinguisherLoop do
+			firePathAction({ "Entities", "Items", "Extinguisher", "Extinguisher", "ContextAction" })
+			task.wait(0.2)
+		end
+	end)
 end, "shield")
 
-makeButton(spammerPage, "FridgeDoor", function()
-	firePathAction({ "Restaurant", "Fridge", "Door", "FridgeDoor", "ContextAction" })
+makeToggle(spammerPage, "Auto-Spam FridgeDoor (Door 1)", false, function(state)
+	HubState.activeFridgeDoorLoop = state
+	task.spawn(function()
+		while HubState.activeFridgeDoorLoop do
+			firePathAction({ "Restaurant", "Fridge", "Door", "FridgeDoor", "ContextAction" })
+			task.wait(0.2)
+		end
+	end)
 end, "freezer")
 
-makeButton(spammerPage, "FreezerDoor", function()
-	firePathAction({ "Restaurant", "Freezer", "Door", "FreezerDoor", "ContextAction" })
-end, "freezer")
+makeToggle(spammerPage, "Auto-Spam FreezerDoor (Door 2)", false, function(state)
+	HubState.activeFreezerDoorLoop = state
+	task.spawn(function()
+		while HubState.activeFreezerDoorLoop do
+			firePathAction({ "Restaurant", "Freezer", "Door", "FreezerDoor", "ContextAction" })
+			task.wait(0.2)
+		end
+	end)
+end, "door")
 
-makeButton(spammerPage, "Lid", function()
-	firePathAction({ "Restaurant", "Container", "Door", "Lid", "ContextAction" })
+makeToggle(spammerPage, "Auto-Spam Trash / Lid", false, function(state)
+	HubState.activeTrashLoop = state
+	task.spawn(function()
+		while HubState.activeTrashLoop do
+			firePathAction({ "Restaurant", "Container", "Door", "Lid", "ContextAction" })
+			task.wait(0.2)
+		end
+	end)
 end, "case")
 
 makeToggle(spammerPage, "Auto-Spam Plates", false, function(state)
@@ -1675,7 +1709,7 @@ workspace.DescendantRemoving:Connect(function(obj)
 	if HubState.uiButtons[obj] then HubState.uiButtons[obj]:Destroy(); HubState.uiButtons[obj] = nil end
 	HubState.trackedMoney[obj] = nil
 end)
--- WINTERHUB: COOK BURGERS NOEL V11.13 (CHUNK 3/3 - SHARED VAULT->MOUTH->DROP ENGINE + 7.4S TIMER + RAT TRACKER)
+-- WINTERHUB: COOK BURGERS NOEL V11.14 (CHUNK 3/3 - SHARED VAULT->MOUTH->DROP ENGINE + COMPACT REOPEN BUTTON)
 
 local VAULT_CF = CFrame.new(-26.6894855, 93.9886703, -155.725723)
 local REGISTER_CF = CFrame.new(
@@ -1957,7 +1991,6 @@ local function triggerDropAction(dropCf, useRegisterRemote)
 	return true
 end
 
--- Executes Vault -> Mouth -> Drop to either REGISTER_CF or a dynamic target CFrame function
 local function runMoneyCycle(getDropCFrame, isRunning, timerState, useRegisterRemote)
 	if HubState.stayHumanMode then return false end
 	local before = snapshotMoneyKeys()
@@ -2478,7 +2511,7 @@ do
 	local win = safeNew("Frame", { Name = "IceCashCalc", Size = UDim2.new(0, 275, 0, 210), Position = UDim2.new(0.5, 40, 0.5, -105), BackgroundColor3 = Color3.fromRGB(14, 30, 48), BackgroundTransparency = 0.25, Visible = false, ZIndex = 55 }, gui)
 	if win then
 		safeNew("UICorner", { CornerRadius = UDim.new(0, 18) }, win)
-		buildSculptedSnowAndIce(win, { canopyHeight = 18, lobeCount = 7, bottomIcicles = true, bottomIcicleCount = 4 })
+		buildSculptedSnowAndIce(win, { canopyHeight = 14, lobeCount = 7, bottomIcicles = true, bottomIcicleCount = 4, icicleScale = 1.0 })
 		attachSnowAnimation(win, 10, 18, 56)
 		local hdr = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 34), Position = UDim2.new(0, 0, 0, 12), BackgroundColor3 = Color3.fromRGB(18, 36, 56), ZIndex = 57 }, win)
 		buildSnowflakeOrbIcon(hdr, 20, UDim2.new(0, 20, 0.5, 0), 58)
@@ -2498,18 +2531,18 @@ do
 	end
 end
 
--- SERVER & REOPEN BUTTON (WITH SNOW CANOPY + BOTTOM ICICLES)
+-- SERVER & COMPACT REOPEN BUTTON (WITH SMALLER SNOW CANOPY + SMALLER ICICLES)
 makeButton(serverPage, "Rejoin Same Server Instance", function()
 	TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, player)
 end, "server")
 
 do
-	local openBtn = safeNew("TextButton", { Name = "WinterHubReopenBtn", Size = UDim2.new(0, 224, 0, 52), Position = UDim2.new(0.5, -112, 0, 22), BackgroundColor3 = Color3.fromRGB(14, 34, 54), BackgroundTransparency = 0.22, ClipsDescendants = false, Text = "WinterHub", FontFace = CUSTOM_FONT_BOLD, TextSize = 16, TextColor3 = COLORS.TextBrightCyan, Visible = false, ZIndex = 60 }, gui)
+	local openBtn = safeNew("TextButton", { Name = "WinterHubReopenBtn", Size = UDim2.new(0, 168, 0, 38), Position = UDim2.new(0.5, -84, 0, 18), BackgroundColor3 = Color3.fromRGB(14, 34, 54), BackgroundTransparency = 0.22, ClipsDescendants = false, Text = "WinterHub", FontFace = CUSTOM_FONT_BOLD, TextSize = 13, TextColor3 = COLORS.TextBrightCyan, Visible = false, ZIndex = 60 }, gui)
 	HubState.openButton = openBtn
 	if openBtn then
-		safeNew("UICorner", { CornerRadius = UDim.new(0, 16) }, openBtn)
-		buildSculptedSnowAndIce(openBtn, { canopyHeight = 16, lobeCount = 6, bottomIcicles = true, bottomIcicleCount = 4 })
-		attachSnowAnimation(openBtn, 10, 16, 61)
+		safeNew("UICorner", { CornerRadius = UDim.new(0, 12) }, openBtn)
+		buildSculptedSnowAndIce(openBtn, { canopyHeight = 11, lobeCount = 5, bottomIcicles = true, bottomIcicleCount = 3, icicleScale = 0.85 })
+		attachSnowAnimation(openBtn, 8, 12, 61)
 		makeDraggable(openBtn, openBtn)
 		HubState.setToggleButtonVisible = function(v) openBtn.Visible = v end
 		openBtn.MouseButton1Click:Connect(function()
@@ -2522,5 +2555,5 @@ do
 end
 
 if main then main.Visible = true; refreshScale() end
-sendNotification("WinterHub V11.13", "Human morph + Stay Human on reset added in Rat Zone.")
-print("[WinterHub V11.13] Loaded cleanly.")
+sendNotification("WinterHub V11.14", "Smaller reopen button + icicles + all Auto Spammer toggles ready.")
+print("[WinterHub V11.14] Loaded cleanly.")

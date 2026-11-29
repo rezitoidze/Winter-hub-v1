@@ -1,4 +1,4 @@
--- WINTERHUB: COOK BURGERS NOEL V11.17 (SINGLE-FILE ICE GUI + FULL MERGE)
+-- WINTERHUB: COOK BURGERS NOEL V11.16 (CHUNK 1/3 - CLEAN TABS, MORPH TAB & UI CORE)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,23 +17,6 @@ local startTime = os.time()
 
 local ICE_GUI_DECAL = "rbxassetid://77176756472474"
 local CLICK_SOUND_ID = 72826565018765
-
-if not math.round then
-	math.round = function(x)
-		return math.floor(x + 0.5)
-	end
-end
-
-local function getCustomFont(bold)
-	local ok, f = pcall(function()
-		return Font.new("rbxasset://fonts/families/FredokaOne.json", bold and Enum.FontWeight.Bold or Enum.FontWeight.Regular)
-	end)
-	if ok and f then return f end
-	return nil
-end
-
-local CUSTOM_FONT = getCustomFont(false)
-local CUSTOM_FONT_BOLD = getCustomFont(true)
 
 local HubState = {
 	pages = {},
@@ -56,7 +39,6 @@ local HubState = {
 	activeSupplyLoop = false,
 	activeMeatCheeseLoop = false,
 	activeLettuceLoop = false,
-	activeDoorLoop = false,
 	godMode = false,
 	godHealthConn = nil,
 	currentSpeed = 16,
@@ -74,20 +56,34 @@ local HubState = {
 	pendingBoxCategory = nil,
 	desiredSecondsPer12 = 6,
 	openButton = nil,
-	setToggleButtonVisible = nil,
-	refreshCashCalc = nil
+	setToggleButtonVisible = nil
 }
+
+local function getCustomFont()
+	local ok, f = pcall(function()
+		return Font.fromEnum(Enum.Font.FredokaOne)
+	end)
+	if ok and f then return f end
+	return Font.new("rbxasset://fonts/families/FredokaOne.json")
+end
+
+local CUSTOM_FONT = getCustomFont()
+local CUSTOM_FONT_BOLD = CUSTOM_FONT
+
+if not math.round then
+	math.round = function(x)
+		return math.floor(x + 0.5)
+	end
+end
 
 local function safeNew(className, props, parent)
 	local ok, inst = pcall(function()
 		local obj = Instance.new(className)
 		if props then
 			for k, v in pairs(props) do
-				if v ~= nil then
-					pcall(function()
-						obj[k] = v
-					end)
-				end
+				pcall(function()
+					obj[k] = v
+				end)
 			end
 		end
 		if parent then
@@ -138,7 +134,7 @@ end
 
 local function getHRP()
 	local c = getCharacter()
-	return c and (c:FindFirstChild("HumanoidRootPart") or c:FindFirstChildWhichIsA("BasePart"))
+	return c and c:FindFirstChild("HumanoidRootPart")
 end
 
 local COLORS = {
@@ -401,7 +397,7 @@ local function inferCookBurgersStyle(text)
 	if string.find(s, "god") or string.find(s, "afk") or string.find(s, "clip") then return "shield" end
 	if string.find(s, "speed") or string.find(s, "jump") then return "boot" end
 	if string.find(s, "esp") or string.find(s, "highlight") or string.find(s, "player") then return "eye" end
-	if string.find(s, "server") or string.find(s, "rejoin") or string.find(s, "hopper") then return "server" end
+	if string.find(s, "server") or string.find(s, "rejoin") then return "server" end
 	return "burger"
 end
 
@@ -695,56 +691,58 @@ attachSnowAnimation(main, 30, 22, 12)
 local function sendNotification(titleText, bodyText)
 	if not gui or not gui.Parent then return end
 	playSound(6026984224, 0.4)
-	local notifFrame = safeNew("Frame", {
-		Size = UDim2.new(0, 250, 0, 62),
-		Position = UDim2.new(1, 40, 0, 56),
-		BackgroundColor3 = COLORS.InnerCard,
-		BackgroundTransparency = 0.22,
-		ClipsDescendants = false,
-		ZIndex = 50
-	}, gui)
-	if not notifFrame then return end
+	do
+		local notifFrame = safeNew("Frame", {
+			Size = UDim2.new(0, 250, 0, 62),
+			Position = UDim2.new(1, 40, 0, 56),
+			BackgroundColor3 = COLORS.InnerCard,
+			BackgroundTransparency = 0.22,
+			ClipsDescendants = false,
+			ZIndex = 50
+		}, gui)
+		if not notifFrame then return end
 
-	safeNew("UICorner", { CornerRadius = UDim.new(0, 14) }, notifFrame)
-	safeNew("UIStroke", { Color = COLORS.GlowAccent, Thickness = 1.6 }, notifFrame)
-	buildSculptedSnowAndIce(notifFrame, { canopyHeight = 14, lobeCount = 7, bottomIcicles = true, bottomIcicleCount = 4, icicleScale = 1.0 })
-	attachSnowAnimation(notifFrame, 10, 14, 51)
-	buildSnowflakeOrbIcon(notifFrame, 32, UDim2.new(0, 27, 0.5, 2), 52)
+		safeNew("UICorner", { CornerRadius = UDim.new(0, 14) }, notifFrame)
+		safeNew("UIStroke", { Color = COLORS.GlowAccent, Thickness = 1.6 }, notifFrame)
+		buildSculptedSnowAndIce(notifFrame, { canopyHeight = 14, lobeCount = 7, bottomIcicles = true, bottomIcicleCount = 4, icicleScale = 1.0 })
+		attachSnowAnimation(notifFrame, 10, 14, 51)
+		buildSnowflakeOrbIcon(notifFrame, 32, UDim2.new(0, 27, 0.5, 2), 52)
 
-	safeNew("TextLabel", {
-		Size = UDim2.new(1, -54, 0, 20),
-		Position = UDim2.new(0, 50, 0, 8),
-		BackgroundTransparency = 1,
-		Text = titleText,
-		FontFace = CUSTOM_FONT_BOLD,
-		TextSize = 13,
-		TextColor3 = COLORS.TextBrightCyan,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		ZIndex = 52
-	}, notifFrame)
+		safeNew("TextLabel", {
+			Size = UDim2.new(1, -54, 0, 20),
+			Position = UDim2.new(0, 50, 0, 8),
+			BackgroundTransparency = 1,
+			Text = titleText,
+			FontFace = CUSTOM_FONT_BOLD,
+			TextSize = 13,
+			TextColor3 = COLORS.TextBrightCyan,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			ZIndex = 52
+		}, notifFrame)
 
-	safeNew("TextLabel", {
-		Size = UDim2.new(1, -54, 0, 28),
-		Position = UDim2.new(0, 50, 0, 28),
-		BackgroundTransparency = 1,
-		Text = bodyText,
-		FontFace = CUSTOM_FONT,
-		TextSize = 11,
-		TextColor3 = COLORS.TextCyan,
-		TextWrapped = true,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		ZIndex = 52
-	}, notifFrame)
+		safeNew("TextLabel", {
+			Size = UDim2.new(1, -54, 0, 28),
+			Position = UDim2.new(0, 50, 0, 28),
+			BackgroundTransparency = 1,
+			Text = bodyText,
+			FontFace = CUSTOM_FONT,
+			TextSize = 11,
+			TextColor3 = COLORS.TextCyan,
+			TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			ZIndex = 52
+		}, notifFrame)
 
-	TweenService:Create(notifFrame, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Position = UDim2.new(1, -266, 0, 56) }):Play()
-	task.delay(4, function()
-		if not notifFrame.Parent then return end
-		local out = TweenService:Create(notifFrame, TweenInfo.new(0.3, Enum.EasingStyle.Quad), { Position = UDim2.new(1, 40, 0, 56) })
-		out:Play()
-		out.Completed:Connect(function()
-			if notifFrame.Parent then notifFrame:Destroy() end
+		TweenService:Create(notifFrame, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Position = UDim2.new(1, -266, 0, 56) }):Play()
+		task.delay(4, function()
+			if not notifFrame.Parent then return end
+			local out = TweenService:Create(notifFrame, TweenInfo.new(0.3, Enum.EasingStyle.Quad), { Position = UDim2.new(1, 40, 0, 56) })
+			out:Play()
+			out.Completed:Connect(function()
+				if notifFrame.Parent then notifFrame:Destroy() end
+			end)
 		end)
-	end)
+	end
 end
 
 do
@@ -1057,45 +1055,29 @@ end
 local autoFarmPage = createPage(true)
 local moneyPage = createPage(true)
 local tpMoneyPage = createPage(false)
-local aimbotPage = createPage(false)
 local tpPage = createPage(true)
 local ratQuestPage = createPage(true)
 local morphPage = createPage(true)
-local lotteryPage = createPage(false)
 local playerPage = createPage(false)
 local playerTpPage = createPage(false)
 local espPage = createPage(false)
 local spammerPage = createPage(false)
 local boxesPage = createPage(false)
-local infYieldPage = createPage(false)
 local safetyPage = createPage(false)
-local jokePage = createPage(false)
-local recipePage = createPage(false)
-local customScriptsPage = createPage(false)
-local devotionPage = createPage(false)
-local funPage = createPage(false)
 local serverPage = createPage(true)
 
 local autoFarmTab = makeTab("Automation", autoFarmPage)
 makeTab("Money Ops", moneyPage)
-makeTab("TP Money", tpMoneyPage)
-makeTab("Rat Aimbot", aimbotPage)
+makeTab("TP Money ❄️", tpMoneyPage)
 makeTab("Teleports", tpPage)
 makeTab("Rat Quest", ratQuestPage)
 makeTab("Morph", morphPage)
-makeTab("Lottery Matrix", lotteryPage)
 makeTab("Mechanics", playerPage)
 makeTab("Players", playerTpPage)
 makeTab("Visual ESP", espPage)
 makeTab("Auto Spammer", spammerPage)
 makeTab("Boxes", boxesPage)
-makeTab("Infinite Yield", infYieldPage)
 makeTab("Safety Matrix", safetyPage)
-makeTab("Joke Gen", jokePage)
-makeTab("Recipes", recipePage)
-makeTab("Other Scripts", customScriptsPage)
-makeTab("Credits", devotionPage)
-makeTab("Fun Zone", funPage)
 makeTab("Server", serverPage)
 
 if autoFarmPage then autoFarmPage.Visible = true end
@@ -1302,6 +1284,7 @@ local function teleport(cf, bypassCooldown)
 	local hrp = getHRP()
 	if hrp then hrp.CFrame = cf end
 end
+-- WINTERHUB: COOK BURGERS NOEL V11.16 (CHUNK 2/3 - MORPH TAB, AUTO SPAMMER & TELEPORTS)
 
 local function firePathAction(list)
 	local cur = workspace
@@ -1329,7 +1312,9 @@ local function triggerRatMorphRemote()
 	local potion = items and items:FindFirstChild("Potion")
 	local potionRemote = potion and potion:FindFirstChild("ContextAction")
 	if potionRemote and potionRemote:IsA("RemoteEvent") then
-		pcall(function() potionRemote:FireServer() end)
+		pcall(function()
+			potionRemote:FireServer()
+		end)
 		return true
 	end
 	return firePathAction({ "Entities", "Items", "Potion", "ContextAction" })
@@ -1340,7 +1325,9 @@ local function triggerCatMorphRemote()
 	local catPotion = items and items:FindFirstChild("CatPotion")
 	local remote = catPotion and catPotion:FindFirstChild("ContextAction")
 	if remote and remote:IsA("RemoteEvent") then
-		pcall(function() remote:FireServer() end)
+		pcall(function()
+			remote:FireServer()
+		end)
 		return true
 	end
 	return firePathAction({ "Entities", "Items", "CatPotion", "ContextAction" })
@@ -1381,7 +1368,9 @@ local function revertToHumanNow(keepHumanOnReset)
 	end)
 
 	local hum = getHumanoid()
-	if hum then hum.Health = 0 end
+	if hum then
+		hum.Health = 0
+	end
 	sendNotification("Human Morph", HubState.stayHumanMode and "Reverting to human & staying human on reset." or "Reverting to human character.")
 end
 
@@ -1430,79 +1419,21 @@ makeToggle(autoFarmPage, "Anti-AFK Protection", false, function(state)
 	sendNotification("Anti-AFK", state and "Enabled: Idle kick prevention is active." or "Disabled: Anti-AFK turned off.")
 end)
 
--- RAT AIMBOT
-do
-	local aimbotEnabled = false
-	local aimbotSmoothing = 5
-
-	local aimbotInfo = safeNew("TextLabel", {
-		Size = UDim2.new(1, 0, 0, 46),
-		BackgroundColor3 = COLORS.InnerCard,
-		BackgroundTransparency = 0.45,
-		Text = "Locks camera projection directly onto nearby rats or morph models.",
-		FontFace = CUSTOM_FONT,
-		TextSize = 11.5,
-		TextColor3 = COLORS.TextCyan,
-		TextWrapped = true,
-		ZIndex = 15
-	}, aimbotPage)
-	if aimbotInfo then safeNew("UICorner", { CornerRadius = UDim.new(0, 12) }, aimbotInfo) end
-
-	makeToggle(aimbotPage, "Lock Vector Active", false, function(state)
-		aimbotEnabled = state
-	end, "rat")
-
-	makeSlider(aimbotPage, "Aimbot Matrix Smoothing", 1, 20, 5, function(val)
-		aimbotSmoothing = val
-	end, "rat")
-
-	local function getClosestRat()
-		local closestTarget = nil
-		local shortestDistance = math.huge
-		local myHrp = getHRP()
-		if not myHrp then return nil end
-
-		for _, desc in ipairs(workspace:GetDescendants()) do
-			if desc:IsA("Model") and (string.find(string.lower(desc.Name), "rat") or desc:FindFirstChild("Rat")) then
-				local targetHrp = desc:FindFirstChild("HumanoidRootPart") or desc:FindFirstChildOfClass("BasePart")
-				if targetHrp and targetHrp ~= myHrp then
-					local dist = (myHrp.Position - targetHrp.Position).Magnitude
-					if dist < shortestDistance then
-						shortestDistance = dist
-						closestTarget = targetHrp
-					end
-				end
-			end
-		end
-		return closestTarget
-	end
-
-	RunService.RenderStepped:Connect(function()
-		if aimbotEnabled and camera then
-			local target = getClosestRat()
-			if target then
-				local targetLook = CFrame.new(camera.CFrame.Position, target.Position)
-				camera.CFrame = camera.CFrame:Lerp(targetLook, 1 / math.max(aimbotSmoothing, 1))
-			end
-		end
-	end)
-end
-
-makeButton(tpPage, "Freezer Room", function() teleport(CFrame.new(15.6269455, 87.1812515, -395.880341), true) end, "freezer")
-makeButton(tpPage, "Secret Place (Abobus)", function() teleport(CFrame.new(-141.378876, 116.954353, -475.663361), true) end, "potion")
-makeButton(tpPage, "Hardware Store", function() teleport(CFrame.new(-164.028275, 87.5612793, -398.208527), true) end, "bun")
-makeButton(tpPage, "Main Spawn Point", function() teleport(CFrame.new(-26.3080769, 86.8427734, -269.435303), true) end, "burger")
-makeButton(tpPage, "Bakery Store", function() teleport(CFrame.new(19.8120174, 85.7822189, -198.361328), true) end, "bun")
-makeButton(tpPage, "Rat Item Maker", function() teleport(CFrame.new(88.1047363, 104.819595, -489.715485), true) end, "rat")
-makeButton(tpPage, "Secret Rat Area", function() teleport(CFrame.new(170.343109, 84.0396652, -429.100677), true) end, "rat")
-makeButton(tpPage, "VR Playroom Arcade", function() teleport(CFrame.new(307.898804, 112.184853, -54.1805878), true) end, "cheese")
-makeButton(tpPage, "Forklift Docks", function() teleport(CFrame.new(-149.398788, 87.5365906, -46.1724892), true) end, "case")
-makeButton(tpPage, "Rat Hat Shop", function() teleport(CFrame.new(45.1585884, 111.687233, -1132.51318), true) end, "hat")
-makeButton(tpPage, "Main Street ATM", function() teleport(CFrame.new(-159.751251, 85.330101, -336.226471), true) end, "money")
-makeButton(tpPage, "Sewer Potion Lab", function() teleport(CFrame.new(-53.2133408, 71.3668365, -845.111633), true) end, "potion")
-makeButton(tpPage, "Museum Entrance", function() teleport(CFrame.new(-188.736862, 85.3386993, -196.805359), true) end, "hat")
-makeButton(tpPage, "Bank Exterior", function() teleport(CFrame.new(-56.8941879, 85.3386993, -206.242035), true) end, "vault")
-makeButton(tpPage, "Super Market", function() teleport(CFrame.new(114.734055, 85.3386993, -205.729584), true) end, "bacon")
+makeButton(tpPage, "Freezer Room", function() teleport(CFrame.new(15.6269455, 87.1812515, -395.880341)) end, "freezer")
+makeButton(tpPage, "Secret Place (Abobus)", function() teleport(CFrame.new(-141.378876, 116.954353, -475.663361)) end, "potion")
+makeButton(tpPage, "Hardware Store", function() teleport(CFrame.new(-164.028275, 87.5612793, -398.208527)) end, "bun")
+makeButton(tpPage, "Main Spawn Point", function() teleport(CFrame.new(-26.3080769, 86.8427734, -269.435303)) end, "burger")
+makeButton(tpPage, "Bakery Store", function() teleport(CFrame.new(19.8120174, 85.7822189, -198.361328)) end, "bun")
+makeButton(tpPage, "Rat Item Maker", function() teleport(CFrame.new(88.1047363, 104.819595, -489.715485)) end, "rat")
+makeButton(tpPage, "Secret Rat Area", function() teleport(CFrame.new(170.343109, 84.0396652, -429.100677)) end, "rat")
+makeButton(tpPage, "VR Playroom Arcade", function() teleport(CFrame.new(307.898804, 112.184853, -54.1805878)) end, "cheese")
+makeButton(tpPage, "Forklift Docks", function() teleport(CFrame.new(-149.398788, 87.5365906, -46.1724892)) end, "case")
+makeButton(tpPage, "Rat Hat Shop", function() teleport(CFrame.new(45.1585884, 111.687233, -1132.51318)) end, "hat")
+makeButton(tpPage, "Main Street ATM", function() teleport(CFrame.new(-159.751251, 85.330101, -336.226471)) end, "money")
+makeButton(tpPage, "Sewer Potion Lab", function() teleport(CFrame.new(-53.2133408, 71.3668365, -845.111633)) end, "potion")
+makeButton(tpPage, "Museum Entrance", function() teleport(CFrame.new(-188.736862, 85.3386993, -196.805359)) end, "hat")
+makeButton(tpPage, "Bank Exterior", function() teleport(CFrame.new(-56.8941879, 85.3386993, -206.242035)) end, "vault")
+makeButton(tpPage, "Super Market", function() teleport(CFrame.new(114.734055, 85.3386993, -205.729584)) end, "bacon")
 
 do
 	local caseCoords = {
@@ -1511,11 +1442,11 @@ do
 		CFrame.new(-64.9348068, 86.8386688, -555.351196), CFrame.new(109.499039, 85.3386993, -362.65918)
 	}
 	for i = 1, #caseCoords do
-		makeButton(ratQuestPage, "Briefcase Node " .. i, function() teleport(caseCoords[i], true) end, "case")
+		makeButton(ratQuestPage, "Briefcase Node " .. i, function() teleport(caseCoords[i]) end, "case")
 	end
 end
 
--- MORPH TAB
+-- MORPH TAB (MORPH RAT, MORPH CAT, HUMAN MORPH, STAY HUMAN)
 makeButton(morphPage, "Morph Rat", function()
 	HubState.stayHumanMode = false
 	if triggerRatMorphRemote() then
@@ -1551,53 +1482,6 @@ makeToggle(morphPage, "Stay Human (Even On Reset)", false, function(state)
 	end
 end, "burger")
 
--- LOTTERY MATRIX
-do
-	local casinoDisplay = safeNew("TextLabel", {
-		Size = UDim2.new(1, 0, 0, 76),
-		BackgroundColor3 = COLORS.InnerCard,
-		BackgroundTransparency = 0.45,
-		Text = "CASINO MINI-GAME\n\nRoll the wheel for a simulated chance to win a virtual $100,000 cash balance addition!",
-		FontFace = CUSTOM_FONT_BOLD,
-		TextSize = 11.5,
-		TextColor3 = COLORS.TextBrightCyan,
-		TextWrapped = true,
-		ZIndex = 15
-	}, lotteryPage)
-	if casinoDisplay then
-		safeNew("UICorner", { CornerRadius = UDim.new(0, 12) }, casinoDisplay)
-		safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 1.1 }, casinoDisplay)
-	end
-
-	local rollingState = false
-	local lotBtn = makeButton(lotteryPage, "SPIN WHEEL", function()
-		if rollingState then return end
-		rollingState = true
-		task.spawn(function()
-			for _ = 1, 15 do
-				if casinoDisplay then
-					casinoDisplay.Text = "ROLLING: [" .. math.random(100, 999) .. "-" .. math.random(100, 999) .. "]"
-				end
-				task.wait(0.08)
-			end
-			local rolledWin = (math.random(1, 100) == 77)
-			if casinoDisplay then
-				if rolledWin then
-					playSound(4590662766, 0.5)
-					casinoDisplay.Text = "LUCKY JACKPOT!\n\nYou broke the streak! Virtual balance increased by +$100k!"
-					sendNotification("Lucky Spin!", "You hit the grand cash outcome on that roll.")
-				else
-					casinoDisplay.Text = "TRY AGAIN\n\nResult: Missed the match. Better luck on your next roll!"
-					sendNotification("Unlucky", "The roll didn't hit. Try spinning again.")
-				end
-			end
-			rollingState = false
-		end)
-	end, "money")
-	if lotBtn then lotBtn.Size = UDim2.new(1, 0, 0, 42) end
-end
-
--- AUTO SPAMMER
 makeToggle(spammerPage, "Auto-Spam Microwave", false, function(state)
 	HubState.activeMicrowaveLoop = state
 	task.spawn(function()
@@ -1702,54 +1586,6 @@ makeToggle(spammerPage, "Auto-Spam Lettuce Crates", false, function(state)
 	end)
 end, "bacon")
 
-makeToggle(spammerPage, "Auto-Spam Restrooms & Main Doors", false, function(state)
-	HubState.activeDoorLoop = state
-	task.spawn(function()
-		while HubState.activeDoorLoop do
-			for _, door in ipairs(workspace:GetDescendants()) do
-				if not HubState.activeDoorLoop then break end
-				if door:IsA("BasePart") and (string.find(string.lower(door.Name), "door") or door.Name == "Glass") then
-					local context = door:FindFirstChild("ContextAction") or (door.Parent and door.Parent:FindFirstChild("ContextAction"))
-					if context and context:IsA("RemoteEvent") then
-						pcall(function() context:FireServer() end)
-					end
-				end
-			end
-			task.wait(0.4)
-		end
-	end)
-end, "door")
-
--- INFINITE YIELD & SAFETY MATRIX
-do
-	local infYieldInfo = safeNew("TextLabel", {
-		Size = UDim2.new(1, 0, 0, 54),
-		BackgroundColor3 = COLORS.InnerCard,
-		BackgroundTransparency = 0.45,
-		Text = "INFINITE YIELD ADMIN TERMINAL\nLoads the universal command utility tool into your active game session.",
-		FontFace = CUSTOM_FONT_BOLD,
-		TextSize = 11,
-		TextColor3 = COLORS.TextCyan,
-		TextWrapped = true,
-		ZIndex = 15
-	}, infYieldPage)
-	if infYieldInfo then safeNew("UICorner", { CornerRadius = UDim.new(0, 10) }, infYieldInfo) end
-
-	local injectIYBtn = makeButton(infYieldPage, "INJECT INFINITE YIELD CMD PROTOCOL", function()
-		sendNotification("Loading Protocol", "Fetching script resources from repository...")
-		local ok, err = pcall(function()
-			loadstring(game:HttpGet("https://raw.githubusercontent.com/EdgeIY/infiniteyield/master/source"))()
-		end)
-		if ok then
-			playSound(4590662766, 0.5)
-			sendNotification("Success!", "Infinite Yield dashboard successfully started.")
-		else
-			sendNotification("Inject Failed", tostring(err))
-		end
-	end, "hat")
-	if injectIYBtn then injectIYBtn.Size = UDim2.new(1, 0, 0, 42) end
-end
-
 local function applyGodModeToHumanoid(hum)
 	if not hum then return end
 	if HubState.godMode then
@@ -1785,7 +1621,6 @@ player.CharacterAdded:Connect(function()
 	if HubState.godMode then applyGodModeToHumanoid(getHumanoid()) end
 end)
 
--- MECHANICS & PLAYERS
 makeSlider(playerPage, "Walk Speed Motor", 1, 300, 16, function(val)
 	HubState.currentSpeed = val
 	local hum = getHumanoid()
@@ -1838,144 +1673,35 @@ RunService.PostSimulation:Connect(function()
 end)
 
 do
-	local searchBar = safeNew("TextBox", {
-		Size = UDim2.new(1, 0, 0, 36),
-		BackgroundColor3 = COLORS.InnerCard,
-		BackgroundTransparency = 0.45,
-		Text = "",
-		PlaceholderText = "Search for player usernames...",
-		PlaceholderColor3 = COLORS.TextDimCyan,
-		FontFace = CUSTOM_FONT_BOLD,
-		TextSize = 11.5,
-		TextColor3 = COLORS.TextBrightCyan,
-		ZIndex = 15
-	}, playerTpPage)
-	if searchBar then
-		safeNew("UICorner", { CornerRadius = UDim.new(0, 12) }, searchBar)
-		safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 1.1 }, searchBar)
-	end
-
 	local listContainer = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 210), BackgroundTransparency = 1, ZIndex = 15 }, playerTpPage)
 	if listContainer then safeNew("UIListLayout", { Padding = UDim.new(0, 6) }, listContainer) end
-
 	local function refreshList()
 		if not listContainer then return end
-		local filter = searchBar and searchBar.Text or ""
 		for _, child in ipairs(listContainer:GetChildren()) do
 			if child:IsA("TextButton") then child:Destroy() end
 		end
 		for _, p in ipairs(Players:GetPlayers()) do
-			if p ~= player and (filter == "" or string.find(string.lower(p.Name), string.lower(filter))) then
-				local labelStr = (p.Name == "t555uuse")
-					and ("[EXECUTIVE] Teleport @" .. p.Name)
-					or ("Teleport to: " .. p.DisplayName .. " (@" .. p.Name .. ")")
-				local b = makeButton(listContainer, labelStr, function()
+			if p ~= player then
+				local b = makeButton(listContainer, "Teleport to: " .. p.DisplayName .. " (@" .. p.Name .. ")", function()
 					local tHrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-					if tHrp then teleport(tHrp.CFrame, true) end
+					if tHrp then teleport(tHrp.CFrame) end
 				end, "burger")
 				if b then b.Size = UDim2.new(1, 0, 0, 36) end
 			end
 		end
 	end
-
-	if searchBar then searchBar:GetPropertyChangedSignal("Text"):Connect(refreshList) end
 	refreshList()
 	Players.PlayerAdded:Connect(refreshList)
 	Players.PlayerRemoving:Connect(refreshList)
 end
 
--- JOKE GEN & RECIPES
-do
-	local jokeSetups = { "Why did the cook get thrown in the restaurant's freezer?", "Why do rats make the best managers in Cook Burgers?" }
-	local jokePunchlines = { "Because they wanted to freeze the company's assets!", "Because they excel at micromanaging all the crumbs!" }
-	local jokeTags = { "[BURGER TALK]", "[KITCHEN JOKE]" }
-
-	local jokeOutputLabel = safeNew("TextLabel", {
-		Size = UDim2.new(1, 0, 0, 92),
-		BackgroundColor3 = COLORS.InnerCard,
-		BackgroundTransparency = 0.45,
-		Text = "Click the generator button down below to roll a lighthearted Cook Burgers kitchen joke!",
-		FontFace = CUSTOM_FONT,
-		TextSize = 12,
-		TextColor3 = COLORS.TextBrightCyan,
-		TextWrapped = true,
-		ZIndex = 15
-	}, jokePage)
-	if jokeOutputLabel then
-		safeNew("UICorner", { CornerRadius = UDim.new(0, 12) }, jokeOutputLabel)
-		safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 1.1 }, jokeOutputLabel)
-	end
-
-	local genBtn = makeButton(jokePage, "Generate Fresh Kitchen Joke", function()
-		if jokeOutputLabel then
-			local sIdx = math.random(1, #jokeSetups)
-			local tIdx = math.random(1, #jokeTags)
-			jokeOutputLabel.Text = string.format("%s\n\nJoke: %s\n\nAnswer: %s", jokeTags[tIdx], jokeSetups[sIdx], jokePunchlines[sIdx])
-		end
-	end, "burger")
-	if genBtn then genBtn.Size = UDim2.new(1, 0, 0, 42) end
-end
-
-do
-	local function createFoodCard(name, details, imageAssetId)
-		local card = safeNew("Frame", {
-			Size = UDim2.new(1, 0, 0, 62),
-			BackgroundColor3 = COLORS.InnerCard,
-			BackgroundTransparency = 0.45,
-			ZIndex = 15
-		}, recipePage)
-		if not card then return end
-		safeNew("UICorner", { CornerRadius = UDim.new(0, 12) }, card)
-		safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 1.1 }, card)
-
-		local img = safeNew("ImageLabel", {
-			Size = UDim2.new(0, 44, 0, 44),
-			Position = UDim2.new(0, 9, 0, 9),
-			BackgroundColor3 = COLORS.GlassMain,
-			Image = imageAssetId,
-			ZIndex = 16
-		}, card)
-		if img then safeNew("UICorner", { CornerRadius = UDim.new(0, 6) }, img) end
-
-		safeNew("TextLabel", {
-			Size = UDim2.new(1, -66, 0, 18),
-			Position = UDim2.new(0, 62, 0, 7),
-			BackgroundTransparency = 1,
-			Text = name,
-			FontFace = CUSTOM_FONT_BOLD,
-			TextSize = 12.5,
-			TextColor3 = COLORS.TextBrightCyan,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			ZIndex = 16
-		}, card)
-
-		safeNew("TextLabel", {
-			Size = UDim2.new(1, -66, 0, 28),
-			Position = UDim2.new(0, 62, 0, 25),
-			BackgroundTransparency = 1,
-			Text = details,
-			FontFace = CUSTOM_FONT,
-			TextSize = 10.5,
-			TextColor3 = COLORS.TextCyan,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextWrapped = true,
-			ZIndex = 16
-		}, card)
-	end
-
-	createFoodCard("Classic Burger Setup", "Recipe: Top Bun + Grilled Patty + Cheese + Lettuce + Bottom Bun.", "rbxassetid://13401183182")
-	createFoodCard("Double Cheese Smash", "Recipe: Top Bun + Grilled Patty + Double Cheese + Grilled Patty + Bottom Bun.", "rbxassetid://13401183182")
-	createFoodCard("The Colossal Tower", "Recipe: Top Bun + Bacon + Lettuce + Patty + Cheese + Tomato + Onion + Fried Egg + Bottom Bun.", "rbxassetid://13401183182")
-end
-
--- MONEY OPS TRACKER
 local function addMoneyUI(obj, isNew)
 	if HubState.uiButtons[obj] then return end
 	HubState.moneyCount += 1
 	local tag = isNew and "[NEW]" or "[OLD]"
 	HubState.uiButtons[obj] = makeButton(moneyPage, tag .. " Cash Node #" .. HubState.moneyCount, function()
 		if obj and obj.Parent and obj:IsA("BasePart") then
-			teleport(obj.CFrame + Vector3.new(0, 5, 0), true)
+			teleport(obj.CFrame + Vector3.new(0, 5, 0))
 		end
 	end, "money")
 end
@@ -1993,12 +1719,10 @@ workspace.DescendantAdded:Connect(function(obj)
 	end
 end)
 workspace.DescendantRemoving:Connect(function(obj)
-	if HubState.uiButtons[obj] then
-		HubState.uiButtons[obj]:Destroy()
-		HubState.uiButtons[obj] = nil
-	end
+	if HubState.uiButtons[obj] then HubState.uiButtons[obj]:Destroy(); HubState.uiButtons[obj] = nil end
 	HubState.trackedMoney[obj] = nil
 end)
+-- WINTERHUB: COOK BURGERS NOEL V11.16 (CHUNK 3/3 - VAULT->SUITCASE->REGISTER AUTO FARM + FAST DROP)
 
 local VAULT_CF = CFrame.new(-26.6894855, 93.9886703, -155.725723)
 local REGISTER_CF = CFrame.new(
@@ -2040,13 +1764,53 @@ local function isCharacterRat(char)
 	return sz.X < RAT_HITBOX_THRESHOLD_XY and sz.Y < RAT_HITBOX_THRESHOLD_XY
 end
 
--- TP MONEY TAB
+local function isPlayerRat()
+	return isCharacterRat(getCharacter())
+end
+
+local function ensureRatMorphIfDeadOrNormal(shouldContinue)
+	if HubState.stayHumanMode then
+		return false
+	end
+
+	local char = getCharacter()
+	local hum = getHumanoid()
+	if not char or not hum or hum.Health <= 0 then
+		local deadline = os.clock() + 6
+		while (not shouldContinue or shouldContinue()) and not HubState.stayHumanMode and os.clock() < deadline do
+			char = getCharacter()
+			hum = getHumanoid()
+			if char and char.Parent and hum and hum.Health > 0 then
+				break
+			end
+			task.wait(0.15)
+		end
+		task.wait(0.25)
+	end
+
+	if HubState.stayHumanMode then
+		return false
+	end
+
+	if not isPlayerRat() then
+		for _ = 1, 3 do
+			if HubState.stayHumanMode then break end
+			if shouldContinue and not shouldContinue() then break end
+			triggerRatMorphRemote()
+			task.wait(0.25)
+			if isPlayerRat() then break end
+		end
+	end
+	return isPlayerRat()
+end
+
+-- TP MONEY TAB (DIRECT CASH JUMP + TARGET PLAYER SELECTION)
 do
 	local headerInfo = safeNew("TextLabel", {
 		Size = UDim2.new(1, 0, 0, 36),
 		BackgroundColor3 = COLORS.InnerCard,
 		BackgroundTransparency = 0.42,
-		Text = "TP MONEY — Select a player or jump straight to nearby cash",
+		Text = "TP MONEY ❄️ — Select a player or jump straight to nearby cash",
 		FontFace = CUSTOM_FONT_BOLD,
 		TextSize = 11,
 		TextColor3 = COLORS.TextBrightCyan,
@@ -2190,10 +1954,10 @@ do
 					if not tHrp then return end
 					local cPart, d = nearestCash(tHrp.Position)
 					if cPart then
-						teleport(cPart.CFrame + Vector3.new(0, 2.5, 0), true)
+						teleport(cPart.CFrame + Vector3.new(0, 2.5, 0))
 						sendNotification("TP Money", string.format("Teleported to cash (%dm from %s)", math.round(d), p.Name))
 					else
-						teleport(tHrp.CFrame + Vector3.new(0, 2, 0), true)
+						teleport(tHrp.CFrame + Vector3.new(0, 2, 0))
 					end
 				end)
 			end)
@@ -2231,85 +1995,32 @@ do
 	end)
 end
 
--- RAT TRACKER + ESP
+-- UPDATED RAT TRACKER + ESP
 do
-	local banner = safeNew("TextLabel", {
-		Size = UDim2.new(1, 0, 0, 34),
-		BackgroundColor3 = COLORS.InnerCard,
-		BackgroundTransparency = 0.42,
-		Text = "Rat Tracker: Scanning...",
-		FontFace = CUSTOM_FONT_BOLD,
-		TextSize = 11.5,
-		TextColor3 = COLORS.TextBrightCyan,
-		ZIndex = 15
-	}, espPage)
-	local sec = safeNew("Frame", {
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundTransparency = 1,
-		ZIndex = 15
-	}, espPage)
+	local banner = safeNew("TextLabel", { Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = COLORS.InnerCard, BackgroundTransparency = 0.42, Text = "Rat Tracker: Scanning...", FontFace = CUSTOM_FONT_BOLD, TextSize = 11.5, TextColor3 = COLORS.TextBrightCyan, ZIndex = 15 }, espPage)
+	local sec = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, ZIndex = 15 }, espPage)
 	if sec then safeNew("UIListLayout", { Padding = UDim.new(0, 6) }, sec) end
 
 	local function buildEspCard(p)
 		if not sec or p == player or HubState.trackedEspCards[p] then return end
-		local card = safeNew("Frame", {
-			Size = UDim2.new(1, 0, 0, 44),
-			BackgroundColor3 = COLORS.InnerCard,
-			BackgroundTransparency = 0.42,
-			ZIndex = 15
-		}, sec)
+		local card = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 44), BackgroundColor3 = COLORS.InnerCard, BackgroundTransparency = 0.42, ZIndex = 15 }, sec)
 		if not card then return end
 		safeNew("UICorner", { CornerRadius = UDim.new(0, 11) }, card)
 		local st = safeNew("UIStroke", { Thickness = 1.4, Color = COLORS.HumanRed }, card)
-		local img = safeNew("ImageLabel", {
-			Size = UDim2.new(0, 32, 0, 32),
-			Position = UDim2.new(0, 6, 0.5, -16),
-			BackgroundColor3 = COLORS.GlassMain,
-			ZIndex = 16
-		}, card)
+		local img = safeNew("ImageLabel", { Size = UDim2.new(0, 32, 0, 32), Position = UDim2.new(0, 6, 0.5, -16), BackgroundColor3 = COLORS.GlassMain, ZIndex = 16 }, card)
 		if img then
 			safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, img)
 			pcall(function() img.Image = "rbxthumb://type=AvatarHeadShot&id=" .. p.UserId .. "&w=150&h=150" end)
 		end
-		safeNew("TextLabel", {
-			Size = UDim2.new(1, -125, 0, 18),
-			Position = UDim2.new(0, 44, 0, 4),
-			BackgroundTransparency = 1,
-			Text = p.DisplayName .. " (@" .. p.Name .. ")",
-			FontFace = CUSTOM_FONT_BOLD,
-			TextSize = 11,
-			TextColor3 = COLORS.TextBrightCyan,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			ZIndex = 16
-		}, card)
-		local status = safeNew("TextLabel", {
-			Size = UDim2.new(1, -125, 0, 16),
-			Position = UDim2.new(0, 44, 0, 22),
-			BackgroundTransparency = 1,
-			Text = "Checking...",
-			FontFace = CUSTOM_FONT,
-			TextSize = 10,
-			TextColor3 = COLORS.TextCyan,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			ZIndex = 16
-		}, card)
-		local tpB = safeNew("TextButton", {
-			Size = UDim2.new(0, 66, 0, 26),
-			Position = UDim2.new(1, -74, 0.5, -13),
-			BackgroundColor3 = COLORS.GlassMain,
-			Text = "TP",
-			FontFace = CUSTOM_FONT_BOLD,
-			TextSize = 11,
-			TextColor3 = COLORS.TextBrightCyan,
-			ZIndex = 17
-		}, card)
+		safeNew("TextLabel", { Size = UDim2.new(1, -125, 0, 18), Position = UDim2.new(0, 44, 0, 4), BackgroundTransparency = 1, Text = p.DisplayName .. " (@" .. p.Name .. ")", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextColor3 = COLORS.TextBrightCyan, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 16 }, card)
+		local status = safeNew("TextLabel", { Size = UDim2.new(1, -125, 0, 16), Position = UDim2.new(0, 44, 0, 22), BackgroundTransparency = 1, Text = "Checking...", FontFace = CUSTOM_FONT, TextSize = 10, TextColor3 = COLORS.TextCyan, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 16 }, card)
+		local tpB = safeNew("TextButton", { Size = UDim2.new(0, 66, 0, 26), Position = UDim2.new(1, -74, 0.5, -13), BackgroundColor3 = COLORS.GlassMain, Text = "TP", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextColor3 = COLORS.TextBrightCyan, ZIndex = 17 }, card)
 		if tpB then
 			safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, tpB)
 			tpB.MouseButton1Click:Connect(function()
 				runOnce("esptp_" .. p.UserId, 0.25, function()
 					local tHrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-					if tHrp then teleport(tHrp.CFrame, true) end
+					if tHrp then teleport(tHrp.CFrame) end
 				end)
 			end)
 		end
@@ -2343,15 +2054,14 @@ do
 				end
 			end
 			if banner then
-				banner.Text = rCount > 0
-					and string.format("Rat Tracker: %d Rat(s) [%s] | %d Human(s)", rCount, table.concat(rats, ", "), hCount)
+				banner.Text = rCount > 0 and string.format("Rat Tracker: %d Rat(s) [%s] | %d Human(s)", rCount, table.concat(rats, ", "), hCount)
 					or string.format("Rat Tracker: 0 Rats | %d Human(s)", hCount)
 			end
 		end
 	end)
 end
 
--- AUTO FARM MONEY
+-- AUTO FARM MONEY (VAULT ENTRANCE -> SUITCASE -> GRAB ITEM AS ANIMAL -> FAST CASH REGISTER DROP)
 do
 	makeButton(autoFarmPage, "Secure ATM Register Base", function()
 		teleport(REGISTER_CF, true)
@@ -2372,9 +2082,10 @@ do
 		local restaurant = workspace:FindFirstChild("Restaurant")
 		local register = restaurant and restaurant:FindFirstChild("CashRegister")
 		local regChildren = register and register:GetChildren()
-		local target = (regChildren and #regChildren >= 3 and regChildren[3]) or register
+		local target = regChildren and regChildren[3]
 
 		if target then
+			-- Fast snap to register drop spot
 			teleportToObject(target, -1, true)
 			task.wait(0.08)
 			teleportToObject(target, -1, true)
@@ -2382,7 +2093,9 @@ do
 
 			local detector = target:FindFirstChildWhichIsA("ClickDetector", true)
 			if detector and fireclickdetector then
-				pcall(function() fireclickdetector(detector) end)
+				pcall(function()
+					fireclickdetector(detector)
+				end)
 			end
 		else
 			teleport(REGISTER_CF, true)
@@ -2407,6 +2120,7 @@ do
 			return HubState.autoFarmActive and HubState.farmSessionToken == token and not HubState.stayHumanMode
 		end
 
+		-- Become a rat
 		if triggerRatMorphRemote() then
 			task.wait(2)
 		end
@@ -2463,7 +2177,7 @@ do
 	end, "money")
 end
 
--- BOXES TAB
+-- BOXES TAB (BREAD, MEAT & CHEESE, LETTUCE + WARNING + LIVE TRACKER)
 do
 	local function classifyBox(inst)
 		local s = string.lower(inst.Name)
@@ -2490,24 +2204,14 @@ do
 	end
 
 	local function openBox(b)
-		local ctx = b:FindFirstChild("ContextAction", true)
+		local ctx = b:FindFirstChild("ContextAction") or b:FindFirstChildWhichIsA("ContextAction", true)
 		if ctx and ctx:IsA("RemoteEvent") then
 			pcall(function() ctx:FireServer() end)
 			HubState.openedBoxHistory[b] = true
 		end
 	end
 
-	safeNew("TextLabel", {
-		Size = UDim2.new(1, 0, 0, 36),
-		BackgroundColor3 = Color3.fromRGB(54, 24, 32),
-		BackgroundTransparency = 0.25,
-		Text = "WARNING: Clicking Bread, Meat & Cheese, or Lettuce will open matching boxes!",
-		FontFace = CUSTOM_FONT_BOLD,
-		TextSize = 10.5,
-		TextColor3 = Color3.fromRGB(255, 195, 195),
-		TextWrapped = true,
-		ZIndex = 15
-	}, boxesPage)
+	safeNew("TextLabel", { Size = UDim2.new(1, 0, 0, 36), BackgroundColor3 = Color3.fromRGB(54, 24, 32), BackgroundTransparency = 0.25, Text = "WARNING: Clicking Bread, Meat & Cheese, or Lettuce will open matching boxes!", FontFace = CUSTOM_FONT_BOLD, TextSize = 10.5, TextColor3 = Color3.fromRGB(255, 195, 195), TextWrapped = true, ZIndex = 15 }, boxesPage)
 
 	local confirmBox = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 68), BackgroundColor3 = Color3.fromRGB(22, 42, 68), Visible = false, ZIndex = 20 }, boxesPage)
 	local confirmLbl = safeNew("TextLabel", { Size = UDim2.new(1, -12, 0, 32), Position = UDim2.new(0, 6, 0, 4), BackgroundTransparency = 1, Text = "", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextColor3 = COLORS.TextBrightCyan, TextWrapped = true, ZIndex = 21 }, confirmBox)
@@ -2580,7 +2284,7 @@ do
 	end)
 end
 
--- CASH CALCULATOR
+-- CASH CALCULATOR (SCOPED)
 do
 	local win = safeNew("Frame", { Name = "IceCashCalc", Size = UDim2.new(0, 275, 0, 210), Position = UDim2.new(0.5, 40, 0.5, -105), BackgroundColor3 = Color3.fromRGB(14, 30, 48), BackgroundTransparency = 0.25, Visible = false, ZIndex = 55 }, gui)
 	if win then
@@ -2600,200 +2304,18 @@ do
 			local perMin = (60 / secs) * 12
 			if out then out.Text = string.format("1 Minute: +$%d\n1 Hour: +$%d", math.round(perMin), math.round(perMin * 60)) end
 		end
-		HubState.refreshCashCalc = refresh
 		if box then box:GetPropertyChangedSignal("Text"):Connect(refresh) end
 		makeButton(autoFarmPage, "Cash Rate Calc", function() win.Visible = not win.Visible; refresh() end, "money")
 	end
 end
 
--- FUN ZONE + SERVER + OTHER SCRIPTS + CREDITS + REOPEN BUTTON
-do
-	local spinVelocity = 1
-	local spinning = false
-
-	makeSlider(funPage, "Spin Bot Velocity Engine", 1, 500, 1, function(val)
-		spinVelocity = val
-	end, "rat")
-
-	local spinBtn, spinLbl = makeButton(funPage, "Spin Bot Engine: STANDBY", function() end, "rat")
-	if spinBtn then
-		spinBtn.Size = UDim2.new(1, 0, 0, 38)
-		spinBtn.MouseButton1Click:Connect(function()
-			runOnce("spin_bot_toggle", 0.25, function()
-				spinning = not spinning
-				if spinLbl then
-					spinLbl.Text = spinning and "Spin Bot Engine: ACTIVATED" or "Spin Bot Engine: STANDBY"
-				end
-				local hrp = getHRP()
-				if not hrp then return end
-				local existing = hrp:FindFirstChild("HubSpinMotor")
-				if existing then existing:Destroy() end
-				if spinning then
-					local bAngular = safeNew("BodyAngularVelocity", {
-						Name = "HubSpinMotor",
-						MaxTorque = Vector3.new(0, math.huge, 0)
-					}, hrp)
-					if bAngular then
-						task.spawn(function()
-							while spinning and hrp and hrp.Parent and bAngular.Parent do
-								bAngular.AngularVelocity = Vector3.new(0, spinVelocity, 0)
-								RunService.Heartbeat:Wait()
-							end
-							if bAngular and bAngular.Parent then bAngular:Destroy() end
-						end)
-					end
-				end
-			end)
-		end)
-	end
-end
-
+-- SERVER & COMPACT REOPEN BUTTON (WITH SMALLER SNOW CANOPY + SMALLER ICICLES)
 makeButton(serverPage, "Rejoin Same Server Instance", function()
-	if #Players:GetPlayers() <= 1 then
-		TeleportService:Teleport(game.PlaceId, player)
-	else
-		TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, player)
-	end
-end, "server")
-
-makeButton(serverPage, "Jump to Next Active Server", function()
-	sendNotification("Server Hopper", "Searching for different player rooms online...")
-	local ok = pcall(function()
-		local body = game:HttpGet("https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortOrder=Asc&limit=100")
-		local servers = HttpService:JSONDecode(body)
-		for _, s in ipairs(servers.data or {}) do
-			if s.id ~= game.JobId and tonumber(s.playing) < tonumber(s.maxPlayers) then
-				playSound(4590662766, 0.4)
-				TeleportService:TeleportToPlaceInstance(game.PlaceId, s.id, player)
-				break
-			end
-		end
-	end)
-	if not ok then
-		sendNotification("Hopper Error", "Could not query public instances automatically.")
-	end
+	TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, player)
 end, "server")
 
 do
-	local function createDevProfile(username, subtitle, description, customColor)
-		local devCard = safeNew("Frame", {
-			Size = UDim2.new(1, 0, 0, 88),
-			BackgroundColor3 = COLORS.InnerCard,
-			BackgroundTransparency = 0.45,
-			ZIndex = 15
-		}, devotionPage)
-		if not devCard then return end
-		safeNew("UICorner", { CornerRadius = UDim.new(0, 12) }, devCard)
-		safeNew("UIStroke", { Color = customColor or COLORS.GlassBorder, Thickness = customColor and 2 or 1 }, devCard)
-
-		local img = safeNew("ImageLabel", {
-			Size = UDim2.new(0, 60, 0, 60),
-			Position = UDim2.new(0, 12, 0, 14),
-			BackgroundColor3 = COLORS.GlassMain,
-			ZIndex = 16
-		}, devCard)
-		if img then
-			safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, img)
-			pcall(function()
-				local userId = Players:GetUserIdFromNameAsync(username) or 1
-				img.Image = "rbxthumb://type=AvatarHeadShot&id=" .. userId .. "&w=150&h=150"
-			end)
-		end
-
-		safeNew("TextLabel", {
-			Size = UDim2.new(1, -90, 0, 20),
-			Position = UDim2.new(0, 84, 0, 12),
-			BackgroundTransparency = 1,
-			Text = username .. " (" .. subtitle .. ")",
-			FontFace = CUSTOM_FONT_BOLD,
-			TextSize = 12.5,
-			TextColor3 = customColor or COLORS.TextBrightCyan,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			ZIndex = 16
-		}, devCard)
-
-		safeNew("TextLabel", {
-			Size = UDim2.new(1, -90, 0, 44),
-			Position = UDim2.new(0, 84, 0, 32),
-			BackgroundTransparency = 1,
-			Text = description,
-			FontFace = CUSTOM_FONT,
-			TextSize = 11,
-			TextColor3 = COLORS.TextCyan,
-			TextWrapped = true,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextYAlignment = Enum.TextYAlignment.Top,
-			ZIndex = 16
-		}, devCard)
-	end
-
-	createDevProfile("jshehdhdhdhs_1", "Project Owner / Creator", "Main developer and supervisor behind the WinterHub framework.", COLORS.TextBrightCyan)
-	createDevProfile(player.Name, "Lead Systems Architect", "Managing custom UI systems and layout adjustments.")
-	createDevProfile("t555uuse", "Executive Assistant", "Helped optimize validation workflows and design checks.")
-	createDevProfile("loxsrob", "Master Operator", "Asset contributor and infrastructure support lead.")
-
-	local scriptCard = safeNew("Frame", {
-		Size = UDim2.new(1, 0, 0, 86),
-		BackgroundColor3 = COLORS.InnerCard,
-		BackgroundTransparency = 0.45,
-		ZIndex = 15
-	}, customScriptsPage)
-	if scriptCard then
-		safeNew("UICorner", { CornerRadius = UDim.new(0, 12) }, scriptCard)
-		safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 1.2 }, scriptCard)
-
-		local gameImg = safeNew("ImageLabel", {
-			Size = UDim2.new(0, 64, 0, 64),
-			Position = UDim2.new(0, 10, 0, 11),
-			BackgroundColor3 = COLORS.GlassMain,
-			Image = "rbxassetid://4913501704",
-			ZIndex = 16
-		}, scriptCard)
-		if gameImg then safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, gameImg) end
-
-		safeNew("TextLabel", {
-			Size = UDim2.new(1, -90, 0, 20),
-			Position = UDim2.new(0, 86, 0, 12),
-			BackgroundTransparency = 1,
-			Text = "Prison Life Script Launcher",
-			FontFace = CUSTOM_FONT_BOLD,
-			TextSize = 13.5,
-			TextColor3 = COLORS.TextBrightCyan,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			ZIndex = 16
-		}, scriptCard)
-
-		safeNew("TextLabel", {
-			Size = UDim2.new(1, -90, 0, 44),
-			Position = UDim2.new(0, 86, 0, 32),
-			BackgroundTransparency = 1,
-			Text = "Interested in running our custom cheat layout for Prison Life? Message us directly to receive your private execution package script link!",
-			FontFace = CUSTOM_FONT,
-			TextSize = 11,
-			TextColor3 = COLORS.TextCyan,
-			TextWrapped = true,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextYAlignment = Enum.TextYAlignment.Top,
-			ZIndex = 16
-		}, scriptCard)
-	end
-end
-
-do
-	local openBtn = safeNew("TextButton", {
-		Name = "WinterHubReopenBtn",
-		Size = UDim2.new(0, 168, 0, 38),
-		Position = UDim2.new(0.5, -84, 0, 18),
-		BackgroundColor3 = Color3.fromRGB(14, 34, 54),
-		BackgroundTransparency = 0.22,
-		ClipsDescendants = false,
-		Text = "WinterHub",
-		FontFace = CUSTOM_FONT_BOLD,
-		TextSize = 13,
-		TextColor3 = COLORS.TextBrightCyan,
-		Visible = false,
-		ZIndex = 60
-	}, gui)
+	local openBtn = safeNew("TextButton", { Name = "WinterHubReopenBtn", Size = UDim2.new(0, 168, 0, 38), Position = UDim2.new(0.5, -84, 0, 18), BackgroundColor3 = Color3.fromRGB(14, 34, 54), BackgroundTransparency = 0.22, ClipsDescendants = false, Text = "WinterHub", FontFace = CUSTOM_FONT_BOLD, TextSize = 13, TextColor3 = COLORS.TextBrightCyan, Visible = false, ZIndex = 60 }, gui)
 	HubState.openButton = openBtn
 	if openBtn then
 		safeNew("UICorner", { CornerRadius = UDim.new(0, 12) }, openBtn)
@@ -2811,5 +2333,5 @@ do
 end
 
 if main then main.Visible = true; refreshScale() end
-sendNotification("WinterHub V11.17", "Single-file Ice GUI + Vault/Suitcase/Register Auto Farm ready.")
-print("[WinterHub V11.17] Loaded cleanly.")
+sendNotification("WinterHub V11.16", "Clean tabs, Morph (Rat/Cat/Human) & fast Auto Farm Money ready.")
+print("[WinterHub V11.16] Loaded cleanly.")

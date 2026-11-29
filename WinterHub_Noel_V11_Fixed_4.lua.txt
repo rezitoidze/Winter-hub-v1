@@ -1722,7 +1722,7 @@ workspace.DescendantRemoving:Connect(function(obj)
 	if HubState.uiButtons[obj] then HubState.uiButtons[obj]:Destroy(); HubState.uiButtons[obj] = nil end
 	HubState.trackedMoney[obj] = nil
 end)
--- WINTERHUB: COOK BURGERS NOEL V11.16 (CHUNK 3/3 - VAULT->SUITCASE->REGISTER AUTO FARM + FAST DROP)
+-- WINTERHUB: COOK BURGERS NOEL V11.14 (CHUNK 3/3 - SHARED VAULT->MOUTH->DROP ENGINE + COMPACT REOPEN BUTTON)
 
 local VAULT_CF = CFrame.new(-26.6894855, 93.9886703, -155.725723)
 local REGISTER_CF = CFrame.new(
@@ -1734,24 +1734,6 @@ local REGISTER_CF = CFrame.new(
 
 local VAULT_REENTRY_SECONDS = 7.4
 local RAT_HITBOX_THRESHOLD_XY = 2.5
-
-local function getObjectPivotOrCFrame(object)
-	if not object then return nil end
-	if object:IsA("BasePart") then
-		return object.CFrame
-	elseif object:IsA("Model") then
-		local ok, cf = pcall(function() return object:GetPivot() end)
-		return ok and cf or nil
-	end
-	return nil
-end
-
-local function teleportToObject(object, offsetY, bypassCooldown)
-	local cf = getObjectPivotOrCFrame(object)
-	if not cf then return false end
-	teleport(cf * CFrame.new(0, offsetY or 3, 0), bypassCooldown)
-	return true
-end
 
 local function isCharacterRat(char)
 	if not char or not char.Parent then return false end
@@ -1804,13 +1786,252 @@ local function ensureRatMorphIfDeadOrNormal(shouldContinue)
 	return isPlayerRat()
 end
 
--- TP MONEY TAB (DIRECT CASH JUMP + TARGET PLAYER SELECTION)
+-- SHARED VAULT -> MOUTH -> DROP PIPELINE (USED BY BOTH AUTO FARM AND TP MONEY TO PLAYER)
+local function snapshotMoneyKeys()
+	local keys = {}
+	for obj, _ in pairs(HubState.trackedMoney) do
+		keys[obj] = true
+	end
+	return keys
+end
+
+local function safeClick(x, y)
+	pcall(function()
+		local vim = game:GetService("VirtualInputManager")
+		if vim then
+			vim:SendMouseButtonEvent(x, y, 0, true, game, 0)
+			task.wait(0.02)
+			vim:SendMouseButtonEvent(x, y, 0, false, game, 0)
+		end
+	end)
+end
+
+local function findActionButton(keywords)
+	local roots = { player:FindFirstChild("PlayerGui"), primaryParent, fallbackParent }
+	for _, root in ipairs(roots) do
+		if root then
+			for _, d in ipairs(root:GetDescendants()) do
+				if d ~= gui and d:IsA("GuiButton") and d.Visible and d.Active then
+					local txt = d:IsA("TextButton") and string.lower(d.Text or "") or ""
+					for _, kw in ipairs(keywords) do
+						if string.find(txt, kw) then
+							return d
+						end
+					end
+					if #keywords == 0 and d:IsA("ImageButton") then
+						return d
+					end
+				end
+			end
+		end
+	end
+	return nil
+end
+
+local function findGrabButton()
+	return findActionButton({ "grab", "take", "pickup", "pick up" }) or findActionButton({})
+end
+
+local function findDropButton()
+	return findActionButton({ "drop", "place", "put", "deposit", "release" })
+end
+
+local function isCashInMouth(moneyPart)
+	if not moneyPart or not moneyPart.Parent then
+		return false
+	end
+	local c = getCharacter()
+	if not c then return false end
+
+	if moneyPart:IsDescendantOf(c) then
+		return true
+	end
+
+	for _, desc in ipairs(c:GetDescendants()) do
+		if desc:IsA("WeldConstraint") or desc:IsA("Weld") or desc:IsA("ManualWeld") or desc:IsA("Motor6D") then
+			if desc.Part0 == moneyPart or desc.Part1 == moneyPart then
+				return true
+			end
+		end
+	end
+
+	for _, desc in ipairs(moneyPart:GetDescendants()) do
+		if desc:IsA("WeldConstraint") or desc:IsA("Weld") or desc:IsA("ManualWeld") then
+			if (desc.Part0 and desc.Part0:IsDescendantOf(c)) or (desc.Part1 and desc.Part1:IsDescendantOf(c)) then
+				return true
+			end
+		end
+	end
+
+	return false
+end
+
+local function createVaultTimerState()
+	return { lastEntry = 0 }
+end
+
+local function shouldForceVaultReentry(timerState)
+	if not timerState or timerState.lastEntry == 0 then return true end
+	return (os.clock() - timerState.lastEntry) >= VAULT_REENTRY_SECONDS
+end
+
+local function enterVault(isRunning, timerState)
+	if HubState.stayHumanMode then return end
+	if timerState then timerState.lastEntry = os.clock() end
+	ensureRatMorphIfDeadOrNormal(isRunning)
+	teleport(VAULT_CF)
+end
+
+local function waitForNewMoney(before, isRunning, timerState)
+	while isRunning() and not HubState.stayHumanMode do
+		if shouldForceVaultReentry(timerState) then
+			enterVault(isRunning, timerState)
+			before = snapshotMoneyKeys()
+		end
+		for obj, _ in pairs(HubState.trackedMoney) do
+			if not before[obj] and obj and obj.Parent then
+				return obj
+			end
+		end
+		task.wait(0.1)
+	end
+	return nil
+end
+
+local function vaultAndTakeInMouth(beforeSnapshot, isRunning, timerState)
+	if HubState.stayHumanMode then return false end
+	enterVault(isRunning, timerState)
+	local moneyPart = waitForNewMoney(beforeSnapshot, isRunning, timerState)
+	if not moneyPart or not isRunning() or HubState.stayHumanMode then
+		return false
+	end
+
+	ensureRatMorphIfDeadOrNormal(isRunning)
+	teleport(moneyPart.CFrame + Vector3.new(0, 1.2, 0))
+	task.wait(0.3)
+
+	local attempts = 0
+	while isRunning() and not HubState.stayHumanMode and moneyPart.Parent and not isCashInMouth(moneyPart) do
+		attempts += 1
+		if attempts > 60 then
+			return false
+		end
+
+		ensureRatMorphIfDeadOrNormal(isRunning)
+		if shouldForceVaultReentry(timerState) then
+			enterVault(isRunning, timerState)
+		end
+		teleport(moneyPart.CFrame + Vector3.new(0, 1.2, 0))
+		task.wait(0.1)
+
+		local grab = findGrabButton()
+		if grab then
+			local pos = grab.AbsolutePosition
+			local size = grab.AbsoluteSize
+			safeClick(pos.X + size.X / 2, pos.Y + size.Y / 2)
+		end
+
+		pcall(function()
+			local context = moneyPart:FindFirstChild("ContextAction") or (moneyPart.Parent and moneyPart.Parent:FindFirstChild("ContextAction"))
+			if context then context:FireServer() end
+		end)
+
+		pcall(function()
+			local prompt = moneyPart:FindFirstChildOfClass("ProximityPrompt") or (moneyPart.Parent and moneyPart.Parent:FindFirstChildOfClass("ProximityPrompt"))
+			if prompt and prompt.Enabled then
+				if typeof(fireproximityprompt) == "function" then
+					fireproximityprompt(prompt)
+				else
+					prompt:InputHoldBegin()
+					task.wait(0.1)
+					prompt:InputHoldEnd()
+				end
+			end
+		end)
+
+		task.wait(0.2)
+	end
+
+	if isRunning() and not HubState.stayHumanMode and isCashInMouth(moneyPart) then
+		task.wait(0.35)
+		return true
+	end
+
+	return false
+end
+
+local function triggerDropAction(dropCf, useRegisterRemote)
+	local dropBtn = findDropButton()
+	if dropBtn then
+		local pos = dropBtn.AbsolutePosition
+		local size = dropBtn.AbsoluteSize
+		safeClick(pos.X + size.X / 2, pos.Y + size.Y / 2)
+		return true
+	end
+
+	local fired = false
+	if useRegisterRemote then
+		pcall(function()
+			if workspace:FindFirstChild("Restaurant") and workspace.Restaurant:FindFirstChild("ATM") then
+				local ctx = workspace.Restaurant.ATM:FindFirstChild("ContextAction")
+				if ctx then
+					ctx:FireServer()
+					fired = true
+				end
+			end
+		end)
+
+		if not fired then
+			pcall(function()
+				for _, d in ipairs(workspace:GetDescendants()) do
+					if d:IsA("BasePart") and d:FindFirstChild("ContextAction") then
+						if (d.Position - dropCf.Position).Magnitude < 15 then
+							d.ContextAction:FireServer()
+							fired = true
+							break
+						end
+					end
+				end
+			end)
+		end
+	end
+
+	if not fired then
+		local vp = camera and camera.ViewportSize or Vector2.new(1280, 720)
+		safeClick(vp.X / 2, vp.Y / 2)
+	end
+
+	return true
+end
+
+local function runMoneyCycle(getDropCFrame, isRunning, timerState, useRegisterRemote)
+	if HubState.stayHumanMode then return false end
+	local before = snapshotMoneyKeys()
+	local inMouth = vaultAndTakeInMouth(before, isRunning, timerState)
+	if not isRunning() or HubState.stayHumanMode then return false end
+
+	if inMouth then
+		ensureRatMorphIfDeadOrNormal(isRunning)
+		local dropCf = getDropCFrame and getDropCFrame()
+		if not dropCf or not isRunning() or HubState.stayHumanMode then return false end
+		teleport(dropCf)
+		task.wait(0.2)
+		if not isRunning() or HubState.stayHumanMode then return false end
+		triggerDropAction(dropCf, useRegisterRemote)
+		task.wait(0.15)
+		return true
+	end
+
+	return false
+end
+
+-- TP MONEY TAB (USES THE EXACT SAME VAULT -> MOUTH -> DROP FLOW, DROPPING AT TARGET PLAYER)
 do
 	local headerInfo = safeNew("TextLabel", {
 		Size = UDim2.new(1, 0, 0, 36),
 		BackgroundColor3 = COLORS.InnerCard,
 		BackgroundTransparency = 0.42,
-		Text = "TP MONEY ❄️ — Select a player or jump straight to nearby cash",
+		Text = "TP MONEY ❄️ — Vault -> Mouth -> Drop at selected player (7.4s vault timer + rat tracker)",
 		FontFace = CUSTOM_FONT_BOLD,
 		TextSize = 11,
 		TextColor3 = COLORS.TextBrightCyan,
@@ -1835,6 +2056,68 @@ do
 	if selectedTargetLabel then
 		safeNew("UICorner", { CornerRadius = UDim.new(0, 9) }, selectedTargetLabel)
 	end
+
+	makeToggle(tpMoneyPage, "TP Money to Player (Vault -> Mouth -> Drop)", false, function(state)
+		HubState.tpMoneyToPlayerActive = state
+		HubState.tpMoneySessionToken += 1
+		local myToken = HubState.tpMoneySessionToken
+
+		if not state then
+			sendNotification("TP Money Loop", "Stopped dropping money to player.")
+			return
+		end
+
+		if HubState.stayHumanMode then
+			HubState.stayHumanMode = false
+		end
+
+		if not HubState.tpMoneyTargetPlayer or HubState.tpMoneyTargetPlayer == player or not HubState.tpMoneyTargetPlayer.Parent then
+			for _, p in ipairs(Players:GetPlayers()) do
+				if p ~= player then
+					HubState.tpMoneyTargetPlayer = p
+					break
+				end
+			end
+		end
+
+		if not HubState.tpMoneyTargetPlayer then
+			sendNotification("TP Money Loop", "No other player found in server.")
+			return
+		end
+
+		local function isRunning()
+			return HubState.tpMoneyToPlayerActive and HubState.tpMoneySessionToken == myToken and not HubState.stayHumanMode
+		end
+
+		ensureRatMorphIfDeadOrNormal(isRunning)
+		local vaultTimer = createVaultTimerState()
+		sendNotification("TP Money Loop", "Vault -> Mouth -> Drop active for " .. HubState.tpMoneyTargetPlayer.Name .. ".")
+
+		task.spawn(function()
+			while isRunning() do
+				local target = HubState.tpMoneyTargetPlayer
+				if not target or target == player or not target.Parent then break end
+
+				local okCycle = runMoneyCycle(function()
+					local tHrp = target.Character and target.Character:FindFirstChild("HumanoidRootPart")
+					return tHrp and (tHrp.CFrame + Vector3.new(0, 1.2, 0)) or nil
+				end, isRunning, vaultTimer, false)
+
+				if not isRunning() then break end
+				if not okCycle then
+					sendNotification("TP Money Loop", "Could not get cash into mouth; retrying vault.")
+					task.wait(0.25)
+				end
+
+				if isRunning() and shouldForceVaultReentry(vaultTimer) then
+					enterVault(isRunning, vaultTimer)
+				end
+			end
+			if HubState.tpMoneySessionToken == myToken then
+				HubState.tpMoneyToPlayerActive = false
+			end
+		end)
+	end, "money")
 
 	local tpList = safeNew("Frame", {
 		Size = UDim2.new(1, 0, 0, 0),
@@ -1929,7 +2212,7 @@ do
 				runOnce("tpselect_" .. p.UserId, 0.2, function()
 					HubState.tpMoneyTargetPlayer = p
 					refreshTargetLabel()
-					sendNotification("Target Selected", "Selected " .. p.Name .. ".")
+					sendNotification("Target Selected", "TP Money loop will drop cash at " .. p.Name .. ".")
 				end)
 			end)
 		end
@@ -2061,56 +2344,39 @@ do
 	end)
 end
 
--- AUTO FARM MONEY (VAULT ENTRANCE -> SUITCASE -> GRAB ITEM AS ANIMAL -> FAST CASH REGISTER DROP)
+-- AUTO FARM (VAULT -> MOUTH -> REGISTER) + 7.4S VAULT RE-ENTRY + DEATH RAT TRACKER
 do
 	makeButton(autoFarmPage, "Secure ATM Register Base", function()
-		teleport(REGISTER_CF, true)
+		teleport(CFrame.new(-61.7220993, 86.6000061, -342.366882))
 	end, "money")
 
 	makeButton(autoFarmPage, "Breach Bank Vault Room", function()
-		teleport(VAULT_CF, true)
+		teleport(VAULT_CF)
 	end, "vault")
 
-	local function getGameRemoteEvent()
-		local libs = ReplicatedStorage:FindFirstChild("Libs")
-		local events = libs and libs:FindFirstChild("Events")
-		return events and events:FindFirstChild("RemoteEvent")
-	end
-
-	local function dropMoneyAtRegisterFast(isRunning)
-		if not isRunning() or HubState.stayHumanMode then return end
-		local restaurant = workspace:FindFirstChild("Restaurant")
-		local register = restaurant and restaurant:FindFirstChild("CashRegister")
-		local regChildren = register and register:GetChildren()
-		local target = regChildren and regChildren[3]
-
-		if target then
-			-- Fast snap to register drop spot
-			teleportToObject(target, -1, true)
-			task.wait(0.08)
-			teleportToObject(target, -1, true)
-			task.wait(0.12)
-
-			local detector = target:FindFirstChildWhichIsA("ClickDetector", true)
-			if detector and fireclickdetector then
-				pcall(function()
-					fireclickdetector(detector)
-				end)
+	player.CharacterAdded:Connect(function(newChar)
+		if HubState.stayHumanMode then return end
+		if not HubState.autoFarmActive and not HubState.tpMoneyToPlayerActive then return end
+		task.spawn(function()
+			local hum = newChar:WaitForChild("Humanoid", 5)
+			if hum then
+				local t0 = os.clock()
+				while (HubState.autoFarmActive or HubState.tpMoneyToPlayerActive) and not HubState.stayHumanMode and hum.Health <= 0 and (os.clock() - t0) < 4 do
+					task.wait(0.1)
+				end
 			end
-		else
-			teleport(REGISTER_CF, true)
-			task.wait(0.12)
-		end
-	end
+			task.wait(0.25)
+			if (HubState.autoFarmActive or HubState.tpMoneyToPlayerActive) and not HubState.stayHumanMode and not isPlayerRat() then
+				ensureRatMorphIfDeadOrNormal(function() return (HubState.autoFarmActive or HubState.tpMoneyToPlayerActive) and not HubState.stayHumanMode end)
+			end
+		end)
+	end)
 
-	makeToggle(autoFarmPage, "Auto Farm Money", false, function(state)
+	makeToggle(autoFarmPage, "Auto Farm (Vault -> Mouth -> Register)", false, function(state)
 		HubState.autoFarmActive = state
 		HubState.farmSessionToken += 1
 		local token = HubState.farmSessionToken
-		if not state then
-			sendNotification("Auto Farm Money", "Stopped.")
-			return
-		end
+		if not state then return end
 
 		if HubState.stayHumanMode then
 			HubState.stayHumanMode = false
@@ -2120,61 +2386,30 @@ do
 			return HubState.autoFarmActive and HubState.farmSessionToken == token and not HubState.stayHumanMode
 		end
 
-		-- Become a rat
-		if triggerRatMorphRemote() then
-			task.wait(2)
+		if not ensureRatMorphIfDeadOrNormal(isRunning) then
+			sendNotification("Rat Morph", "Attempting rat morph + entering vault...")
 		end
 
-		local lastVaultEntry = 0
+		local vaultTimer = createVaultTimerState()
 
 		task.spawn(function()
 			while isRunning() do
-				local gameplay = workspace:FindFirstChild("Gameplay")
-				local bank = gameplay and gameplay:FindFirstChild("Bank")
-				local entrance = bank and bank:FindFirstChild("VaultEntrance")
-
-				if entrance then
-					if (os.clock() - lastVaultEntry) >= VAULT_REENTRY_SECONDS or lastVaultEntry == 0 then
-						lastVaultEntry = os.clock()
-					end
-					teleportToObject(entrance, 3, true)
-					task.wait(4)
-					if not isRunning() then break end
-
-					local vault = gameplay and gameplay:FindFirstChild("TheVault")
-					local level = vault and vault:FindFirstChild("Level")
-					local ending = level and level:FindFirstChild("End")
-					local suitcase = ending and ending:FindFirstChild("Suitcase")
-
-					if suitcase then
-						teleportToObject(suitcase, 3, true)
-						task.wait(0.45)
-						if not isRunning() then break end
-
-						local items = getItemsFolder()
-						local money = items and items:FindFirstChild("Money")
-						local remote = getGameRemoteEvent()
-
-						if money and remote then
-							pcall(function()
-								remote:FireServer("gameplay.grabItemAsAnimal", { targetPart = money })
-							end)
-						end
-
-						task.wait(0.3)
-						if not isRunning() then break end
-
-						dropMoneyAtRegisterFast(isRunning)
-					end
+				local okCycle = runMoneyCycle(function() return REGISTER_CF end, isRunning, vaultTimer, true)
+				if not isRunning() then break end
+				if not okCycle then
+					sendNotification("Auto Farm", "Could not get cash into mouth; retrying vault.")
+					task.wait(0.25)
 				end
 
-				task.wait(0.4)
+				if isRunning() and shouldForceVaultReentry(vaultTimer) then
+					enterVault(isRunning, vaultTimer)
+				end
 			end
 			if HubState.farmSessionToken == token then
 				HubState.autoFarmActive = false
 			end
 		end)
-	end, "money")
+	end, "rat")
 end
 
 -- BOXES TAB (BREAD, MEAT & CHEESE, LETTUCE + WARNING + LIVE TRACKER)
@@ -2333,5 +2568,5 @@ do
 end
 
 if main then main.Visible = true; refreshScale() end
-sendNotification("WinterHub V11.16", "Clean tabs, Morph (Rat/Cat/Human) & fast Auto Farm Money ready.")
-print("[WinterHub V11.16] Loaded cleanly.")
+sendNotification("WinterHub V11.14", "Smaller reopen button + icicles + all Auto Spammer toggles ready.")
+print("[WinterHub V11.14] Loaded cleanly.")

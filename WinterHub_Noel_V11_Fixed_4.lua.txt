@@ -1,4 +1,4 @@
--- WINTERHUB: COOK BURGERS NOEL V11.7 (FULL ORIGINAL UI RESTORED + TP MONEY TO PLAYER - PART 1/2)
+-- WINTERHUB: COOK BURGERS NOEL V11.8 (SNOW UI + BOTTOM ICICLES + ACTION TARGETS - PART 1/2)
 
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -29,13 +29,10 @@ local HubState = {
 	actionDebounces = {},
 	lastTpClock = 0,
 	antiAfkEnabled = false,
-	liveEspEnabled = true,
 	activePlateLoop = false,
-	activeFreezerLoop = false,
 	activeSupplyLoop = false,
 	activeMeatCheeseLoop = false,
 	activeLettuceLoop = false,
-	activeDoorLoop = false,
 	godMode = false,
 	godHealthConn = nil,
 	currentSpeed = 16,
@@ -43,7 +40,6 @@ local HubState = {
 	infJumpActive = false,
 	noclipActive = false,
 	autoFarmActive = false,
-	farmStateVersion = 0,
 	farmSessionToken = 0,
 	tpMoneyToPlayerActive = false,
 	tpMoneyTargetPlayer = nil,
@@ -55,13 +51,10 @@ local HubState = {
 	spinVelocity = 1,
 	spinning = false,
 	openButton = nil,
-	setToggleButtonVisible = nil,
-	calcWindow = nil,
-	refreshCashCalculator = nil,
-	setCalcWindowVisible = nil
+	setToggleButtonVisible = nil
 }
 
-local function getCustomFont(bold)
+local function getCustomFont()
 	local ok, f = pcall(function()
 		return Font.fromEnum(Enum.Font.FredokaOne)
 	end)
@@ -69,8 +62,8 @@ local function getCustomFont(bold)
 	return Font.new("rbxasset://fonts/families/FredokaOne.json")
 end
 
-local CUSTOM_FONT = getCustomFont(false)
-local CUSTOM_FONT_BOLD = getCustomFont(true)
+local CUSTOM_FONT = getCustomFont()
+local CUSTOM_FONT_BOLD = CUSTOM_FONT
 
 if not math.round then
 	math.round = function(x)
@@ -522,8 +515,8 @@ local function buildSculptedSnowAndIce(parentFrame, opts)
 	opts = opts or {}
 	local canopyHeight = opts.canopyHeight or 22
 	local lobeCount = opts.lobeCount or 9
-	local bottomIcicleCount = opts.bottomIcicleCount or 5
-	local bottomIcicles = (opts.bottomIcicles == true)
+	local bottomIcicleCount = opts.bottomIcicleCount or 7
+	local bottomIcicles = (opts.bottomIcicles ~= false)
 	local baseZ = (parentFrame.ZIndex or 10) + 14
 
 	local canopy = safeNew("Frame", {
@@ -555,19 +548,6 @@ local function buildSculptedSnowAndIce(parentFrame, opts)
 				ColorSequenceKeypoint.new(1, COLORS.SnowShade)
 			})
 		}, baseCushion)
-	end
-
-	local underLip = safeNew("Frame", {
-		Name = "SnowUnderLip",
-		Size = UDim2.new(1, -6, 0, math.max(5, math.round(canopyHeight * 0.34))),
-		Position = UDim2.new(0, 3, 0, math.round(canopyHeight * 0.6)),
-		BackgroundColor3 = COLORS.SnowShade,
-		BackgroundTransparency = 0.14,
-		BorderSizePixel = 0,
-		ZIndex = baseZ
-	}, canopy)
-	if underLip then
-		safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, underLip)
 	end
 
 	local lobeWeights = { 1.15, 0.9, 1.3, 1.0, 1.25, 0.85, 1.2, 0.95, 1.15 }
@@ -603,36 +583,13 @@ local function buildSculptedSnowAndIce(parentFrame, opts)
 				})
 			}, puff)
 		end
-
 		cursorScale += wNorm
 	end
-
-	local leftDrape = safeNew("Frame", {
-		Name = "LeftCornerSnowDrape",
-		Size = UDim2.new(0, 12, 0, canopyHeight + 8),
-		Position = UDim2.new(0, 0, 0, 2),
-		BackgroundColor3 = COLORS.SnowMid,
-		BackgroundTransparency = 0.04,
-		BorderSizePixel = 0,
-		ZIndex = baseZ + 2
-	}, canopy)
-	if leftDrape then safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, leftDrape) end
-
-	local rightDrape = safeNew("Frame", {
-		Name = "RightCornerSnowDrape",
-		Size = UDim2.new(0, 12, 0, canopyHeight + 8),
-		Position = UDim2.new(1, -12, 0, 2),
-		BackgroundColor3 = COLORS.SnowMid,
-		BackgroundTransparency = 0.04,
-		BorderSizePixel = 0,
-		ZIndex = baseZ + 2
-	}, canopy)
-	if rightDrape then safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, rightDrape) end
 
 	if bottomIcicles then
 		local botHolder = safeNew("Frame", {
 			Name = "BottomIcicleHolder",
-			Size = UDim2.new(1, 0, 0, 12),
+			Size = UDim2.new(1, 0, 0, 14),
 			Position = UDim2.new(0, 0, 1, -2),
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
@@ -641,8 +598,8 @@ local function buildSculptedSnowAndIce(parentFrame, opts)
 		if botHolder then
 			for i = 1, bottomIcicleCount do
 				local frac = i / (bottomIcicleCount + 1)
-				local len = (i % 2 == 1) and 10 or 7
-				local wid = (i % 2 == 1) and 5 or 4
+				local len = (i % 2 == 1) and 12 or 8
+				local wid = (i % 2 == 1) and 6 or 4
 				addTaperedIcicle(botHolder, frac, 0, wid, len, baseZ + 2)
 			end
 		end
@@ -652,7 +609,7 @@ local function buildSculptedSnowAndIce(parentFrame, opts)
 end
 
 --------------------------------------------------
--- SCREEN INTERFACE, LOADER, SIDEBAR & TABS
+-- SCREEN INTERFACE, SIDEBAR & TABS
 --------------------------------------------------
 
 local primaryParent, fallbackParent = getGuiParent()
@@ -733,20 +690,11 @@ local bgDecal = safeNew("ImageLabel", {
 }, main)
 if bgDecal then safeNew("UICorner", { CornerRadius = UDim.new(0, 22) }, bgDecal) end
 
-local frostOverlay = safeNew("Frame", {
-	Size = UDim2.new(1, 0, 1, 0),
-	BackgroundColor3 = Color3.fromRGB(12, 26, 42),
-	BackgroundTransparency = 0.72,
-	BorderSizePixel = 0,
-	ZIndex = 11
-}, main)
-if frostOverlay then safeNew("UICorner", { CornerRadius = UDim.new(0, 22) }, frostOverlay) end
-
 buildSculptedSnowAndIce(main, {
 	canopyHeight = 24,
 	lobeCount = 10,
 	bottomIcicles = true,
-	bottomIcicleCount = 6
+	bottomIcicleCount = 7
 })
 makeDraggable(main, main)
 attachSnowAnimation(main, 22, 22, 12)
@@ -767,7 +715,7 @@ local function sendNotification(titleText, bodyText)
 
 		safeNew("UICorner", { CornerRadius = UDim.new(0, 14) }, notifFrame)
 		safeNew("UIStroke", { Color = COLORS.GlowAccent, Thickness = 1.6 }, notifFrame)
-		buildSculptedSnowAndIce(notifFrame, { canopyHeight = 14, lobeCount = 6, bottomIcicles = false })
+		buildSculptedSnowAndIce(notifFrame, { canopyHeight = 14, lobeCount = 6, bottomIcicles = true, bottomIcicleCount = 3 })
 		attachSnowAnimation(notifFrame, 8, 14, 51)
 		buildSnowflakeOrbIcon(notifFrame, 32, UDim2.new(0, 27, 0.5, 2), 52)
 
@@ -1355,7 +1303,23 @@ local function teleport(cf)
 	local hrp = getHRP()
 	if hrp then hrp.CFrame = cf end
 end
--- WINTERHUB: COOK BURGERS NOEL V11.7 (FULL ORIGINAL UI RESTORED + TP MONEY TO PLAYER - PART 2/2)
+-- WINTERHUB: COOK BURGERS NOEL V11.8 (SNOW UI + BOTTOM ICICLES + ACTION TARGETS - PART 2/3)
+
+local function firePathAction(list)
+	local cur = workspace
+	for _, name in ipairs(list) do
+		cur = cur and cur:FindFirstChild(name)
+		if not cur then return false end
+	end
+	pcall(function()
+		if cur:IsA("RemoteEvent") then
+			cur:FireServer()
+		elseif cur:IsA("RemoteFunction") then
+			cur:InvokeServer()
+		end
+	end)
+	return true
+end
 
 player.Idled:Connect(function()
 	if HubState.antiAfkEnabled and camera then
@@ -1410,15 +1374,7 @@ do
 end
 
 local function triggerRatMorphRemote()
-	local potion = workspace:FindFirstChild("Entities")
-		and workspace.Entities:FindFirstChild("Items")
-		and workspace.Entities.Items:FindFirstChild("Potion")
-	local ctx = potion and potion:FindFirstChild("ContextAction")
-	if ctx then
-		pcall(function() ctx:FireServer() end)
-		return true
-	end
-	return false
+	return firePathAction({ "Entities", "Items", "Potion", "ContextAction" })
 end
 
 makeButton(ratZonePage, "Trigger Rat Morph FE", function()
@@ -1434,31 +1390,36 @@ makeButton(ratZonePage, "Reset Character State", function()
 	if hum then hum.Health = 0 end
 end, "rat")
 
+-- ACTION TARGETS (MICROWAVE, FIRE EXTINGUISHER, DOOR 1, DOOR 2, TRASHBAG - NO GENERIC DOOR LOOP)
+makeButton(spammerPage, "Microwave", function()
+	firePathAction({ "Entities", "Items", "Microwave", "Body", "ContextAction" })
+end, "plate")
+
+makeButton(spammerPage, "Fire Extinguisher", function()
+	firePathAction({ "Entities", "Items", "Extinguisher", "Extinguisher", "ContextAction" })
+end, "shield")
+
+makeButton(spammerPage, "FridgeDoor", function()
+	firePathAction({ "Restaurant", "Fridge", "Door", "FridgeDoor", "ContextAction" })
+end, "freezer")
+
+makeButton(spammerPage, "FreezerDoor", function()
+	firePathAction({ "Restaurant", "Freezer", "Door", "FreezerDoor", "ContextAction" })
+end, "freezer")
+
+makeButton(spammerPage, "Lid", function()
+	firePathAction({ "Restaurant", "Container", "Door", "Lid", "ContextAction" })
+end, "case")
+
 makeToggle(spammerPage, "Auto-Spam Plates", false, function(state)
 	HubState.activePlateLoop = state
 	task.spawn(function()
 		while HubState.activePlateLoop do
-			pcall(function()
-				local btn = workspace.Restaurant.PlateDispenser.DispenserButton
-				if btn and btn:FindFirstChild("ContextAction") then btn.ContextAction:FireServer() end
-			end)
+			firePathAction({ "Restaurant", "PlateDispenser", "DispenserButton", "ContextAction" })
 			task.wait(0.2)
 		end
 	end)
 end, "plate")
-
-makeToggle(spammerPage, "Spam Freezer/Fridge Doors", false, function(state)
-	HubState.activeFreezerLoop = state
-	task.spawn(function()
-		while HubState.activeFreezerLoop do
-			pcall(function()
-				workspace.Restaurant.Freezer.FreezerDoor.FreezerDoor.ContextAction:FireServer()
-				workspace.Restaurant.Fridge.FridgeDoor.FridgeDoor.ContextAction:FireServer()
-			end)
-			task.wait(0.2)
-		end
-	end)
-end, "freezer")
 
 local function fireOrderButton(buttonName)
 	pcall(function()
@@ -1504,22 +1465,6 @@ makeToggle(spammerPage, "Auto-Spam Lettuce Crates", false, function(state)
 	end)
 end, "bacon")
 
-makeToggle(spammerPage, "Auto-Spam All Doors", false, function(state)
-	HubState.activeDoorLoop = state
-	task.spawn(function()
-		while HubState.activeDoorLoop do
-			for _, door in ipairs(workspace:GetDescendants()) do
-				if not HubState.activeDoorLoop then break end
-				if door:IsA("BasePart") and (string.find(string.lower(door.Name), "door") or door.Name == "Glass") then
-					local context = door:FindFirstChild("ContextAction") or (door.Parent and door.Parent:FindFirstChild("ContextAction"))
-					if context then pcall(function() context:FireServer() end) end
-				end
-			end
-			task.wait(0.6)
-		end
-	end)
-end, "door")
-
 do
 	local infBtn = makeButton(infYieldPage, "INJECT INFINITE YIELD PROTOCOL", function()
 		sendNotification("Loading Protocol", "Fetching Infinite Yield...")
@@ -1530,6 +1475,7 @@ do
 	end, "hat")
 	if infBtn then infBtn.Size = UDim2.new(1, 0, 0, 42) end
 end
+-- WINTERHUB: COOK BURGERS NOEL V11.8 (SNOW UI + BOTTOM ICICLES + ACTION TARGETS - PART 3/3)
 
 local function applyGodModeToHumanoid(hum)
 	if not hum then return end
@@ -1729,7 +1675,7 @@ do
 		Size = UDim2.new(1, 0, 0, 28),
 		BackgroundColor3 = COLORS.InnerCard,
 		BackgroundTransparency = 0.48,
-		Text = "Selected Target: None (tap Select on a player)",
+		Text = "Selected Target: None (tap Target on a player)",
 		FontFace = CUSTOM_FONT_BOLD,
 		TextSize = 11,
 		TextColor3 = COLORS.TextCyan,
@@ -1804,7 +1750,7 @@ do
 			selectedTargetLabel.Text = "Selected Target: " .. t.DisplayName .. " (@" .. t.Name .. ")"
 			selectedTargetLabel.TextColor3 = COLORS.TextBrightCyan
 		else
-			selectedTargetLabel.Text = "Selected Target: None (tap Select on a player)"
+			selectedTargetLabel.Text = "Selected Target: None (tap Target on a player)"
 			selectedTargetLabel.TextColor3 = COLORS.TextCyan
 		end
 	end
@@ -2142,7 +2088,7 @@ do
 			HubState.kutuAcConnection = RunService.Heartbeat:Connect(function()
 				if not HubState.kutuAc or (os.clock() - last) < 0.15 then return end
 				last = os.clock()
-				pcall(function() workspace.Entities.Items.Box.ContextAction:FireServer() end)
+				firePathAction({ "Entities", "Items", "Box", "ContextAction" })
 			end)
 		end
 	end, "bun")
@@ -2166,7 +2112,6 @@ end
 -- CASH CALCULATOR (SCOPED)
 do
 	local win = safeNew("Frame", { Name = "IceCashCalc", Size = UDim2.new(0, 275, 0, 210), Position = UDim2.new(0.5, 40, 0.5, -105), BackgroundColor3 = Color3.fromRGB(14, 30, 48), BackgroundTransparency = 0.25, Visible = false, ZIndex = 55 }, gui)
-	HubState.calcWindow = win
 	if win then
 		safeNew("UICorner", { CornerRadius = UDim.new(0, 18) }, win)
 		buildSculptedSnowAndIce(win, { canopyHeight = 18, lobeCount = 7, bottomIcicles = true, bottomIcicleCount = 4 })
@@ -2189,7 +2134,7 @@ do
 	end
 end
 
--- SERVER & REOPEN BUTTON (WITH SNOW CANOPY, NO BOTTOM ICICLES)
+-- SERVER & REOPEN BUTTON (WITH SNOW CANOPY + BOTTOM ICICLES)
 makeButton(serverPage, "Rejoin Same Server Instance", function()
 	TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, player)
 end, "server")
@@ -2199,7 +2144,7 @@ do
 	HubState.openButton = openBtn
 	if openBtn then
 		safeNew("UICorner", { CornerRadius = UDim.new(0, 16) }, openBtn)
-		buildSculptedSnowAndIce(openBtn, { canopyHeight = 16, lobeCount = 6, bottomIcicles = false })
+		buildSculptedSnowAndIce(openBtn, { canopyHeight = 16, lobeCount = 6, bottomIcicles = true, bottomIcicleCount = 4 })
 		attachSnowAnimation(openBtn, 10, 16, 61)
 		makeDraggable(openBtn, openBtn)
 		HubState.setToggleButtonVisible = function(v) openBtn.Visible = v end
@@ -2213,5 +2158,5 @@ do
 end
 
 if main then main.Visible = true; refreshScale() end
-sendNotification("WinterHub V11.7", "Restored snow UI + TP Money to Player loop.")
-print("[WinterHub V11.7] Loaded cleanly.")
+sendNotification("WinterHub V11.8", "Snow UI + bottom icicles + updated action targets loaded.")
+print("[WinterHub V11.8] Loaded cleanly.")

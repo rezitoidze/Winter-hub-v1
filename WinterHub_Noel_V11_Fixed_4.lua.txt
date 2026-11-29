@@ -1,4 +1,4 @@
--- WINTERHUB: COOK BURGERS NOEL V11.8 (SNOW UI + BOTTOM ICICLES + ACTION TARGETS - PART 1/2)
+-- WINTERHUB: COOK BURGERS NOEL V11.9 (CHUNK 1/3 - CORE UI, SNOW & TABS)
 
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -205,10 +205,6 @@ local function makeDraggable(frame, inputObjectFrame)
 	end)
 end
 
---------------------------------------------------
--- CUSTOM PROCEDURAL SNOWFLAKE ORB
---------------------------------------------------
-
 local function buildSnowflakeOrbIcon(parent, sizePx, posUDim2, zIdx)
 	if not parent then return nil end
 	local orb = safeNew("Frame", {
@@ -278,13 +274,8 @@ local function buildSnowflakeOrbIcon(parent, sizePx, posUDim2, zIdx)
 			end
 		end
 	end
-
 	return orb
 end
-
---------------------------------------------------
--- COOK BURGERS PROCEDURAL BUTTON ICONS
---------------------------------------------------
 
 local function buildCookBurgersBadge(parent, style, zIdx)
 	if not parent then return nil end
@@ -379,7 +370,6 @@ local function buildCookBurgersBadge(parent, style, zIdx)
 		part(0.74, 0.16, 0.5, 0.56, Color3.fromRGB(115, 58, 30), UDim.new(0, 3))
 		part(0.76, 0.18, 0.5, 0.72, Color3.fromRGB(205, 134, 62), UDim.new(0, 4))
 	end
-
 	return badge
 end
 
@@ -404,10 +394,6 @@ local function inferCookBurgersStyle(text)
 	if string.find(s, "server") or string.find(s, "rejoin") or string.find(s, "jump to") then return "server" end
 	return "burger"
 end
-
---------------------------------------------------
--- SNOWY AMBIENT, TAB CLICK BURST & SNOW DRIP STONE
---------------------------------------------------
 
 local function spawnTabClickSnowBurst(buttonFrame)
 	if not buttonFrame or not buttonFrame.Parent then return end
@@ -604,13 +590,8 @@ local function buildSculptedSnowAndIce(parentFrame, opts)
 			end
 		end
 	end
-
 	return canopy
 end
-
---------------------------------------------------
--- SCREEN INTERFACE, SIDEBAR & TABS
---------------------------------------------------
 
 local primaryParent, fallbackParent = getGuiParent()
 local gui = safeNew("ScreenGui", {
@@ -1303,7 +1284,7 @@ local function teleport(cf)
 	local hrp = getHRP()
 	if hrp then hrp.CFrame = cf end
 end
--- WINTERHUB: COOK BURGERS NOEL V11.8 (SNOW UI + BOTTOM ICICLES + ACTION TARGETS - PART 2/3)
+-- WINTERHUB: COOK BURGERS NOEL V11.9 (CHUNK 2/3 - FEATURES, TELEPORTS & MECHANICS)
 
 local function firePathAction(list)
 	local cur = workspace
@@ -1390,7 +1371,6 @@ makeButton(ratZonePage, "Reset Character State", function()
 	if hum then hum.Health = 0 end
 end, "rat")
 
--- ACTION TARGETS (MICROWAVE, FIRE EXTINGUISHER, DOOR 1, DOOR 2, TRASHBAG - NO GENERIC DOOR LOOP)
 makeButton(spammerPage, "Microwave", function()
 	firePathAction({ "Entities", "Items", "Microwave", "Body", "ContextAction" })
 end, "plate")
@@ -1475,7 +1455,6 @@ do
 	end, "hat")
 	if infBtn then infBtn.Size = UDim2.new(1, 0, 0, 42) end
 end
--- WINTERHUB: COOK BURGERS NOEL V11.8 (SNOW UI + BOTTOM ICICLES + ACTION TARGETS - PART 3/3)
 
 local function applyGodModeToHumanoid(hum)
 	if not hum then return end
@@ -1613,8 +1592,8 @@ workspace.DescendantRemoving:Connect(function(obj)
 	if HubState.uiButtons[obj] then HubState.uiButtons[obj]:Destroy(); HubState.uiButtons[obj] = nil end
 	HubState.trackedMoney[obj] = nil
 end)
+-- WINTERHUB: COOK BURGERS NOEL V11.9 (CHUNK 3/3 - AUTO FARM, TP MONEY TO PLAYER, BOXES & UI FINAL)
 
--- SHARED VAULT & GRAB HELPER FOR AUTO FARM + TP MONEY TO PLAYER
 local VAULT_CF = CFrame.new(-26.6894855, 93.9886703, -155.725723)
 local REGISTER_CF = CFrame.new(-61.6970634, 86.6000061, -337.484375)
 
@@ -1653,13 +1632,13 @@ local function grabVaultMoneyCycle(shouldContinue)
 	return grabbedAny
 end
 
--- TP MONEY TAB (TARGET PLAYER SELECT + TOGGLE LOOP: VAULT -> GRAB MONEY -> TELEPORT TO PLAYER)
+-- TP MONEY TAB (TARGET PLAYER SELECT + TOGGLE LOOP: RAT -> VAULT -> GRAB MONEY -> DROP TO PLAYER)
 do
 	local headerInfo = safeNew("TextLabel", {
 		Size = UDim2.new(1, 0, 0, 36),
 		BackgroundColor3 = COLORS.InnerCard,
 		BackgroundTransparency = 0.42,
-		Text = "TP MONEY ❄️ — Select a player below, then toggle Vault -> Grab -> TP to Player",
+		Text = "TP MONEY ❄️ — Pick a player below, then toggle Rat -> Vault -> Grab -> Drop to Player",
 		FontFace = CUSTOM_FONT_BOLD,
 		TextSize = 11,
 		TextColor3 = COLORS.TextBrightCyan,
@@ -1685,13 +1664,30 @@ do
 		safeNew("UICorner", { CornerRadius = UDim.new(0, 9) }, selectedTargetLabel)
 	end
 
-	makeToggle(tpMoneyPage, "TP Money to Player (Vault -> Grab -> TP Loop)", false, function(state)
+	local clickLock = false
+	local function dropCashAtCurrentSpot()
+		if clickLock then return end
+		clickLock = true
+		pcall(function()
+			local vim = game:GetService("VirtualInputManager")
+			local vp = camera and camera.ViewportSize or Vector2.new(1280, 720)
+			if vim then
+				vim:SendMouseButtonEvent(vp.X / 2, vp.Y / 2, 0, true, game, 0)
+				task.wait(0.03)
+				vim:SendMouseButtonEvent(vp.X / 2, vp.Y / 2, 0, false, game, 0)
+			end
+		end)
+		task.wait(0.1)
+		clickLock = false
+	end
+
+	makeToggle(tpMoneyPage, "TP Money to Player (Rat -> Vault -> Drop)", false, function(state)
 		HubState.tpMoneyToPlayerActive = state
 		HubState.tpMoneySessionToken += 1
 		local myToken = HubState.tpMoneySessionToken
 
 		if not state then
-			sendNotification("TP Money Loop", "Stopped teleporting money to player.")
+			sendNotification("TP Money Loop", "Stopped dropping money to player.")
 			return
 		end
 
@@ -1709,7 +1705,7 @@ do
 			return
 		end
 
-		sendNotification("TP Money Loop", "Farming vault cash for " .. HubState.tpMoneyTargetPlayer.Name .. "...")
+		sendNotification("TP Money Loop", "Rat-farming vault cash to drop for " .. HubState.tpMoneyTargetPlayer.Name .. "...")
 
 		task.spawn(function()
 			while HubState.tpMoneyToPlayerActive and HubState.tpMoneySessionToken == myToken do
@@ -1728,9 +1724,11 @@ do
 
 				local tHrp = target.Character and target.Character:FindFirstChild("HumanoidRootPart")
 				if tHrp then
-					teleport(tHrp.CFrame + Vector3.new(0, 2, 0))
+					teleport(tHrp.CFrame + Vector3.new(0, 1.5, 0))
+					task.wait(0.2)
+					dropCashAtCurrentSpot()
 				end
-				task.wait(0.35)
+				task.wait(0.25)
 			end
 		end)
 	end, "money")
@@ -1828,7 +1826,7 @@ do
 				runOnce("tpselect_" .. p.UserId, 0.2, function()
 					HubState.tpMoneyTargetPlayer = p
 					refreshTargetLabel()
-					sendNotification("Target Selected", "TP Money loop will teleport to " .. p.Name .. ".")
+					sendNotification("Target Selected", "TP Money loop will drop cash at " .. p.Name .. ".")
 				end)
 			end)
 		end
@@ -2158,5 +2156,5 @@ do
 end
 
 if main then main.Visible = true; refreshScale() end
-sendNotification("WinterHub V11.8", "Snow UI + bottom icicles + updated action targets loaded.")
-print("[WinterHub V11.8] Loaded cleanly.")
+sendNotification("WinterHub V11.9", "All 3 chunks loaded with Rat->Vault->Player drop & debounce guards.")
+print("[WinterHub V11.9] Loaded cleanly.")

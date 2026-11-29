@@ -1722,10 +1722,15 @@ workspace.DescendantRemoving:Connect(function(obj)
 	if HubState.uiButtons[obj] then HubState.uiButtons[obj]:Destroy(); HubState.uiButtons[obj] = nil end
 	HubState.trackedMoney[obj] = nil
 end)
--- WINTERHUB: COOK BURGERS NOEL V11.16 (CHUNK 3/3 - VAULT->SUITCASE->PLACE CASH SPOT AUTO FARM + FREEZE DROP)
+-- WINTERHUB: COOK BURGERS NOEL V11.16 (CHUNK 3/3 - VAULT->SUITCASE->PLACE CASH SPOT AUTO FARM + FAST DROP)
 
 local VAULT_CF = CFrame.new(-26.6894855, 93.9886703, -155.725723)
-local PLACE_CASH_CF = CFrame.new(-60.9414635, 85.7494202, -338.049683)
+local PLACE_CASH_CF = CFrame.new(
+	-61.8322754, 86.6000061, -339.398315,
+	-0.995036483, 7.4296973e-09, -0.099510774,
+	-1.18561272e-09, 1, 8.65175167e-08,
+	0.099510774, 8.724089e-08, -0.995036483
+)
 local REGISTER_CF = PLACE_CASH_CF
 
 local VAULT_REENTRY_SECONDS = 7.4
@@ -2057,73 +2062,13 @@ do
 	end)
 end
 
--- AUTO FARM MONEY (VAULT ENTRANCE -> SUITCASE -> GRAB ITEM AS ANIMAL -> FREEZE AT PLACE CASH SPOT)
+-- AUTO FARM MONEY (VAULT ENTRANCE -> SUITCASE -> GRAB ITEM AS ANIMAL -> FAST PLACE CASH DROP)
 do
-	local registerFreezeConn = nil
-
-	local function setRegisterFreeze(freeze)
-		if registerFreezeConn then
-			registerFreezeConn:Disconnect()
-			registerFreezeConn = nil
-		end
-
-		local c = getCharacter()
-		local hrp = c and c:FindFirstChild("HumanoidRootPart")
-		local hum = c and c:FindFirstChildOfClass("Humanoid")
-
-		if freeze then
-			if hrp then
-				pcall(function()
-					hrp.AssemblyLinearVelocity = Vector3.zero
-					hrp.AssemblyAngularVelocity = Vector3.zero
-					hrp.CFrame = PLACE_CASH_CF
-					hrp.Anchored = true
-				end)
-			end
-			if hum then
-				pcall(function()
-					hum.WalkSpeed = 0
-					hum.JumpPower = 0
-				end)
-			end
-			registerFreezeConn = RunService.Heartbeat:Connect(function()
-				local curChar = getCharacter()
-				local curHrp = curChar and curChar:FindFirstChild("HumanoidRootPart")
-				if curHrp then
-					pcall(function()
-						curHrp.CFrame = PLACE_CASH_CF
-						curHrp.AssemblyLinearVelocity = Vector3.zero
-						curHrp.AssemblyAngularVelocity = Vector3.zero
-						if not curHrp.Anchored then
-							curHrp.Anchored = true
-						end
-					end)
-				end
-			end)
-		else
-			if hrp then
-				pcall(function()
-					hrp.Anchored = false
-					hrp.AssemblyLinearVelocity = Vector3.zero
-					hrp.AssemblyAngularVelocity = Vector3.zero
-				end)
-			end
-			if hum then
-				pcall(function()
-					hum.WalkSpeed = HubState.currentSpeed or 16
-					hum.JumpPower = HubState.currentJump or 50
-				end)
-			end
-		end
-	end
-
 	makeButton(autoFarmPage, "Place Cash Spot", function()
-		setRegisterFreeze(false)
 		teleport(PLACE_CASH_CF, true)
 	end, "money")
 
 	makeButton(autoFarmPage, "Breach Bank Vault Room", function()
-		setRegisterFreeze(false)
 		teleport(VAULT_CF, true)
 	end, "vault")
 
@@ -2134,13 +2079,11 @@ do
 	end
 
 	local function dropMoneyAtPlaceCashFast(isRunning)
-		if not isRunning() or HubState.stayHumanMode then
-			setRegisterFreeze(false)
-			return
-		end
-
-		setRegisterFreeze(true)
-		task.wait(0.35)
+		if not isRunning() or HubState.stayHumanMode then return end
+		teleport(PLACE_CASH_CF, true)
+		task.wait(0.04)
+		teleport(PLACE_CASH_CF, true)
+		task.wait(0.06)
 
 		local restaurant = workspace:FindFirstChild("Restaurant")
 		local register = restaurant and restaurant:FindFirstChild("CashRegister")
@@ -2163,9 +2106,6 @@ do
 				end
 			end)
 		end
-
-		task.wait(0.15)
-		setRegisterFreeze(false)
 	end
 
 	makeToggle(autoFarmPage, "Auto Farm Money", false, function(state)
@@ -2173,7 +2113,6 @@ do
 		HubState.farmSessionToken += 1
 		local token = HubState.farmSessionToken
 		if not state then
-			setRegisterFreeze(false)
 			sendNotification("Auto Farm Money", "Stopped.")
 			return
 		end
@@ -2203,7 +2142,6 @@ do
 					if (os.clock() - lastVaultEntry) >= VAULT_REENTRY_SECONDS or lastVaultEntry == 0 then
 						lastVaultEntry = os.clock()
 					end
-					setRegisterFreeze(false)
 					teleportToObject(entrance, 3, true)
 					task.wait(4)
 					if not isRunning() then break end
@@ -2237,7 +2175,6 @@ do
 
 				task.wait(0.35)
 			end
-			setRegisterFreeze(false)
 			if HubState.farmSessionToken == token then
 				HubState.autoFarmActive = false
 			end

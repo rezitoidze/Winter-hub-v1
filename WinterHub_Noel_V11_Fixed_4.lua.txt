@@ -2077,29 +2077,79 @@ do
 		return events and events:FindFirstChild("RemoteEvent")
 	end
 
+	local function getRegisterDropTarget(register)
+		if not register then return nil end
+
+		local children = register:GetChildren()
+		local preferred = children[3]
+		if preferred then
+			if preferred:IsA("BasePart") then
+				return preferred
+			elseif preferred:IsA("Model") then
+				local pPart = preferred.PrimaryPart or preferred:FindFirstChildWhichIsA("BasePart", true)
+				if pPart then return pPart end
+			end
+		end
+
+		local detector = register:FindFirstChildWhichIsA("ClickDetector", true)
+		if detector and detector.Parent and detector.Parent:IsA("BasePart") then
+			return detector.Parent
+		end
+
+		local prompt = register:FindFirstChildWhichIsA("ProximityPrompt", true)
+		if prompt and prompt.Parent and prompt.Parent:IsA("BasePart") then
+			return prompt.Parent
+		end
+
+		for _, desc in ipairs(register:GetDescendants()) do
+			if desc:IsA("BasePart") then
+				local lname = string.lower(desc.Name)
+				if string.find(lname, "drop") or string.find(lname, "deposit") or string.find(lname, "cash") or string.find(lname, "slot") or string.find(lname, "tray") then
+					return desc
+				end
+			end
+		end
+
+		return register:IsA("BasePart") and register or register:FindFirstChildWhichIsA("BasePart", true)
+	end
+
 	local function dropMoneyAtRegisterFast(isRunning)
 		if not isRunning() or HubState.stayHumanMode then return end
 		local restaurant = workspace:FindFirstChild("Restaurant")
 		local register = restaurant and restaurant:FindFirstChild("CashRegister")
-		local regChildren = register and register:GetChildren()
-		local target = regChildren and regChildren[3]
+		local targetPart = getRegisterDropTarget(register)
 
-		if target then
-			-- Fast snap to register drop spot
-			teleportToObject(target, -1, true)
+		if targetPart then
+			local dropCf = targetPart.CFrame * CFrame.new(0, 1.5, 0)
+			teleport(dropCf, true)
+			task.wait(0.05)
+			teleport(dropCf, true)
 			task.wait(0.08)
-			teleportToObject(target, -1, true)
-			task.wait(0.12)
 
-			local detector = target:FindFirstChildWhichIsA("ClickDetector", true)
+			local detector = (targetPart.Parent and targetPart.Parent:FindFirstChildWhichIsA("ClickDetector", true))
+				or (register and register:FindFirstChildWhichIsA("ClickDetector", true))
 			if detector and fireclickdetector then
 				pcall(function()
 					fireclickdetector(detector)
 				end)
 			end
+
+			local prompt = (targetPart.Parent and targetPart.Parent:FindFirstChildWhichIsA("ProximityPrompt", true))
+				or (register and register:FindFirstChildWhichIsA("ProximityPrompt", true))
+			if prompt and prompt.Enabled then
+				pcall(function()
+					if typeof(fireproximityprompt) == "function" then
+						fireproximityprompt(prompt)
+					else
+						prompt:InputHoldBegin()
+						task.wait(0.05)
+						prompt:InputHoldEnd()
+					end
+				end)
+			end
 		else
 			teleport(REGISTER_CF, true)
-			task.wait(0.12)
+			task.wait(0.08)
 		end
 	end
 

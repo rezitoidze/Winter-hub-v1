@@ -1722,7 +1722,7 @@ workspace.DescendantRemoving:Connect(function(obj)
 	if HubState.uiButtons[obj] then HubState.uiButtons[obj]:Destroy(); HubState.uiButtons[obj] = nil end
 	HubState.trackedMoney[obj] = nil
 end)
--- WINTERHUB: COOK BURGERS NOEL V11.14 (CHUNK 3/3 - SHARED VAULT->MOUTH->DROP ENGINE + COMPACT REOPEN BUTTON)
+-- WINTERHUB: COOK BURGERS NOEL V11.13 (CHUNK 3/3 - SHARED VAULT->MOUTH->DROP ENGINE + 7.4S TIMER + RAT TRACKER)
 
 local VAULT_CF = CFrame.new(-26.6894855, 93.9886703, -155.725723)
 local REGISTER_CF = CFrame.new(
@@ -2004,6 +2004,7 @@ local function triggerDropAction(dropCf, useRegisterRemote)
 	return true
 end
 
+-- Executes Vault -> Mouth -> Drop to either REGISTER_CF or a dynamic target CFrame function
 local function runMoneyCycle(getDropCFrame, isRunning, timerState, useRegisterRemote)
 	if HubState.stayHumanMode then return false end
 	local before = snapshotMoneyKeys()
@@ -2524,7 +2525,7 @@ do
 	local win = safeNew("Frame", { Name = "IceCashCalc", Size = UDim2.new(0, 275, 0, 210), Position = UDim2.new(0.5, 40, 0.5, -105), BackgroundColor3 = Color3.fromRGB(14, 30, 48), BackgroundTransparency = 0.25, Visible = false, ZIndex = 55 }, gui)
 	if win then
 		safeNew("UICorner", { CornerRadius = UDim.new(0, 18) }, win)
-		buildSculptedSnowAndIce(win, { canopyHeight = 14, lobeCount = 7, bottomIcicles = true, bottomIcicleCount = 4, icicleScale = 1.0 })
+		buildSculptedSnowAndIce(win, { canopyHeight = 18, lobeCount = 7, bottomIcicles = true, bottomIcicleCount = 4 })
 		attachSnowAnimation(win, 10, 18, 56)
 		local hdr = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 34), Position = UDim2.new(0, 0, 0, 12), BackgroundColor3 = Color3.fromRGB(18, 36, 56), ZIndex = 57 }, win)
 		buildSnowflakeOrbIcon(hdr, 20, UDim2.new(0, 20, 0.5, 0), 58)
@@ -2544,18 +2545,18 @@ do
 	end
 end
 
--- SERVER & COMPACT REOPEN BUTTON (WITH SMALLER SNOW CANOPY + SMALLER ICICLES)
+-- SERVER & REOPEN BUTTON (WITH SNOW CANOPY + BOTTOM ICICLES)
 makeButton(serverPage, "Rejoin Same Server Instance", function()
 	TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, player)
 end, "server")
 
 do
-	local openBtn = safeNew("TextButton", { Name = "WinterHubReopenBtn", Size = UDim2.new(0, 168, 0, 38), Position = UDim2.new(0.5, -84, 0, 18), BackgroundColor3 = Color3.fromRGB(14, 34, 54), BackgroundTransparency = 0.22, ClipsDescendants = false, Text = "WinterHub", FontFace = CUSTOM_FONT_BOLD, TextSize = 13, TextColor3 = COLORS.TextBrightCyan, Visible = false, ZIndex = 60 }, gui)
+	local openBtn = safeNew("TextButton", { Name = "WinterHubReopenBtn", Size = UDim2.new(0, 224, 0, 52), Position = UDim2.new(0.5, -112, 0, 22), BackgroundColor3 = Color3.fromRGB(14, 34, 54), BackgroundTransparency = 0.22, ClipsDescendants = false, Text = "WinterHub", FontFace = CUSTOM_FONT_BOLD, TextSize = 16, TextColor3 = COLORS.TextBrightCyan, Visible = false, ZIndex = 60 }, gui)
 	HubState.openButton = openBtn
 	if openBtn then
-		safeNew("UICorner", { CornerRadius = UDim.new(0, 12) }, openBtn)
-		buildSculptedSnowAndIce(openBtn, { canopyHeight = 11, lobeCount = 5, bottomIcicles = true, bottomIcicleCount = 3, icicleScale = 0.85 })
-		attachSnowAnimation(openBtn, 8, 12, 61)
+		safeNew("UICorner", { CornerRadius = UDim.new(0, 16) }, openBtn)
+		buildSculptedSnowAndIce(openBtn, { canopyHeight = 16, lobeCount = 6, bottomIcicles = true, bottomIcicleCount = 4 })
+		attachSnowAnimation(openBtn, 10, 16, 61)
 		makeDraggable(openBtn, openBtn)
 		HubState.setToggleButtonVisible = function(v) openBtn.Visible = v end
 		openBtn.MouseButton1Click:Connect(function()
@@ -2568,5 +2569,1043 @@ do
 end
 
 if main then main.Visible = true; refreshScale() end
-sendNotification("WinterHub V11.14", "Smaller reopen button + icicles + all Auto Spammer toggles ready.")
-print("[WinterHub V11.14] Loaded cleanly.")
+sendNotification("WinterHub V11.13", "Human morph + Stay Human on reset added in Rat Zone.")
+print("[WinterHub V11.13] Loaded cleanly.")
+​-- WINTERHUB: COOK BURGERS NOEL V11.16 (CHUNK 2/3 - SPAMMERS, MECHANICS, PLAYERS & MONEY TRACKER)
+​makeToggle(spammerPage, "Auto-Spam Microwave", false, function(state)
+HubState.activeMicrowaveLoop = state
+task.spawn(function()
+while HubState.activeMicrowaveLoop do
+firePathAction({ "Entities", "Items", "Microwave", "Body", "ContextAction" })
+task.wait(0.2)
+end
+end)
+end, "plate")
+​makeToggle(spammerPage, "Auto-Spam Fire Extinguisher", false, function(state)
+HubState.activeExtinguisherLoop = state
+task.spawn(function()
+while HubState.activeExtinguisherLoop do
+firePathAction({ "Entities", "Items", "Extinguisher", "Extinguisher", "ContextAction" })
+task.wait(0.2)
+end
+end)
+end, "shield")
+​makeToggle(spammerPage, "Auto-Spam FridgeDoor (Door 1)", false, function(state)
+HubState.activeFridgeDoorLoop = state
+task.spawn(function()
+while HubState.activeFridgeDoorLoop do
+firePathAction({ "Restaurant", "Fridge", "Door", "FridgeDoor", "ContextAction" })
+task.wait(0.2)
+end
+end)
+end, "freezer")
+​makeToggle(spammerPage, "Auto-Spam FreezerDoor (Door 2)", false, function(state)
+HubState.activeFreezerDoorLoop = state
+task.spawn(function()
+while HubState.activeFreezerDoorLoop do
+firePathAction({ "Restaurant", "Freezer", "Door", "FreezerDoor", "ContextAction" })
+task.wait(0.2)
+end
+end)
+end, "door")
+​makeToggle(spammerPage, "Auto-Spam Trash / Lid", false, function(state)
+HubState.activeTrashLoop = state
+task.spawn(function()
+while HubState.activeTrashLoop do
+firePathAction({ "Restaurant", "Container", "Door", "Lid", "ContextAction" })
+task.wait(0.2)
+end
+end)
+end, "case")
+​makeToggle(spammerPage, "Auto-Spam Plates", false, function(state)
+HubState.activePlateLoop = state
+task.spawn(function()
+while HubState.activePlateLoop do
+firePathAction({ "Restaurant", "PlateDispenser", "DispenserButton", "ContextAction" })
+task.wait(0.2)
+end
+end)
+end, "plate")
+​local function fireOrderButton(buttonName)
+pcall(function()
+local orderBtn = workspace.Restaurant.IngredientsOrderScreens.MainScreen:FindFirstChild(buttonName)
+if orderBtn then
+if orderBtn:FindFirstChild("ContextAction") then orderBtn.ContextAction:FireServer() end
+local ev = ReplicatedStorage:FindFirstChild("Libs")
+and ReplicatedStorage.Libs:FindFirstChild("Events")
+and ReplicatedStorage.Libs.Events:FindFirstChild("RemoteEvent")
+if ev then ev:FireServer("interaction", { ["Object"] = orderBtn }) end
+end
+end)
+end
+​makeToggle(spammerPage, "Auto-Order Burger Buns", false, function(state)
+HubState.activeSupplyLoop = state
+task.spawn(function()
+while HubState.activeSupplyLoop do
+fireOrderButton("OrderButton1")
+task.wait(0.25)
+end
+end)
+end, "bun")
+​makeToggle(spammerPage, "Auto-Spam Meat & Cheese", false, function(state)
+HubState.activeMeatCheeseLoop = state
+task.spawn(function()
+while HubState.activeMeatCheeseLoop do
+fireOrderButton("OrderButton2")
+fireOrderButton("OrderButton3")
+task.wait(0.25)
+end
+end)
+end, "cheese")
+​makeToggle(spammerPage, "Auto-Spam Lettuce Crates", false, function(state)
+HubState.activeLettuceLoop = state
+task.spawn(function()
+while HubState.activeLettuceLoop do
+fireOrderButton("OrderButton4")
+task.wait(0.25)
+end
+end)
+end, "bacon")
+​local function applyGodModeToHumanoid(hum)
+if not hum then return end
+if HubState.godMode then
+pcall(function() hum.MaxHealth = math.huge; hum.Health = math.huge end)
+if HubState.godHealthConn then HubState.godHealthConn:Disconnect() end
+HubState.godHealthConn = hum.HealthChanged:Connect(function()
+if HubState.godMode and hum.Parent then
+pcall(function() hum.MaxHealth = math.huge; hum.Health = math.huge end)
+end
+end)
+elseif HubState.godHealthConn then
+HubState.godHealthConn:Disconnect()
+HubState.godHealthConn = nil
+end
+end
+​RunService.Heartbeat:Connect(function()
+if not HubState.godMode then return end
+local hum = getHumanoid()
+if hum and hum.Parent then
+pcall(function() hum.MaxHealth = math.huge; hum.Health = math.huge end)
+end
+end)
+​makeToggle(safetyPage, "God Mode Protection Matrix", false, function(state)
+HubState.godMode = state
+applyGodModeToHumanoid(getHumanoid())
+sendNotification("God Mode", state and "Enabled." or "Disabled.")
+end, "shield")
+​player.CharacterAdded:Connect(function()
+task.wait(0.1)
+if HubState.godMode then applyGodModeToHumanoid(getHumanoid()) end
+end)
+​makeSlider(playerPage, "Walk Speed Motor", 1, 300, 16, function(val)
+HubState.currentSpeed = val
+local hum = getHumanoid()
+if hum then hum.WalkSpeed = val end
+end, "boot")
+​makeSlider(playerPage, "Jump Boost Motor", 1, 300, 50, function(val)
+HubState.currentJump = val
+local hum = getHumanoid()
+if hum then hum.JumpPower = val; hum.UseJumpPower = true end
+end, "boot")
+​makeToggle(playerPage, "Enable No Clip Matrix", false, function(state)
+HubState.noclipActive = state
+sendNotification("Collision Changed", state and "Noclip active." or "Noclip off.")
+end, "shield")
+​do
+local ijBtn, ijLbl = makeButton(playerPage, "Infinite Jump Matrix: STANDBY", function() end, "boot")
+if ijBtn then
+ijBtn.Size = UDim2.new(1, 0, 0, 38)
+ijBtn.MouseButton1Click:Connect(function()
+runOnce("inf_jump_toggle", 0.25, function()
+HubState.infJumpActive = not HubState.infJumpActive
+if ijLbl then
+ijLbl.Text = HubState.infJumpActive and "Infinite Jump Matrix: ACTIVATED" or "Infinite Jump Matrix: STANDBY"
+end
+end)
+end)
+end
+end
+​UIS.JumpRequest:Connect(function()
+local hum = getHumanoid()
+if HubState.infJumpActive and hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+end)
+​RunService.Stepped:Connect(function()
+local c = getCharacter()
+if HubState.noclipActive and c then
+for _, child in ipairs(c:GetDescendants()) do
+if child:IsA("BasePart") then child.CanCollide = false end
+end
+end
+end)
+​RunService.PostSimulation:Connect(function()
+local hum = getHumanoid()
+if hum then hum.WalkSpeed = HubState.currentSpeed; hum.JumpPower = HubState.currentJump end
+end)
+​do
+local listContainer = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 210), BackgroundTransparency = 1, ZIndex = 15 }, playerTpPage)
+if listContainer then safeNew("UIListLayout", { Padding = UDim.new(0, 6) }, listContainer) end
+local function refreshList()
+if not listContainer then return end
+for _, child in ipairs(listContainer:GetChildren()) do
+if child:IsA("TextButton") then child:Destroy() end
+end
+for _, p in ipairs(Players:GetPlayers()) do
+if p ~= player then
+local b = makeButton(listContainer, "Teleport to: " .. p.DisplayName .. " (@" .. p.Name .. ")", function()
+local tHrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+if tHrp then teleport(tHrp.CFrame) end
+end, "burger")
+if b then b.Size = UDim2.new(1, 0, 0, 36) end
+end
+end
+end
+refreshList()
+Players.PlayerAdded:Connect(refreshList)
+Players.PlayerRemoving:Connect(refreshList)
+end
+​local function addMoneyUI(obj, isNew)
+if HubState.uiButtons[obj] then return end
+HubState.moneyCount += 1
+local tag = isNew and "[NEW]" or "[OLD]"
+HubState.uiButtons[obj] = makeButton(moneyPage, tag .. " Cash Node #" .. HubState.moneyCount, function()
+if obj and obj.Parent and obj:IsA("BasePart") then
+teleport(obj.CFrame + Vector3.new(0, 5, 0))
+end
+end, "money")
+end
+​for _, obj in ipairs(workspace:GetDescendants()) do
+if obj:IsA("BasePart") and obj.Name == "Money" then
+HubState.trackedMoney[obj] = true
+addMoneyUI(obj, false)
+end
+end
+workspace.DescendantAdded:Connect(function(obj)
+if obj:IsA("BasePart") and obj.Name == "Money" then
+HubState.trackedMoney[obj] = true
+addMoneyUI(obj, true)
+end
+end)
+workspace.DescendantRemoving:Connect(function(obj)
+if HubState.uiButtons[obj] then HubState.uiButtons[obj]:Destroy(); HubState.uiButtons[obj] = nil end
+HubState.trackedMoney[obj] = nil
+end)​-- WINTERHUB: COOK BURGERS NOEL V11.16 (CHUNK 3/3 - FAST AUTO FARM, TP MONEY, ESP, BOXES & REOPEN)
+​local VAULT_CF = CFrame.new(-26.6894855, 93.9886703, -155.725723)
+local REGISTER_CF = CFrame.new(
+-61.6970634, 86.6000061, -337.484375,
+0.996508956, -3.42162281e-08, -0.0834859312,
+3.25087974e-08, 1, -2.18110667e-08,
+0.0834859312, 0, 0.996508956
+)
+​local VAULT_REENTRY_SECONDS = 7.4
+local RAT_HITBOX_THRESHOLD_XY = 2.5
+​local function isCharacterRat(char)
+if not char or not char.Parent then return false end
+local lname = string.lower(char.Name)
+if string.find(lname, "rat") or string.find(lname, "rodent") or string.find(lname, "mouse") then return true end
+local hrp = char:FindFirstChild("HumanoidRootPart")
+if not hrp then return false end
+local ok, _, modelSize = pcall(function() return char:GetBoundingBox() end)
+local sz = (ok and modelSize) and modelSize or hrp.Size
+return sz.X < RAT_HITBOX_THRESHOLD_XY and sz.Y < RAT_HITBOX_THRESHOLD_XY
+end
+​local function isPlayerRat()
+return isCharacterRat(getCharacter())
+end
+​local function ensureRatMorphIfDeadOrNormal(shouldContinue)
+if HubState.stayHumanMode then
+return false
+end
+​local char = getCharacter()
+local hum = getHumanoid()
+if not char or not hum or hum.Health <= 0 then
+local deadline = os.clock() + 6
+while (not shouldContinue or shouldContinue()) and not HubState.stayHumanMode and os.clock() < deadline do
+char = getCharacter()
+hum = getHumanoid()
+if char and char.Parent and hum and hum.Health > 0 then
+break
+end
+task.wait(0.15)
+end
+task.wait(0.2)
+end
+​if HubState.stayHumanMode then
+return false
+end
+​if not isPlayerRat() then
+for _ = 1, 3 do
+if HubState.stayHumanMode then break end
+if shouldContinue and not shouldContinue() then break end
+triggerRatMorphRemote()
+task.wait(0.2)
+if isPlayerRat() then break end
+end
+end
+return isPlayerRat()
+end
+​-- SHARED VAULT -> MOUTH -> DROP PIPELINE
+local function snapshotMoneyKeys()
+local keys = {}
+for obj, _ in pairs(HubState.trackedMoney) do
+keys[obj] = true
+end
+return keys
+end
+​local function safeClick(x, y)
+pcall(function()
+local vim = game:GetService("VirtualInputManager")
+if vim then
+vim:SendMouseButtonEvent(x, y, 0, true, game, 0)
+task.wait(0.02)
+vim:SendMouseButtonEvent(x, y, 0, false, game, 0)
+end
+end)
+end
+​local function findActionButton(keywords)
+local roots = { player:FindFirstChild("PlayerGui"), primaryParent, fallbackParent }
+for _, root in ipairs(roots) do
+if root then
+for _, d in ipairs(root:GetDescendants()) do
+if d ~= gui and d:IsA("GuiButton") and d.Visible and d.Active then
+local txt = d:IsA("TextButton") and string.lower(d.Text or "") or ""
+for _, kw in ipairs(keywords) do
+if string.find(txt, kw) then
+return d
+end
+end
+if #keywords == 0 and d:IsA("ImageButton") then
+return d
+end
+end
+end
+end
+end
+return nil
+end
+​local function findGrabButton()
+return findActionButton({ "grab", "take", "pickup", "pick up" }) or findActionButton({})
+end
+​local function findDropButton()
+return findActionButton({ "drop", "place", "put", "deposit", "release" })
+end
+​local function isCashInMouth(moneyPart)
+if not moneyPart or not moneyPart.Parent then
+return false
+end
+local c = getCharacter()
+if not c then return false end
+​if moneyPart:IsDescendantOf(c) then
+return true
+end
+​for _, desc in ipairs(c:GetDescendants()) do
+if desc:IsA("WeldConstraint") or desc:IsA("Weld") or desc:IsA("ManualWeld") or desc:IsA("Motor6D") then
+if desc.Part0 == moneyPart or desc.Part1 == moneyPart then
+return true
+end
+end
+end
+​for _, desc in ipairs(moneyPart:GetDescendants()) do
+if desc:IsA("WeldConstraint") or desc:IsA("Weld") or desc:IsA("ManualWeld") then
+if (desc.Part0 and desc.Part0:IsDescendantOf(c)) or (desc.Part1 and desc.Part1:IsDescendantOf(c)) then
+return true
+end
+end
+end
+​return false
+end
+​local function createVaultTimerState()
+return { lastEntry = 0 }
+end
+​local function shouldForceVaultReentry(timerState)
+if not timerState or timerState.lastEntry == 0 then return true end
+return (os.clock() - timerState.lastEntry) >= VAULT_REENTRY_SECONDS
+end
+​local function enterVault(isRunning, timerState)
+if HubState.stayHumanMode then return end
+if timerState then timerState.lastEntry = os.clock() end
+ensureRatMorphIfDeadOrNormal(isRunning)
+teleport(VAULT_CF, true)
+end
+​local function waitForNewMoney(before, isRunning, timerState)
+while isRunning() and not HubState.stayHumanMode do
+if shouldForceVaultReentry(timerState) then
+enterVault(isRunning, timerState)
+before = snapshotMoneyKeys()
+end
+for obj, _ in pairs(HubState.trackedMoney) do
+if not before[obj] and obj and obj.Parent then
+return obj
+end
+end
+task.wait(0.08)
+end
+return nil
+end
+​local function triggerDropAction(dropCf, useRegisterRemote)
+local dropBtn = findDropButton()
+if dropBtn then
+local pos = dropBtn.AbsolutePosition
+local size = dropBtn.AbsoluteSize
+safeClick(pos.X + size.X / 2, pos.Y + size.Y / 2)
+return true
+end
+​local fired = false
+if useRegisterRemote then
+pcall(function()
+if workspace:FindFirstChild("Restaurant") and workspace.Restaurant:FindFirstChild("ATM") then
+local ctx = workspace.Restaurant.ATM:FindFirstChild("ContextAction")
+if ctx then
+ctx:FireServer()
+fired = true
+end
+end
+end)
+​if not fired then
+pcall(function()
+for _, d in ipairs(workspace:GetDescendants()) do
+if d:IsA("BasePart") and d:FindFirstChild("ContextAction") then
+if (d.Position - dropCf.Position).Magnitude < 15 then
+d.ContextAction:FireServer()
+fired = true
+break
+end
+end
+end
+end)
+end
+end
+​if not fired then
+local vp = camera and camera.ViewportSize or Vector2.new(1280, 720)
+safeClick(vp.X / 2, vp.Y / 2)
+end
+​return true
+end
+​local function runMoneyCycle(getDropCFrame, isRunning, timerState, useRegisterRemote)
+if HubState.stayHumanMode or not isRunning() then return false end
+​local before = snapshotMoneyKeys()
+enterVault(isRunning, timerState)
+local moneyPart = waitForNewMoney(before, isRunning, timerState)
+if not moneyPart or not isRunning() or HubState.stayHumanMode then
+return false
+end
+​ensureRatMorphIfDeadOrNormal(isRunning)
+teleport(moneyPart.CFrame + Vector3.new(0, 1.2, 0), true)
+task.wait(0.15)
+​local attempts = 0
+while isRunning() and not HubState.stayHumanMode and moneyPart.Parent and not isCashInMouth(moneyPart) do
+attempts += 1
+if attempts > 60 then
+return false
+end
+​ensureRatMorphIfDeadOrNormal(isRunning)
+if shouldForceVaultReentry(timerState) then
+enterVault(isRunning, timerState)
+end
+teleport(moneyPart.CFrame + Vector3.new(0, 1.2, 0), true)
+task.wait(0.08)
+​local grab = findGrabButton()
+if grab then
+local pos = grab.AbsolutePosition
+local size = grab.AbsoluteSize
+safeClick(pos.X + size.X / 2, pos.Y + size.Y / 2)
+end
+​pcall(function()
+local context = moneyPart:FindFirstChild("ContextAction") or (moneyPart.Parent and moneyPart.Parent:FindFirstChild("ContextAction"))
+if context then context:FireServer() end
+end)
+​pcall(function()
+local prompt = moneyPart:FindFirstChildOfClass("ProximityPrompt") or (moneyPart.Parent and moneyPart.Parent:FindFirstChildOfClass("ProximityPrompt"))
+if prompt and prompt.Enabled then
+if typeof(fireproximityprompt) == "function" then
+fireproximityprompt(prompt)
+else
+prompt:InputHoldBegin()
+task.wait(0.08)
+prompt:InputHoldEnd()
+end
+end
+end)
+​task.wait(0.12)
+end
+​if isRunning() and not HubState.stayHumanMode and isCashInMouth(moneyPart) then
+ensureRatMorphIfDeadOrNormal(isRunning)
+local dropCf = getDropCFrame and getDropCFrame()
+if not dropCf or not isRunning() or HubState.stayHumanMode then return false end
+teleport(dropCf, true)
+task.wait(0.1)
+if not isRunning() or HubState.stayHumanMode then return false end
+triggerDropAction(dropCf, useRegisterRemote)
+task.wait(0.1)
+return true
+end
+​return false
+end
+​-- TP MONEY TAB
+do
+local headerInfo = safeNew("TextLabel", {
+Size = UDim2.new(1, 0, 0, 36),
+BackgroundColor3 = COLORS.InnerCard,
+BackgroundTransparency = 0.42,
+Text = "TP MONEY ❄️ — Vault -> Mouth -> Drop at selected player (7.4s vault timer + rat tracker)",
+FontFace = CUSTOM_FONT_BOLD,
+TextSize = 11,
+TextColor3 = COLORS.TextBrightCyan,
+TextWrapped = true,
+ZIndex = 15
+}, tpMoneyPage)
+if headerInfo then
+safeNew("UICorner", { CornerRadius = UDim.new(0, 10) }, headerInfo)
+safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 1.1 }, headerInfo)
+end
+​local selectedTargetLabel = safeNew("TextLabel", {
+Size = UDim2.new(1, 0, 0, 28),
+BackgroundColor3 = COLORS.InnerCard,
+BackgroundTransparency = 0.48,
+Text = "Selected Target: None (tap Target on a player)",
+FontFace = CUSTOM_FONT_BOLD,
+TextSize = 11,
+TextColor3 = COLORS.TextCyan,
+ZIndex = 15
+}, tpMoneyPage)
+if selectedTargetLabel then
+safeNew("UICorner", { CornerRadius = UDim.new(0, 9) }, selectedTargetLabel)
+end
+​makeToggle(tpMoneyPage, "TP Money to Player (Vault -> Mouth -> Drop)", false, function(state)
+HubState.tpMoneyToPlayerActive = state
+HubState.tpMoneySessionToken += 1
+local myToken = HubState.tpMoneySessionToken
+​if not state then
+sendNotification("TP Money Loop", "Stopped dropping money to player.")
+return
+end
+​if HubState.stayHumanMode then
+HubState.stayHumanMode = false
+end
+​if not HubState.tpMoneyTargetPlayer or HubState.tpMoneyTargetPlayer == player or not HubState.tpMoneyTargetPlayer.Parent then
+for _, p in ipairs(Players:GetPlayers()) do
+if p ~= player then
+HubState.tpMoneyTargetPlayer = p
+break
+end
+end
+end
+​if not HubState.tpMoneyTargetPlayer then
+sendNotification("TP Money Loop", "No other player found in server.")
+return
+end
+​local function isRunning()
+return HubState.tpMoneyToPlayerActive and HubState.tpMoneySessionToken == myToken and not HubState.stayHumanMode
+end
+​ensureRatMorphIfDeadOrNormal(isRunning)
+local vaultTimer = createVaultTimerState()
+sendNotification("TP Money Loop", "Vault -> Mouth -> Drop active for " .. HubState.tpMoneyTargetPlayer.Name .. ".")
+​task.spawn(function()
+while isRunning() do
+local target = HubState.tpMoneyTargetPlayer
+if not target or target == player or not target.Parent then break end
+​local okCycle = runMoneyCycle(function()
+local tHrp = target.Character and target.Character:FindFirstChild("HumanoidRootPart")
+return tHrp and (tHrp.CFrame + Vector3.new(0, 1.2, 0)) or nil
+end, isRunning, vaultTimer, false)
+​if not isRunning() then break end
+if not okCycle then
+sendNotification("TP Money Loop", "Could not get cash into mouth; retrying vault.")
+task.wait(0.15)
+end
+​if isRunning() and shouldForceVaultReentry(vaultTimer) then
+enterVault(isRunning, vaultTimer)
+end
+end
+if HubState.tpMoneySessionToken == myToken then
+HubState.tpMoneyToPlayerActive = false
+end
+end)
+end, "money")
+​local tpList = safeNew("Frame", {
+Size = UDim2.new(1, 0, 0, 0),
+AutomaticSize = Enum.AutomaticSize.Y,
+BackgroundTransparency = 1,
+ZIndex = 15
+}, tpMoneyPage)
+if tpList then safeNew("UIListLayout", { Padding = UDim.new(0, 6) }, tpList) end
+​local function refreshTargetLabel()
+if not selectedTargetLabel then return end
+local t = HubState.tpMoneyTargetPlayer
+if t and t.Parent then
+selectedTargetLabel.Text = "Selected Target: " .. t.DisplayName .. " (@" .. t.Name .. ")"
+selectedTargetLabel.TextColor3 = COLORS.TextBrightCyan
+else
+selectedTargetLabel.Text = "Selected Target: None (tap Target on a player)"
+selectedTargetLabel.TextColor3 = COLORS.TextCyan
+end
+end
+​local function nearestCash(pos)
+local best, bestD = nil, math.huge
+for obj, _ in pairs(HubState.trackedMoney) do
+if obj and obj.Parent and obj:IsA("BasePart") then
+local d = (obj.Position - pos).Magnitude
+if d < bestD then bestD = d; best = obj end
+end
+end
+return best, bestD
+end
+​local function buildCard(p)
+if not tpList or p == player or HubState.tpMoneyCards[p] then return end
+local row = safeNew("Frame", {
+Size = UDim2.new(1, 0, 0, 48),
+BackgroundColor3 = COLORS.InnerCard,
+BackgroundTransparency = 0.42,
+ZIndex = 15
+}, tpList)
+if not row then return end
+safeNew("UICorner", { CornerRadius = UDim.new(0, 11) }, row)
+​local pic = safeNew("ImageLabel", {
+Size = UDim2.new(0, 34, 0, 34),
+Position = UDim2.new(0, 6, 0.5, -17),
+BackgroundColor3 = COLORS.GlassMain,
+ZIndex = 16
+}, row)
+if pic then
+safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, pic)
+pcall(function() pic.Image = "rbxthumb://type=AvatarHeadShot&id=" .. p.UserId .. "&w=150&h=150" end)
+end
+​safeNew("TextLabel", {
+Size = UDim2.new(1, -178, 0, 18),
+Position = UDim2.new(0, 46, 0, 5),
+BackgroundTransparency = 1,
+Text = p.DisplayName .. " (@" .. p.Name .. ")",
+FontFace = CUSTOM_FONT_BOLD,
+TextSize = 11,
+TextColor3 = COLORS.TextBrightCyan,
+TextXAlignment = Enum.TextXAlignment.Left,
+ZIndex = 16
+}, row)
+​local sub = safeNew("TextLabel", {
+Size = UDim2.new(1, -178, 0, 16),
+Position = UDim2.new(0, 46, 0, 24),
+BackgroundTransparency = 1,
+Text = "Scanning cash...",
+FontFace = CUSTOM_FONT,
+TextSize = 10,
+TextColor3 = COLORS.TextCyan,
+TextXAlignment = Enum.TextXAlignment.Left,
+ZIndex = 16
+}, row)
+​local selectBtn = safeNew("TextButton", {
+Size = UDim2.new(0, 62, 0, 28),
+Position = UDim2.new(1, -134, 0.5, -14),
+BackgroundColor3 = COLORS.GlassMain,
+Text = "Target",
+FontFace = CUSTOM_FONT_BOLD,
+TextSize = 10.5,
+TextColor3 = COLORS.TextCyan,
+ZIndex = 17
+}, row)
+if selectBtn then
+safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, selectBtn)
+selectBtn.MouseButton1Click:Connect(function()
+runOnce("tpselect_" .. p.UserId, 0.2, function()
+HubState.tpMoneyTargetPlayer = p
+refreshTargetLabel()
+sendNotification("Target Selected", "TP Money loop will drop cash at " .. p.Name .. ".")
+end)
+end)
+end
+​local btn = safeNew("TextButton", {
+Size = UDim2.new(0, 62, 0, 28),
+Position = UDim2.new(1, -68, 0.5, -14),
+BackgroundColor3 = Color3.fromRGB(28, 74, 112),
+Text = "TP Cash",
+FontFace = CUSTOM_FONT_BOLD,
+TextSize = 10.5,
+TextColor3 = COLORS.TextBrightCyan,
+ZIndex = 17
+}, row)
+if btn then
+safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, btn)
+btn.MouseButton1Click:Connect(function()
+runOnce("tpmoney_" .. p.UserId, 0.35, function()
+HubState.tpMoneyTargetPlayer = p
+refreshTargetLabel()
+local tHrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+if not tHrp then return end
+local cPart, d = nearestCash(tHrp.Position)
+if cPart then
+teleport(cPart.CFrame + Vector3.new(0, 2.5, 0))
+sendNotification("TP Money", string.format("Teleported to cash (%dm from %s)", math.round(d), p.Name))
+else
+teleport(tHrp.CFrame + Vector3.new(0, 2, 0))
+end
+end)
+end)
+end
+HubState.tpMoneyCards[p] = { Frame = row, Sub = sub, SelectBtn = selectBtn }
+end
+​for _, p in ipairs(Players:GetPlayers()) do buildCard(p) end
+Players.PlayerAdded:Connect(buildCard)
+Players.PlayerRemoving:Connect(function(p)
+if HubState.tpMoneyTargetPlayer == p then
+HubState.tpMoneyTargetPlayer = nil
+refreshTargetLabel()
+end
+if HubState.tpMoneyCards[p] and HubState.tpMoneyCards[p].Frame then HubState.tpMoneyCards[p].Frame:Destroy() end
+HubState.tpMoneyCards[p] = nil
+end)
+​task.spawn(function()
+while gui and gui.Parent and task.wait(0.5) do
+for p, info in pairs(HubState.tpMoneyCards) do
+local tHrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+if tHrp and info.Sub then
+local cPart, d = nearestCash(tHrp.Position)
+info.Sub.Text = cPart and string.format("Nearest cash: %dm away", math.round(d)) or "No cash nearby"
+end
+if info.SelectBtn then
+local isSel = (HubState.tpMoneyTargetPlayer == p)
+info.SelectBtn.BackgroundColor3 = isSel and Color3.fromRGB(36, 138, 96) or COLORS.GlassMain
+info.SelectBtn.Text = isSel and "Active" or "Target"
+info.SelectBtn.TextColor3 = isSel and COLORS.SnowBright or COLORS.TextCyan
+end
+end
+end
+end)
+end
+​-- RAT TRACKER + ESP
+do
+local banner = safeNew("TextLabel", { Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = COLORS.InnerCard, BackgroundTransparency = 0.42, Text = "Rat Tracker: Scanning...", FontFace = CUSTOM_FONT_BOLD, TextSize = 11.5, TextColor3 = COLORS.TextBrightCyan, ZIndex = 15 }, espPage)
+local sec = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, ZIndex = 15 }, espPage)
+if sec then safeNew("UIListLayout", { Padding = UDim.new(0, 6) }, sec) end
+​local function buildEspCard(p)
+if not sec or p == player or HubState.trackedEspCards[p] then return end
+local card = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 44), BackgroundColor3 = COLORS.InnerCard, BackgroundTransparency = 0.42, ZIndex = 15 }, sec)
+if not card then return end
+safeNew("UICorner", { CornerRadius = UDim.new(0, 11) }, card)
+local st = safeNew("UIStroke", { Thickness = 1.4, Color = COLORS.HumanRed }, card)
+local img = safeNew("ImageLabel", { Size = UDim2.new(0, 32, 0, 32), Position = UDim2.new(0, 6, 0.5, -16), BackgroundColor3 = COLORS.GlassMain, ZIndex = 16 }, card)
+if img then
+safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, img)
+pcall(function() img.Image = "rbxthumb://type=AvatarHeadShot&id=" .. p.UserId .. "&w=150&h=150" end)
+end
+safeNew("TextLabel", { Size = UDim2.new(1, -125, 0, 18), Position = UDim2.new(0, 44, 0, 4), BackgroundTransparency = 1, Text = p.DisplayName .. " (@" .. p.Name .. ")", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextColor3 = COLORS.TextBrightCyan, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 16 }, card)
+local status = safeNew("TextLabel", { Size = UDim2.new(1, -125, 0, 16), Position = UDim2.new(0, 44, 0, 22), BackgroundTransparency = 1, Text = "Checking...", FontFace = CUSTOM_FONT, TextSize = 10, TextColor3 = COLORS.TextCyan, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 16 }, card)
+local tpB = safeNew("TextButton", { Size = UDim2.new(0, 66, 0, 26), Position = UDim2.new(1, -74, 0.5, -13), BackgroundColor3 = COLORS.GlassMain, Text = "TP", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextColor3 = COLORS.TextBrightCyan, ZIndex = 17 }, card)
+if tpB then
+safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, tpB)
+tpB.MouseButton1Click:Connect(function()
+runOnce("esptp_" .. p.UserId, 0.25, function()
+local tHrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+if tHrp then teleport(tHrp.CFrame) end
+end)
+end)
+end
+HubState.trackedEspCards[p] = { Frame = card, Stroke = st, Status = status }
+end
+​for _, p in ipairs(Players:GetPlayers()) do buildEspCard(p) end
+Players.PlayerAdded:Connect(buildEspCard)
+Players.PlayerRemoving:Connect(function(p)
+if HubState.trackedEspCards[p] and HubState.trackedEspCards[p].Frame then HubState.trackedEspCards[p].Frame:Destroy() end
+HubState.trackedEspCards[p] = nil
+end)
+​task.spawn(function()
+while gui and gui.Parent and task.wait(0.3) do
+local myHrp = getHRP()
+local rats, rCount, hCount = {}, 0, 0
+for p, info in pairs(HubState.trackedEspCards) do
+local c = p.Character
+local hrp = c and c:FindFirstChild("HumanoidRootPart")
+local hum = c and c:FindFirstChildOfClass("Humanoid")
+if c and c.Parent and hrp and hum and hum.Health > 0 then
+local isR = isCharacterRat(c)
+local col = isR and COLORS.RatBrown or COLORS.HumanRed
+local dist = myHrp and string.format(" • %dm", math.round((hrp.Position - myHrp.Position).Magnitude)) or ""
+if isR then rCount += 1; table.insert(rats, p.Name .. dist) else hCount += 1 end
+if info.Stroke then info.Stroke.Color = col end
+if info.Status then info.Status.TextColor3 = col; info.Status.Text = (isR and "RAT" or "HUMAN") .. dist end
+local hl = c:FindFirstChild("PlayerESP") or safeNew("Highlight", { Name = "PlayerESP" }, c)
+if hl then hl.FillColor = col; hl.OutlineColor = col; hl.FillTransparency = 0.45 end
+end
+end
+if banner then
+banner.Text = rCount > 0 and string.format("Rat Tracker: %d Rat(s) [%s] | %d Human(s)", rCount, table.concat(rats, ", "), hCount)
+or string.format("Rat Tracker: 0 Rats | %d Human(s)", hCount)
+end
+end
+end)
+end
+​-- AUTO FARM (VAULT -> MOUTH -> REGISTER) + FAST RE-LOOP ON TRANSFER
+do
+makeButton(autoFarmPage, "Secure ATM Register Base", function()
+teleport(CFrame.new(-61.7220993, 86.6000061, -342.366882), true)
+end, "money")
+​makeButton(autoFarmPage, "Breach Bank Vault Room", function()
+teleport(VAULT_CF, true)
+end, "vault")
+​local function waitForCashTransferOrDrop(moneyPart, dropCf, isRunning, useRegisterRemote)
+triggerDropAction(dropCf, useRegisterRemote)
+local startClock = os.clock()
+local lastPromptClock = 0
+​while isRunning() and (os.clock() - startClock) < 1.1 do
+if not moneyPart or not moneyPart.Parent or not isCashInMouth(moneyPart) then
+return true
+end
+​if (os.clock() - lastPromptClock) >= 0.14 then
+lastPromptClock = os.clock()
+teleport(dropCf, true)
+triggerDropAction(dropCf, useRegisterRemote)
+end
+​task.wait(0.03)
+end
+​return not (moneyPart and moneyPart.Parent and isCashInMouth(moneyPart))
+end
+​local function runFastAutoFarmCycle(isRunning, timerState)
+if HubState.stayHumanMode or not isRunning() then return false end
+​local before = snapshotMoneyKeys()
+enterVault(isRunning, timerState)
+local moneyPart = waitForNewMoney(before, isRunning, timerState)
+if not moneyPart or not isRunning() or HubState.stayHumanMode then
+return false
+end
+​ensureRatMorphIfDeadOrNormal(isRunning)
+teleport(moneyPart.CFrame + Vector3.new(0, 1.2, 0), true)
+task.wait(0.12)
+​local attempts = 0
+while isRunning() and not HubState.stayHumanMode and moneyPart.Parent and not isCashInMouth(moneyPart) do
+attempts += 1
+if attempts > 60 then
+return false
+end
+​ensureRatMorphIfDeadOrNormal(isRunning)
+if shouldForceVaultReentry(timerState) then
+enterVault(isRunning, timerState)
+end
+teleport(moneyPart.CFrame + Vector3.new(0, 1.2, 0), true)
+task.wait(0.06)
+​local grab = findGrabButton()
+if grab then
+local pos = grab.AbsolutePosition
+local size = grab.AbsoluteSize
+safeClick(pos.X + size.X / 2, pos.Y + size.Y / 2)
+end
+​pcall(function()
+local context = moneyPart:FindFirstChild("ContextAction") or (moneyPart.Parent and moneyPart.Parent:FindFirstChild("ContextAction"))
+if context then context:FireServer() end
+end)
+​pcall(function()
+local prompt = moneyPart:FindFirstChildOfClass("ProximityPrompt") or (moneyPart.Parent and moneyPart.Parent:FindFirstChildOfClass("ProximityPrompt"))
+if prompt and prompt.Enabled then
+if typeof(fireproximityprompt) == "function" then
+fireproximityprompt(prompt)
+else
+prompt:InputHoldBegin()
+task.wait(0.05)
+prompt:InputHoldEnd()
+end
+end
+end)
+​task.wait(0.08)
+end
+​if not isRunning() or HubState.stayHumanMode or not isCashInMouth(moneyPart) then
+return false
+end
+​ensureRatMorphIfDeadOrNormal(isRunning)
+if not isRunning() or HubState.stayHumanMode then return false end
+​teleport(REGISTER_CF, true)
+task.wait(0.05)
+waitForCashTransferOrDrop(moneyPart, REGISTER_CF, isRunning, true)
+​if isRunning() and not HubState.stayHumanMode then
+enterVault(isRunning, timerState)
+end
+return true
+end
+​player.CharacterAdded:Connect(function(newChar)
+if HubState.stayHumanMode then return end
+if not HubState.autoFarmActive and not HubState.tpMoneyToPlayerActive then return end
+task.spawn(function()
+local hum = newChar:WaitForChild("Humanoid", 5)
+if hum then
+local t0 = os.clock()
+while (HubState.autoFarmActive or HubState.tpMoneyToPlayerActive) and not HubState.stayHumanMode and hum.Health <= 0 and (os.clock() - t0) < 4 do
+task.wait(0.1)
+end
+end
+task.wait(0.2)
+if (HubState.autoFarmActive or HubState.tpMoneyToPlayerActive) and not HubState.stayHumanMode and not isPlayerRat() then
+ensureRatMorphIfDeadOrNormal(function() return (HubState.autoFarmActive or HubState.tpMoneyToPlayerActive) and not HubState.stayHumanMode end)
+end
+end)
+end)
+​makeToggle(autoFarmPage, "Auto Farm (Vault -> Mouth -> Register)", false, function(state)
+HubState.autoFarmActive = state
+HubState.farmSessionToken += 1
+local token = HubState.farmSessionToken
+if not state then return end
+​if HubState.stayHumanMode then
+HubState.stayHumanMode = false
+end
+​local function isRunning()
+return HubState.autoFarmActive and HubState.farmSessionToken == token and not HubState.stayHumanMode
+end
+​if not ensureRatMorphIfDeadOrNormal(isRunning) then
+sendNotification("Rat Morph", "Attempting rat morph + entering vault...")
+end
+​local vaultTimer = createVaultTimerState()
+​task.spawn(function()
+while isRunning() do
+local okCycle = runFastAutoFarmCycle(isRunning, vaultTimer)
+if not isRunning() then break end
+if not okCycle then
+sendNotification("Auto Farm", "Could not get cash into mouth; retrying vault.")
+task.wait(0.1)
+end
+end
+if HubState.farmSessionToken == token then
+HubState.autoFarmActive = false
+end
+end)
+end, "rat")
+end
+​-- BOXES TAB
+do
+local function classifyBox(inst)
+local s = string.lower(inst.Name)
+for _, d in ipairs(inst:GetDescendants()) do
+s = s .. " " .. string.lower(d.Name)
+if d:IsA("StringValue") then s = s .. " " .. string.lower(d.Value) end
+end
+if string.find(s, "bread") or string.find(s, "bun") then return "Bread" end
+if string.find(s, "meat") or string.find(s, "patty") or string.find(s, "bacon") then return "Meat" end
+if string.find(s, "cheese") then return "Cheese" end
+if string.find(s, "lettuce") then return "Lettuce" end
+return "Unknown"
+end
+​local function getBoxes()
+local out = {}
+local items = workspace:FindFirstChild("Entities") and workspace.Entities:FindFirstChild("Items")
+if items then
+for _, c in ipairs(items:GetChildren()) do
+if string.find(string.lower(c.Name), "box") then table.insert(out, c) end
+end
+end
+return out
+end
+​local function openBox(b)
+local ctx = b:FindFirstChild("ContextAction") or b:FindFirstChildWhichIsA("ContextAction", true)
+if ctx and ctx:IsA("RemoteEvent") then
+pcall(function() ctx:FireServer() end)
+HubState.openedBoxHistory[b] = true
+end
+end
+​safeNew("TextLabel", { Size = UDim2.new(1, 0, 0, 36), BackgroundColor3 = Color3.fromRGB(54, 24, 32), BackgroundTransparency = 0.25, Text = "WARNING: Clicking Bread, Meat & Cheese, or Lettuce will open matching boxes!", FontFace = CUSTOM_FONT_BOLD, TextSize = 10.5, TextColor3 = Color3.fromRGB(255, 195, 195), TextWrapped = true, ZIndex = 15 }, boxesPage)
+​local confirmBox = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 68), BackgroundColor3 = Color3.fromRGB(22, 42, 68), Visible = false, ZIndex = 20 }, boxesPage)
+local confirmLbl = safeNew("TextLabel", { Size = UDim2.new(1, -12, 0, 32), Position = UDim2.new(0, 6, 0, 4), BackgroundTransparency = 1, Text = "", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextColor3 = COLORS.TextBrightCyan, TextWrapped = true, ZIndex = 21 }, confirmBox)
+local yesB = safeNew("TextButton", { Size = UDim2.new(0.46, 0, 0, 24), Position = UDim2.new(0.03, 0, 0, 38), BackgroundColor3 = Color3.fromRGB(36, 138, 96), Text = "Confirm Open", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextColor3 = COLORS.SnowBright, ZIndex = 21 }, confirmBox)
+local noB = safeNew("TextButton", { Size = UDim2.new(0.46, 0, 0, 24), Position = UDim2.new(0.51, 0, 0, 38), BackgroundColor3 = COLORS.CloseActive, Text = "Cancel", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextColor3 = COLORS.SnowBright, ZIndex = 21 }, confirmBox)
+​if yesB then
+yesB.MouseButton1Click:Connect(function()
+runOnce("box_yes", 0.3, function()
+if confirmBox then confirmBox.Visible = false end
+local cat = HubState.pendingBoxCategory
+HubState.pendingBoxCategory = nil
+if not cat then return end
+local n = 0
+for _, b in ipairs(getBoxes()) do
+local t = classifyBox(b)
+if (cat == "Bread" and t == "Bread") or (cat == "Meat & Cheese" and (t == "Meat" or t == "Cheese")) or (cat == "Lettuce" and t == "Lettuce") then
+openBox(b); n += 1
+end
+end
+sendNotification("Boxes Opened (" .. cat .. ")", "Opened " .. tostring(n) .. " box(es).")
+end)
+end)
+end
+if noB then
+noB.MouseButton1Click:Connect(function()
+HubState.pendingBoxCategory = nil
+if confirmBox then confirmBox.Visible = false end
+end)
+end
+​local row = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1, ZIndex = 15 }, boxesPage)
+if row then
+safeNew("UIGridLayout", { CellSize = UDim2.new(0.333, -7, 1, 0), CellPadding = UDim2.new(0, 10, 0, 0) }, row)
+for _, cat in ipairs({ "Bread", "Meat & Cheese", "Lettuce" }) do
+makeButton(row, cat, function()
+HubState.pendingBoxCategory = cat
+if confirmLbl then confirmLbl.Text = "Warning: " .. cat .. " boxes will open now. Continue?" end
+if confirmBox then confirmBox.Visible = true end
+end, "bun")
+end
+end
+​makeToggle(boxesPage, "Auto Open All Boxes (Loop)", false, function(state)
+HubState.kutuAc = state
+if HubState.kutuAcConnection then HubState.kutuAcConnection:Disconnect(); HubState.kutuAcConnection = nil end
+if HubState.kutuAc then
+local last = 0
+HubState.kutuAcConnection = RunService.Heartbeat:Connect(function()
+if not HubState.kutuAc or (os.clock() - last) < 0.15 then return end
+last = os.clock()
+firePathAction({ "Entities", "Items", "Box", "ContextAction" })
+end)
+end
+end, "bun")
+​local summary = safeNew("TextLabel", { Size = UDim2.new(1, 0, 0, 56), BackgroundColor3 = COLORS.InnerCard, BackgroundTransparency = 0.42, Text = "Box Tracker: Ready", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextColor3 = COLORS.TextBrightCyan, TextWrapped = true, ZIndex = 15 }, boxesPage)
+task.spawn(function()
+while gui and gui.Parent and task.wait(0.7) do
+local boxes = getBoxes()
+local c = { Bread = 0, Meat = 0, Cheese = 0, Lettuce = 0, Unknown = 0, opened = 0 }
+for _, b in ipairs(boxes) do
+c[classifyBox(b)] += 1
+if HubState.openedBoxHistory[b] then c.opened += 1 end
+end
+if summary then
+summary.Text = string.format("Total: %d | Opened: %d\nBread: %d | Meat: %d | Cheese: %d | Lettuce: %d", #boxes, c.opened, c.Bread, c.Meat, c.Cheese, c.Lettuce)
+end
+end
+end)
+end
+​-- CASH CALCULATOR (SCOPED)
+do
+local win = safeNew("Frame", { Name = "IceCashCalc", Size = UDim2.new(0, 275, 0, 210), Position = UDim2.new(0.5, 40, 0.5, -105), BackgroundColor3 = Color3.fromRGB(14, 30, 48), BackgroundTransparency = 0.25, Visible = false, ZIndex = 55 }, gui)
+if win then
+safeNew("UICorner", { CornerRadius = UDim.new(0, 18) }, win)
+buildSculptedSnowAndIce(win, { canopyHeight = 14, lobeCount = 7, bottomIcicles = true, bottomIcicleCount = 4, icicleScale = 1.0 })
+attachSnowAnimation(win, 10, 18, 56)
+local hdr = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 34), Position = UDim2.new(0, 0, 0, 12), BackgroundColor3 = Color3.fromRGB(18, 36, 56), ZIndex = 57 }, win)
+buildSnowflakeOrbIcon(hdr, 20, UDim2.new(0, 20, 0.5, 0), 58)
+makeDraggable(win, hdr)
+local xB = safeNew("TextButton", { Size = UDim2.new(0, 22, 0, 22), Position = UDim2.new(1, -28, 0.5, -11), BackgroundColor3 = COLORS.CloseActive, Text = "X", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextColor3 = COLORS.TextBrightCyan, ZIndex = 59 }, hdr)
+if xB then xB.MouseButton1Click:Connect(function() win.Visible = false end) end
+local box = safeNew("TextBox", { Size = UDim2.new(0, 120, 0, 28), Position = UDim2.new(0, 14, 0, 65), BackgroundColor3 = COLORS.InnerCard, Text = "6", FontFace = CUSTOM_FONT_BOLD, TextSize = 13, TextColor3 = COLORS.TextBrightCyan, ZIndex = 59 }, win)
+local out = safeNew("TextLabel", { Size = UDim2.new(1, -28, 0, 64), Position = UDim2.new(0, 14, 0, 106), BackgroundColor3 = COLORS.InnerCard, BackgroundTransparency = 0.45, Text = "", FontFace = CUSTOM_FONT_BOLD, TextSize = 12, TextColor3 = COLORS.TextBrightCyan, ZIndex = 58 }, win)
+local function refresh()
+local secs = tonumber(box and box.Text) or HubState.desiredSecondsPer12
+if secs <= 0 then secs = 6 end
+local perMin = (60 / secs) * 12
+if out then out.Text = string.format("1 Minute: +%d\n1 Hour: +%d", math.round(perMin), math.round(perMin * 60)) end
+end
+if box then box:GetPropertyChangedSignal("Text"):Connect(refresh) end
+makeButton(autoFarmPage, "Cash Rate Calc", function() win.Visible = not win.Visible; refresh() end, "money")
+end
+end
+​-- SERVER & COMPACT REOPEN BUTTON
+makeButton(serverPage, "Rejoin Same Server Instance", function()
+TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, player)
+end, "server")
+​do
+local openBtn = safeNew("TextButton", { Name = "WinterHubReopenBtn", Size = UDim2.new(0, 168, 0, 38), Position = UDim2.new(0.5, -84, 0, 18), BackgroundColor3 = Color3.fromRGB(14, 34, 54), BackgroundTransparency = 0.22, ClipsDescendants = false, Text = "WinterHub", FontFace = CUSTOM_FONT_BOLD, TextSize = 13, TextColor3 = COLORS.TextBrightCyan, Visible = false, ZIndex = 60 }, gui)
+HubState.openButton = openBtn
+if openBtn then
+safeNew("UICorner", { CornerRadius = UDim.new(0, 12) }, openBtn)
+buildSculptedSnowAndIce(openBtn, { canopyHeight = 11, lobeCount = 5, bottomIcicles = true, bottomIcicleCount = 3, icicleScale = 0.85 })
+attachSnowAnimation(openBtn, 8, 12, 61)
+makeDraggable(openBtn, openBtn)
+HubState.setToggleButtonVisible = function(v) openBtn.Visible = v end
+openBtn.MouseButton1Click:Connect(function()
+runOnce("reopen_hub", 0.25, function()
+openBtn.Visible = false
+if main then main.Visible = true end
+end)
+end)
+end
+end
+​if main then main.Visible = true; refreshScale() end
+sendNotification("WinterHub V11.16", "Fast register re-loop Auto Farm loaded.")
+print("[WinterHub V11.16] Loaded cleanly.")

@@ -1,4 +1,4 @@
--- WINTERHUB: COOK BURGERS NOEL V20 (SETTINGS TAB REMOVED + LOCKED SCALES + TIGHT LEFT SIDEBAR & OUTLINES)
+-- WINTERHUB: COOK BURGERS NOEL V20 (SETTINGS TAB REMOVED + UI SCALE 1.10 + TIGHT LEFT SIDEBAR & OUTLINES)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,10 +19,9 @@ local ICE_GUI_PRIMARY = "rbxassetid://" .. ICE_DECAL_ID
 local ICE_GUI_THUMB = "rbxthumb://type=Asset&id=" .. ICE_DECAL_ID .. "&w=420&h=420"
 local CLICK_SOUND_ID = 72826565018765
 
--- LOCKED USER SCALES FROM SCREENSHOT:
--- Main UI Scale: 0.97 | Buttons, Tabs & Text Size: 0.98 | Top Reopen Button Size: 0.85
+-- MAIN UI SCALE: 1.10 | BUTTONS, TABS & TEXT SIZE: 0.98 | TOP REOPEN BUTTON SIZE: 0.85
 local ConfigState = {
-	uiScale = 0.97,
+	uiScale = 1.10,
 	elementScale = 0.98,
 	reopenScale = 0.85
 }
@@ -653,7 +652,6 @@ if hubDecal then
 end
 makeDraggable(main, main)
 
--- TIGHT INNER GLASS FIT SO LEFT SIDEBAR & TABS STAY CLEANLY INSIDE THE ICE WINDOW
 local innerGlass = safeNew("Frame", {
 	Name = "InnerIceGlassArea",
 	Size = UDim2.new(1, -60, 1, -102),
@@ -772,7 +770,6 @@ do
 	end)
 end
 
--- COMPACT LEFT SIDEBAR THAT FITS SNUGLY INSIDE INNER GLASS HEIGHT
 local sidebar = safeNew("Frame", {
 	Size = UDim2.new(0, 166, 1, -8),
 	Position = UDim2.new(0, 4, 0, 4),
@@ -784,7 +781,6 @@ local sidebar = safeNew("Frame", {
 safeNew("UICorner", { CornerRadius = UDim.new(0, 10) }, sidebar)
 safeNew("UIStroke", { Thickness = 0.75, Color = COLORS.GlassBorder, Transparency = 0.5 }, sidebar)
 
--- COMPACT PLAYER PROFILE CARD AT TOP OF LEFT SIDEBAR
 do
 	local profileCard = safeNew("Frame", {
 		Size = UDim2.new(1, -10, 0, 62),
@@ -3087,6 +3083,6 @@ task.spawn(function()
 	elseif HubState.revealMainHub then
 		HubState.revealMainHub()
 	end
-	sendNotification("WinterHub V20", "Locked scales & clean sidebar active.")
+	sendNotification("WinterHub V20", "UI scale 1.10 active.")
 	print("[WinterHub V20] Loaded cleanly.")
 end)

@@ -21,8 +21,8 @@ local CLICK_SOUND_ID = 72826565018765
 
 -- MAIN UI SCALE: 1.10 | BUTTONS, TABS & TEXT SIZE: 0.98 | TOP REOPEN BUTTON SIZE: 0.85
 local ConfigState = {
-	uiScale = 1.10,
-	elementScale = 0.98,
+	uiScale = 1.25,
+	elementScale = 0.70,
 	reopenScale = 0.85
 }
 

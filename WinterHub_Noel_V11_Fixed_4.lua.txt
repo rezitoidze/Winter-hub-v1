@@ -19,9 +19,9 @@ local ICE_GUI_PRIMARY = "rbxassetid://" .. ICE_DECAL_ID
 local ICE_GUI_THUMB = "rbxthumb://type=Asset&id=" .. ICE_DECAL_ID .. "&w=420&h=420"
 local CLICK_SOUND_ID = 72826565018765
 
--- MAIN UI SCALE: 1.10 | BUTTONS, TABS & TEXT SIZE: 0.98 | TOP REOPEN BUTTON SIZE: 0.85
+-- MAIN UI SCALE: 1.10 | BUTTONS, TABS & TEXT SIZE: 0.70 | TOP REOPEN BUTTON SIZE: 0.85
 local ConfigState = {
-	uiScale = 1.25,
+	uiScale = 1.75,
 	elementScale = 0.70,
 	reopenScale = 0.85
 }

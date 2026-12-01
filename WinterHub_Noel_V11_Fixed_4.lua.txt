@@ -1,4 +1,4 @@
--- WINTERHUB: COOK BURGERS NOEL V16 (CHUNK 1/3 - PURE DECAL FRAME 77176756472474 & REALISTIC LOADER)
+-- WINTERHUB: COOK BURGERS NOEL V17 (CHUNK 1/3 - FIXED MAIN UI ALIGNMENT & DECAL 77176756472474)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -249,7 +249,7 @@ local function makeDraggable(frame, inputObjectFrame)
 	end)
 end
 
--- MOUNTS THE REAL PAINTED DECAL (77176756472474) WITH AUTOMATIC THUMBNAIL FALLBACK
+-- MOUNTS THE PAINTED DECAL (77176756472474) WITH AUTOMATIC THUMBNAIL FALLBACK
 local function attachIceDecalBackdrop(parentFrame, zIdx, extraBleedX, extraBleedTop, extraBleedBottom)
 	if not parentFrame then return nil end
 	local bx = extraBleedX or 0
@@ -593,7 +593,7 @@ end
 
 local primaryParent, fallbackParent = getGuiParent()
 local gui = safeNew("ScreenGui", {
-	Name = "WinterHubV16",
+	Name = "WinterHubV17",
 	ResetOnSpawn = false,
 	DisplayOrder = 999,
 	IgnoreGuiInset = true
@@ -601,20 +601,20 @@ local gui = safeNew("ScreenGui", {
 
 if not gui and fallbackParent then
 	gui = safeNew("ScreenGui", {
-		Name = "WinterHubV16",
+		Name = "WinterHubV17",
 		ResetOnSpawn = false,
 		DisplayOrder = 999,
 		IgnoreGuiInset = true
 	}, fallbackParent)
 end
 
--- MAIN HUB SHELL: PURE TRANSPARENT HOLDER WITH EXACT DECAL (77176756472474)
-local BASE_W, BASE_H = 580, 410
+-- MAIN HUB SHELL: CENTERED & PROPORTIONALLY ALIGNED WITH DECAL (77176756472474)
+local BASE_W, BASE_H = 620, 420
 local main = safeNew("Frame", {
 	Name = "MainHub",
 	Size = UDim2.new(0, BASE_W, 0, BASE_H),
 	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.new(0.5, 0, 0.5, 0),
+	Position = UDim2.new(0.5, 0, 0.52, 0),
 	BackgroundTransparency = 1,
 	BorderSizePixel = 0,
 	ClipsDescendants = false,
@@ -622,32 +622,37 @@ local main = safeNew("Frame", {
 	ZIndex = 10
 }, gui)
 
-local uiScale = safeNew("UIScale", { Scale = 0.9 }, main)
+local uiScale = safeNew("UIScale", { Scale = 0.88 }, main)
 local function refreshScale()
 	if not uiScale then return end
 	local vp = camera and camera.ViewportSize or Vector2.new(1280, 720)
-	uiScale.Scale = math.clamp(math.min((vp.X - 30) / BASE_W, (vp.Y - 30) / BASE_H, 0.94), 0.52, 0.94)
+	uiScale.Scale = math.clamp(math.min((vp.X - 40) / BASE_W, (vp.Y - 64) / BASE_H, 0.92), 0.5, 0.92)
 end
 refreshScale()
 if camera then
 	camera:GetPropertyChangedSignal("ViewportSize"):Connect(refreshScale)
 end
 
--- Attach the exact decal image (77176756472474) so its painted top snow, translucent ice glass, and bottom icicles show cleanly
-attachIceDecalBackdrop(main, 10, 0, 0, 0)
+-- Decal backdrop centered cleanly across the full hub frame
+local hubDecal = attachIceDecalBackdrop(main, 10, 0, 0, 0)
+if hubDecal then
+	hubDecal.AnchorPoint = Vector2.new(0.5, 0.5)
+	hubDecal.Size = UDim2.new(1, 0, 1, 0)
+	hubDecal.Position = UDim2.new(0.5, 0, 0.5, 0)
+end
 makeDraggable(main, main)
 
--- Inner glass content region aligned inside the decal's ice pane (below top snowcap, above bottom icicles)
+-- Inner glass region inset cleanly inside the snowcap (top) and icicles (bottom)
 local innerGlass = safeNew("Frame", {
 	Name = "InnerIceGlassArea",
-	Size = UDim2.new(1, -48, 1, -108),
-	Position = UDim2.new(0, 24, 0, 62),
+	Size = UDim2.new(1, -64, 1, -116),
+	Position = UDim2.new(0, 32, 0, 64),
 	BackgroundTransparency = 1,
 	ClipsDescendants = true,
 	ZIndex = 12
 }, main)
 
-attachSnowAnimation(innerGlass, 28, 12, 12)
+attachSnowAnimation(innerGlass, 26, 12, 12)
 
 local function sendNotification(titleText, bodyText)
 	if not gui or not gui.Parent then return end
@@ -702,25 +707,25 @@ end
 
 do
 	local windowControls = safeNew("Frame", {
-		Size = UDim2.new(0, 72, 0, 28),
-		Position = UDim2.new(1, -80, 0, 8),
+		Size = UDim2.new(0, 68, 0, 26),
+		Position = UDim2.new(1, -74, 0, 6),
 		BackgroundTransparency = 1,
 		ZIndex = 25
 	}, innerGlass)
 	safeNew("UIListLayout", {
 		FillDirection = Enum.FillDirection.Horizontal,
 		HorizontalAlignment = Enum.HorizontalAlignment.Right,
-		Padding = UDim.new(0, 8)
+		Padding = UDim.new(0, 6)
 	}, windowControls)
 
 	local function createControlBtn(text, activeColor, callback)
 		local btn = makeReadableButton(windowControls, {
-			Size = UDim2.new(0, 26, 0, 26),
+			Size = UDim2.new(0, 24, 0, 24),
 			BackgroundColor3 = COLORS.InnerCard,
 			BackgroundTransparency = 0.25,
 			Text = text,
 			FontFace = CUSTOM_FONT_BOLD,
-			TextSize = 12,
+			TextSize = 11.5,
 			ZIndex = 26
 		}, COLORS.TextOutlineCyan, 1.25)
 		if not btn then return end
@@ -728,10 +733,10 @@ do
 		safeNew("UIStroke", { Thickness = 1.3, Color = COLORS.GlassBorder }, btn)
 
 		btn.MouseEnter:Connect(function()
-			TweenService:Create(btn, TweenInfo.new(0.2, Enum.EasingStyle.Back), { BackgroundColor3 = activeColor, Size = UDim2.new(0, 29, 0, 29) }):Play()
+			TweenService:Create(btn, TweenInfo.new(0.2, Enum.EasingStyle.Back), { BackgroundColor3 = activeColor, Size = UDim2.new(0, 26, 0, 26) }):Play()
 		end)
 		btn.MouseLeave:Connect(function()
-			TweenService:Create(btn, TweenInfo.new(0.18), { BackgroundColor3 = COLORS.InnerCard, Size = UDim2.new(0, 26, 0, 26) }):Play()
+			TweenService:Create(btn, TweenInfo.new(0.18), { BackgroundColor3 = COLORS.InnerCard, Size = UDim2.new(0, 24, 0, 24) }):Play()
 		end)
 		btn.MouseButton1Click:Connect(function()
 			runOnce("ctrl_" .. text, 0.25, function()
@@ -755,19 +760,19 @@ do
 end
 
 local sidebar = safeNew("Frame", {
-	Size = UDim2.new(0, 146, 1, -8),
+	Size = UDim2.new(0, 144, 1, -8),
 	Position = UDim2.new(0, 4, 0, 4),
 	BackgroundColor3 = COLORS.SidebarBg,
-	BackgroundTransparency = 0.48,
+	BackgroundTransparency = 0.52,
 	BorderSizePixel = 0,
 	ZIndex = 13
 }, innerGlass)
-safeNew("UICorner", { CornerRadius = UDim.new(0, 14) }, sidebar)
+safeNew("UICorner", { CornerRadius = UDim.new(0, 12) }, sidebar)
 safeNew("UIStroke", { Thickness = 1.1, Color = COLORS.GlassBorder, Transparency = 0.45 }, sidebar)
 
 local tabHolder = safeNew("ScrollingFrame", {
-	Size = UDim2.new(1, 0, 1, -84),
-	Position = UDim2.new(0, 0, 0, 82),
+	Size = UDim2.new(1, 0, 1, -82),
+	Position = UDim2.new(0, 0, 0, 80),
 	BackgroundTransparency = 1,
 	ScrollBarThickness = 0,
 	CanvasSize = UDim2.new(0, 0, 0, 0),
@@ -779,19 +784,19 @@ safeNew("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 
 
 local container = safeNew("Frame", {
 	Size = UDim2.new(1, -154, 1, -8),
-	Position = UDim2.new(0, 154, 0, 4),
+	Position = UDim2.new(0, 152, 0, 4),
 	BackgroundTransparency = 1,
 	ZIndex = 13
 }, innerGlass)
 
 local header = safeNew("Frame", {
-	Size = UDim2.new(1, 0, 0, 38),
+	Size = UDim2.new(1, -76, 0, 34),
 	Position = UDim2.new(0, 0, 0, 2),
 	BackgroundTransparency = 1,
 	ZIndex = 14
 }, container)
 
-local headerBadge = buildSnowflakeOrbIcon(header, 24, UDim2.new(0, 20, 0.5, 0), 15)
+local headerBadge = buildSnowflakeOrbIcon(header, 22, UDim2.new(0, 18, 0.5, 0), 15)
 if headerBadge then
 	task.spawn(function()
 		while gui and gui.Parent and task.wait(0.04) do
@@ -801,36 +806,36 @@ if headerBadge then
 end
 
 local title = makeReadableLabel(header, {
-	Size = UDim2.new(1, -110, 1, 0),
-	Position = UDim2.new(0, 38, 0, 0),
+	Size = UDim2.new(1, -36, 1, 0),
+	Position = UDim2.new(0, 34, 0, 0),
 	BackgroundTransparency = 1,
 	Text = "Automation",
 	TextXAlignment = Enum.TextXAlignment.Left,
 	FontFace = CUSTOM_FONT_BOLD,
-	TextSize = 18,
+	TextSize = 17,
 	ZIndex = 15
 }, COLORS.TextOutlineBright, 1.6)
 
 local pagesContainer = safeNew("Frame", {
-	Size = UDim2.new(1, 0, 1, -42),
-	Position = UDim2.new(0, 0, 0, 42),
+	Size = UDim2.new(1, 0, 1, -38),
+	Position = UDim2.new(0, 0, 0, 38),
 	BackgroundTransparency = 1,
 	ZIndex = 13
 }, container)
 
 do
 	local profileCard = safeNew("Frame", {
-		Size = UDim2.new(0, 134, 0, 70),
+		Size = UDim2.new(0, 132, 0, 68),
 		Position = UDim2.new(0, 6, 0, 6),
 		BackgroundColor3 = COLORS.InnerCard,
-		BackgroundTransparency = 0.42,
+		BackgroundTransparency = 0.45,
 		ZIndex = 14
 	}, sidebar)
-	safeNew("UICorner", { CornerRadius = UDim.new(0, 12) }, profileCard)
+	safeNew("UICorner", { CornerRadius = UDim.new(0, 11) }, profileCard)
 	safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 1.1, Transparency = 0.35 }, profileCard)
 
 	local pAvatar = safeNew("ImageLabel", {
-		Size = UDim2.new(0, 30, 0, 30),
+		Size = UDim2.new(0, 28, 0, 28),
 		Position = UDim2.new(0, 7, 0, 8),
 		BackgroundColor3 = COLORS.GlassDeep,
 		ZIndex = 15
@@ -841,19 +846,19 @@ do
 	end
 
 	makeReadableLabel(profileCard, {
-		Size = UDim2.new(1, -42, 0, 15),
-		Position = UDim2.new(0, 41, 0, 8),
+		Size = UDim2.new(1, -40, 0, 15),
+		Position = UDim2.new(0, 39, 0, 8),
 		BackgroundTransparency = 1,
 		Text = player.DisplayName,
 		FontFace = CUSTOM_FONT_BOLD,
-		TextSize = 10.5,
+		TextSize = 10,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		ZIndex = 15
 	}, COLORS.TextOutlineCyan, 1.2)
 
 	makeReadableLabel(profileCard, {
-		Size = UDim2.new(1, -42, 0, 13),
-		Position = UDim2.new(0, 41, 0, 22),
+		Size = UDim2.new(1, -40, 0, 13),
+		Position = UDim2.new(0, 39, 0, 21),
 		BackgroundTransparency = 1,
 		Text = "@" .. player.Name,
 		FontFace = CUSTOM_FONT,
@@ -864,11 +869,11 @@ do
 
 	local pTimer = makeReadableLabel(profileCard, {
 		Size = UDim2.new(1, -10, 0, 16),
-		Position = UDim2.new(0, 5, 0, 46),
+		Position = UDim2.new(0, 5, 0, 45),
 		BackgroundTransparency = 1,
 		Text = "Active: 00h 00m 00s",
 		FontFace = CUSTOM_FONT,
-		TextSize = 9.5,
+		TextSize = 9,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 15
 	}, COLORS.TextOutlineCyan, 1.1)
@@ -901,13 +906,13 @@ local function createPage(isGrid)
 	safeNew("UIPadding", {
 		PaddingTop = UDim.new(0, 4),
 		PaddingBottom = UDim.new(0, 14),
-		PaddingLeft = UDim.new(0, 8),
-		PaddingRight = UDim.new(0, 8)
+		PaddingLeft = UDim.new(0, 6),
+		PaddingRight = UDim.new(0, 6)
 	}, page)
 
 	if isGrid then
 		safeNew("UIGridLayout", {
-			CellSize = UDim2.new(0.5, -4, 0, 40),
+			CellSize = UDim2.new(0.5, -4, 0, 38),
 			CellPadding = UDim2.new(0, 8, 0, 8),
 			SortOrder = Enum.SortOrder.LayoutOrder
 		}, page)
@@ -922,7 +927,7 @@ end
 
 local function makeTab(label, targetPage)
 	local b = safeNew("TextButton", {
-		Size = UDim2.new(0, 134, 0, 31),
+		Size = UDim2.new(0, 132, 0, 30),
 		BackgroundColor3 = COLORS.InnerCard,
 		BackgroundTransparency = 1,
 		Text = "",
@@ -934,7 +939,7 @@ local function makeTab(label, targetPage)
 	safeNew("UICorner", { CornerRadius = UDim.new(0, 9) }, b)
 	local bStroke = safeNew("UIStroke", { Thickness = 1.1, Color = COLORS.GlassBorder, Transparency = 1 }, b)
 	local tabSheen = addFrostSheen(b, 9, 15)
-	local flakeIcon = buildSnowflakeOrbIcon(b, 16, UDim2.new(0, 15, 0.5, 0), 16)
+	local flakeIcon = buildSnowflakeOrbIcon(b, 15, UDim2.new(0, 15, 0.5, 0), 16)
 	if flakeIcon then flakeIcon.BackgroundTransparency = 0.25 end
 
 	local bText = makeReadableLabel(b, {
@@ -943,7 +948,7 @@ local function makeTab(label, targetPage)
 		Position = UDim2.new(0, 27, 0, 0),
 		BackgroundTransparency = 1,
 		Text = label,
-		TextSize = 11,
+		TextSize = 10.5,
 		FontFace = CUSTOM_FONT_BOLD,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		ZIndex = 16
@@ -1044,18 +1049,18 @@ local function makeButton(parent, text, callback, customStyle)
 	}, parent)
 	if not button then return nil, nil, nil end
 
-	safeNew("UICorner", { CornerRadius = UDim.new(0, 11) }, button)
+	safeNew("UICorner", { CornerRadius = UDim.new(0, 10) }, button)
 	local bStroke = safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 1.1, Transparency = 0.25 }, button)
-	local btnSheen = addFrostSheen(button, 11, 15)
+	local btnSheen = addFrostSheen(button, 10, 15)
 	local leftBadge = buildCookBurgersBadge(button, customStyle or inferCookBurgersStyle(text), 16)
 
 	local btnLabel = makeReadableLabel(button, {
 		Name = "ButtonLabel",
-		Size = UDim2.new(1, -40, 1, 0),
-		Position = UDim2.new(0, 35, 0, 0),
+		Size = UDim2.new(1, -36, 1, 0),
+		Position = UDim2.new(0, 33, 0, 0),
 		BackgroundTransparency = 1,
 		Text = text,
-		TextSize = 11,
+		TextSize = 10.5,
 		FontFace = CUSTOM_FONT_BOLD,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextWrapped = true,
@@ -1087,40 +1092,40 @@ end
 
 local function makeToggle(parent, text, default, callback, customStyle)
 	local toggleFrame = safeNew("Frame", {
-		Size = UDim2.new(1, 0, 0, 40),
+		Size = UDim2.new(1, 0, 0, 38),
 		BackgroundColor3 = COLORS.InnerCard,
 		BackgroundTransparency = 0.42,
 		ClipsDescendants = true,
 		ZIndex = 15
 	}, parent)
 	if not toggleFrame then return nil end
-	safeNew("UICorner", { CornerRadius = UDim.new(0, 11) }, toggleFrame)
+	safeNew("UICorner", { CornerRadius = UDim.new(0, 10) }, toggleFrame)
 	local tStroke = safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 1.1, Transparency = 0.25 }, toggleFrame)
-	local tSheen = addFrostSheen(toggleFrame, 11, 15)
+	local tSheen = addFrostSheen(toggleFrame, 10, 15)
 	buildCookBurgersBadge(toggleFrame, customStyle or inferCookBurgersStyle(text), 16)
 
 	local label = makeReadableLabel(toggleFrame, {
-		Size = UDim2.new(1, -92, 1, 0),
-		Position = UDim2.new(0, 35, 0, 0),
+		Size = UDim2.new(1, -82, 1, 0),
+		Position = UDim2.new(0, 33, 0, 0),
 		BackgroundTransparency = 1,
 		Text = text,
 		FontFace = CUSTOM_FONT_BOLD,
-		TextSize = 11,
+		TextSize = 10.5,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextWrapped = true,
 		ZIndex = 16
 	}, COLORS.TextOutlineCyan, 1.25)
 
 	local switch = safeNew("TextButton", {
-		Size = UDim2.new(0, 40, 0, 20),
-		Position = UDim2.new(1, -48, 0.5, -10),
+		Size = UDim2.new(0, 38, 0, 19),
+		Position = UDim2.new(1, -44, 0.5, -9.5),
 		BackgroundColor3 = default and COLORS.GlowAccent or COLORS.GlassDeep,
 		Text = "",
 		ZIndex = 16
 	}, toggleFrame)
 	if not switch then return toggleFrame end
 	safeNew("UICorner", { CornerRadius = UDim.new(0, 10) }, switch)
-	local switchIce = buildSnowflakeOrbIcon(switch, 16, default and UDim2.new(1, -10, 0.5, 0) or UDim2.new(0, 10, 0.5, 0), 17)
+	local switchIce = buildSnowflakeOrbIcon(switch, 15, default and UDim2.new(1, -9.5, 0.5, 0) or UDim2.new(0, 9.5, 0.5, 0), 17)
 
 	local active = default
 	switch.MouseEnter:Connect(function()
@@ -1140,7 +1145,7 @@ local function makeToggle(parent, text, default, callback, customStyle)
 			if label then styleReadableText(label, active and COLORS.TextOutlineBright or COLORS.TextOutlineCyan, active and 1.45 or 1.2) end
 			if switchIce then
 				TweenService:Create(switchIce, TweenInfo.new(0.28, Enum.EasingStyle.Back), {
-					Position = active and UDim2.new(1, -10, 0.5, 0) or UDim2.new(0, 10, 0.5, 0),
+					Position = active and UDim2.new(1, -9.5, 0.5, 0) or UDim2.new(0, 9.5, 0.5, 0),
 					Rotation = active and 240 or 0
 				}):Play()
 			end
@@ -1158,24 +1163,24 @@ local function makeSlider(parent, text, min, max, default, callback, customStyle
 		ZIndex = 15
 	}, parent)
 	if not sliderFrame then return end
-	safeNew("UICorner", { CornerRadius = UDim.new(0, 11) }, sliderFrame)
+	safeNew("UICorner", { CornerRadius = UDim.new(0, 10) }, sliderFrame)
 	safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 1.1, Transparency = 0.25 }, sliderFrame)
 	buildCookBurgersBadge(sliderFrame, customStyle or inferCookBurgersStyle(text), 16)
 
 	local label = makeReadableLabel(sliderFrame, {
-		Size = UDim2.new(1, -46, 0, 20),
-		Position = UDim2.new(0, 35, 0, 4),
+		Size = UDim2.new(1, -44, 0, 20),
+		Position = UDim2.new(0, 33, 0, 4),
 		BackgroundTransparency = 1,
 		Text = text .. ": " .. default,
 		FontFace = CUSTOM_FONT_BOLD,
-		TextSize = 11,
+		TextSize = 10.5,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		ZIndex = 16
 	}, COLORS.TextOutlineCyan, 1.25)
 
 	local track = safeNew("Frame", {
-		Size = UDim2.new(1, -46, 0, 6),
-		Position = UDim2.new(0, 35, 0, 30),
+		Size = UDim2.new(1, -44, 0, 6),
+		Position = UDim2.new(0, 33, 0, 30),
 		BackgroundColor3 = COLORS.GlassDeep,
 		BorderSizePixel = 0,
 		ZIndex = 16
@@ -1239,15 +1244,15 @@ end
 HubState.revealMainHub = function()
 	if not gui or not gui.Parent or not main then return end
 	refreshScale()
-	local targetScale = uiScale and uiScale.Scale or 0.9
+	local targetScale = uiScale and uiScale.Scale or 0.88
 	main.Visible = true
-	main.Position = UDim2.new(0.5, 0, 0.45, 0)
-	if uiScale then uiScale.Scale = targetScale * 0.85 end
+	main.Position = UDim2.new(0.5, 0, 0.48, 0)
+	if uiScale then uiScale.Scale = targetScale * 0.88 end
 
 	if uiScale then
-		TweenService:Create(uiScale, TweenInfo.new(0.42, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = targetScale }):Play()
+		TweenService:Create(uiScale, TweenInfo.new(0.38, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = targetScale }):Play()
 	end
-	TweenService:Create(main, TweenInfo.new(0.42, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, 0, 0.5, 0) }):Play()
+	TweenService:Create(main, TweenInfo.new(0.38, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, 0, 0.52, 0) }):Play()
 end
 
 -- REALISTIC WINTERHUB LOADING SCREEN (PLAYS ONCE ON INITIAL LOAD)
@@ -1577,7 +1582,7 @@ HubState.runInitialLoadingScreen = function()
 	HubState.loadingPlaying = false
 	HubState.loadingDone = true
 end
--- WINTERHUB: COOK BURGERS NOEL V16 (CHUNK 2/3 - MORPH TAB, AUTO SPAMMER & TELEPORTS)
+-- WINTERHUB: COOK BURGERS NOEL V17 (CHUNK 2/3 - MORPH TAB, AUTO SPAMMER & TELEPORTS)
 
 local function firePathAction(list)
 	local cur = workspace
@@ -2015,7 +2020,7 @@ workspace.DescendantRemoving:Connect(function(obj)
 	if HubState.uiButtons[obj] then HubState.uiButtons[obj]:Destroy(); HubState.uiButtons[obj] = nil end
 	HubState.trackedMoney[obj] = nil
 end)
--- WINTERHUB: COOK BURGERS NOEL V16 (CHUNK 3/3 - SHARED VAULT->MOUTH->DROP ENGINE + DECAL REOPEN)
+-- WINTERHUB: COOK BURGERS NOEL V17 (CHUNK 3/3 - SHARED VAULT->MOUTH->DROP ENGINE + DECAL REOPEN)
 
 local VAULT_CF = CFrame.new(-26.6894855, 93.9886703, -155.725723)
 local REGISTER_CF = CFrame.new(
@@ -2842,7 +2847,7 @@ do
 	end
 end
 
--- SERVER & DECAL REOPEN BUTTON (NO LOADING SCREEN SPAM WHEN SHOWING UI AGAIN)
+-- SERVER & DECAL REOPEN BUTTON (UNCHANGED)
 makeButton(serverPage, "Rejoin Same Server Instance", function()
 	TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, player)
 end, "server")
@@ -2888,6 +2893,6 @@ task.spawn(function()
 	elseif HubState.revealMainHub then
 		HubState.revealMainHub()
 	end
-	sendNotification("WinterHub V16", "Exact decal frame 77176756472474 applied.")
-	print("[WinterHub V16] Loaded cleanly.")
+	sendNotification("WinterHub V17", "Main UI aligned cleanly inside decal 77176756472474.")
+	print("[WinterHub V17] Loaded cleanly.")
 end)

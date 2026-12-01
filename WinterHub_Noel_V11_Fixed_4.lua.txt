@@ -1,4 +1,4 @@
--- WINTERHUB: COOK BURGERS NOEL V14 (CHUNK 1/3 - NEXT-LEVEL SNOW ANIMATIONS & ICE UI CORE)
+-- WINTERHUB: COOK BURGERS NOEL V15 (CHUNK 1/3 - PILLOW SNOWCAP, ICE GLASS & REALISTIC LOADER)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -144,13 +144,13 @@ end
 
 -- READABLE PALETTE: WHITE INSIDE TEXT + CRISP CYAN OUTLINE
 local COLORS = {
-	GlassMain = Color3.fromRGB(24, 102, 184),
-	GlassDeep = Color3.fromRGB(14, 58, 118),
-	GlassBorder = Color3.fromRGB(150, 238, 255),
-	SidebarBg = Color3.fromRGB(16, 66, 128),
-	InnerCard = Color3.fromRGB(28, 108, 188),
-	GlowAccent = Color3.fromRGB(95, 224, 255),
-	GlowSecondary = Color3.fromRGB(170, 244, 255),
+	GlassMain = Color3.fromRGB(36, 134, 218),
+	GlassDeep = Color3.fromRGB(18, 74, 146),
+	GlassBorder = Color3.fromRGB(185, 246, 255),
+	SidebarBg = Color3.fromRGB(20, 82, 156),
+	InnerCard = Color3.fromRGB(42, 142, 224),
+	GlowAccent = Color3.fromRGB(115, 230, 255),
+	GlowSecondary = Color3.fromRGB(195, 250, 255),
 	CloseActive = Color3.fromRGB(255, 88, 108),
 	MinActive = Color3.fromRGB(95, 224, 255),
 	TextWhite = Color3.fromRGB(255, 255, 255),
@@ -159,8 +159,8 @@ local COLORS = {
 	TextOutlineBright = Color3.fromRGB(24, 165, 225),
 	SnowBright = Color3.fromRGB(255, 255, 255),
 	SnowMid = Color3.fromRGB(236, 250, 255),
-	SnowShade = Color3.fromRGB(172, 222, 246),
-	IcicleTip = Color3.fromRGB(126, 210, 250),
+	SnowShade = Color3.fromRGB(168, 216, 244),
+	IcicleTip = Color3.fromRGB(132, 214, 252),
 	RatBrown = Color3.fromRGB(142, 88, 48),
 	HumanRed = Color3.fromRGB(255, 75, 85)
 }
@@ -251,7 +251,6 @@ local function makeDraggable(frame, inputObjectFrame)
 	end)
 end
 
--- Sweeping frost-light sheen across buttons and cards on hover/pulse
 local function addFrostSheen(targetFrame, cornerRadiusPx, zIdx)
 	if not targetFrame then return nil end
 	local sheenHolder = safeNew("Frame", {
@@ -270,7 +269,7 @@ local function addFrostSheen(targetFrame, cornerRadiusPx, zIdx)
 		Name = "SheenBeam",
 		Size = UDim2.new(0.32, 0, 1.8, 0),
 		Position = UDim2.new(-0.45, 0, -0.4, 0),
-		Rotation = 22,
+		Rotation = 24,
 		BackgroundColor3 = COLORS.SnowBright,
 		BackgroundTransparency = 0.72,
 		BorderSizePixel = 0,
@@ -632,7 +631,6 @@ local function addTaperedIcicle(parent, xScale, xOffset, widthPx, heightPx, zIdx
 		end
 	end
 
-	-- Gentle breeze sway along lower icicle segments
 	if #segList > 1 then
 		task.spawn(function()
 			local phase = math.random() * math.pi * 2
@@ -650,49 +648,66 @@ local function addTaperedIcicle(parent, xScale, xOffset, widthPx, heightPx, zIdx
 	end
 end
 
+-- REFERENCE-MATCHED PILLOWY SNOWCAP (NO TOP ICICLES) + BOTTOM ICICLES
 local function buildSculptedSnowAndIce(parentFrame, opts)
 	if not parentFrame then return nil end
 	opts = opts or {}
-	local canopyHeight = (opts.canopyHeight or 26) + 8
-	local lobeCount = (opts.lobeCount or 12) + 2
-	local bottomIcicleCount = (opts.bottomIcicleCount or 8) + 2
-	local icicleScale = opts.icicleScale or 1.15
+	local canopyHeight = opts.canopyHeight or 30
+	local lobeCount = opts.lobeCount or 13
+	local bottomIcicleCount = opts.bottomIcicleCount or 9
+	local icicleScale = opts.icicleScale or 1.18
 	local bottomIcicles = (opts.bottomIcicles ~= false)
 	local baseZ = (parentFrame.ZIndex or 10) + 14
 
 	local canopy = safeNew("Frame", {
-		Name = "SculptedSnowCanopy",
-		Size = UDim2.new(1, 18, 0, canopyHeight + 16),
-		Position = UDim2.new(0, -9, 0, -math.floor(canopyHeight * 0.50)),
+		Name = "PillowSnowCap",
+		Size = UDim2.new(1, 20, 0, canopyHeight + 18),
+		Position = UDim2.new(0, -10, 0, -math.floor(canopyHeight * 0.42)),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ZIndex = baseZ
 	}, parentFrame)
 	if not canopy then return nil end
 
-	local baseCushion = safeNew("Frame", {
-		Name = "SnowBaseCushion",
-		Size = UDim2.new(1, 0, 0, math.max(14, math.round(canopyHeight * 0.72))),
-		Position = UDim2.new(0, 0, 0, math.round(canopyHeight * 0.24)),
-		BackgroundColor3 = COLORS.SnowMid,
-		BackgroundTransparency = 0,
+	-- Soft under-shadow cushion so the snow pillows look thick and 3D like the reference image
+	local shadowCushion = safeNew("Frame", {
+		Name = "SnowUnderShadow",
+		Size = UDim2.new(1, 0, 0, math.max(16, math.round(canopyHeight * 0.78))),
+		Position = UDim2.new(0, 0, 0, math.round(canopyHeight * 0.28)),
+		BackgroundColor3 = Color3.fromRGB(142, 198, 232),
+		BackgroundTransparency = 0.08,
 		BorderSizePixel = 0,
 		ZIndex = baseZ + 1
 	}, canopy)
+	if shadowCushion then
+		safeNew("UICorner", { CornerRadius = UDim.new(0, 18) }, shadowCushion)
+	end
+
+	-- Main rounded snow blanket body
+	local baseCushion = safeNew("Frame", {
+		Name = "SnowBaseCushion",
+		Size = UDim2.new(1, 0, 0, math.max(15, math.round(canopyHeight * 0.72))),
+		Position = UDim2.new(0, 0, 0, math.round(canopyHeight * 0.20)),
+		BackgroundColor3 = COLORS.SnowMid,
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		ZIndex = baseZ + 2
+	}, canopy)
 	if baseCushion then
-		safeNew("UICorner", { CornerRadius = UDim.new(0, 16) }, baseCushion)
-		safeNew("UIStroke", { Thickness = 1.4, Color = Color3.fromRGB(165, 220, 246), Transparency = 0.25 }, baseCushion)
+		safeNew("UICorner", { CornerRadius = UDim.new(0, 17) }, baseCushion)
+		safeNew("UIStroke", { Thickness = 1.2, Color = Color3.fromRGB(190, 232, 250), Transparency = 0.35 }, baseCushion)
 		safeNew("UIGradient", {
 			Rotation = 90,
 			Color = ColorSequence.new({
 				ColorSequenceKeypoint.new(0, COLORS.SnowBright),
-				ColorSequenceKeypoint.new(0.58, COLORS.SnowMid),
+				ColorSequenceKeypoint.new(0.62, COLORS.SnowMid),
 				ColorSequenceKeypoint.new(1, COLORS.SnowShade)
 			})
 		}, baseCushion)
 	end
 
-	local lobeWeights = { 1.55, 1.2, 1.65, 1.3, 1.5, 1.15, 1.6, 1.25, 1.5, 1.35, 1.55 }
+	-- Overlapping rounded snow pillows draped along the top (no top icicles)
+	local lobeWeights = { 1.45, 1.35, 1.55, 1.30, 1.50, 1.25, 1.60, 1.30, 1.50, 1.35, 1.45 }
 	local totalW = 0
 	for i = 1, lobeCount do
 		totalW += lobeWeights[((i - 1) % #lobeWeights) + 1]
@@ -701,19 +716,19 @@ local function buildSculptedSnowAndIce(parentFrame, opts)
 	local cursorScale = 0
 	for i = 1, lobeCount do
 		local wNorm = lobeWeights[((i - 1) % #lobeWeights) + 1] / totalW
-		local puffWidthScale = wNorm * 1.68
-		local isCorner = (i == 1 or i == lobeCount)
-		local puffH = math.round(canopyHeight * (isCorner and 1.12 or (0.88 + ((i % 3) * 0.15))))
-		local puffY = isCorner and 1 or ((i % 2 == 0) and 0 or -3)
+		local puffWidthScale = wNorm * 1.72
+		local isEdge = (i == 1 or i == lobeCount)
+		local puffH = math.round(canopyHeight * (isEdge and 1.15 or (0.92 + ((i % 3) * 0.14))))
+		local puffY = isEdge and 2 or ((i % 2 == 0) and -1 or -4)
 
 		local puff = safeNew("Frame", {
-			Name = "FluffyLobe" .. i,
+			Name = "SnowPillow" .. i,
 			Size = UDim2.new(puffWidthScale, 0, 0, puffH),
-			Position = UDim2.new(cursorScale - (wNorm * 0.22), 0, 0, puffY),
+			Position = UDim2.new(cursorScale - (wNorm * 0.24), 0, 0, puffY),
 			BackgroundColor3 = COLORS.SnowBright,
 			BackgroundTransparency = 0,
 			BorderSizePixel = 0,
-			ZIndex = baseZ + 2
+			ZIndex = baseZ + 3
 		}, canopy)
 		if puff then
 			safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, puff)
@@ -721,20 +736,15 @@ local function buildSculptedSnowAndIce(parentFrame, opts)
 				Rotation = 90,
 				Color = ColorSequence.new({
 					ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-					ColorSequenceKeypoint.new(0.65, Color3.fromRGB(242, 253, 255)),
-					ColorSequenceKeypoint.new(1, Color3.fromRGB(178, 228, 250))
+					ColorSequenceKeypoint.new(0.65, Color3.fromRGB(238, 251, 255)),
+					ColorSequenceKeypoint.new(1, Color3.fromRGB(168, 218, 245))
 				})
 			}, puff)
 		end
 		cursorScale += wNorm
 	end
 
-	for d = 1, 5 do
-		local dripX = 0.14 + ((d - 1) * 0.18)
-		local dripH = math.round((canopyHeight * 0.72) + ((d % 2) * 5))
-		addTaperedIcicle(canopy, dripX, 0, math.round(10 * icicleScale), dripH, baseZ + 2)
-	end
-
+	-- Only bottom icicles (matching the reference ice gui image)
 	if bottomIcicles then
 		local botHolder = safeNew("Frame", {
 			Name = "BottomIcicleHolder",
@@ -745,10 +755,10 @@ local function buildSculptedSnowAndIce(parentFrame, opts)
 			ZIndex = baseZ + 2
 		}, parentFrame)
 		if botHolder then
-			addTaperedIcicle(botHolder, 0.04, 0, math.round(11 * icicleScale), math.round(26 * icicleScale), baseZ + 2)
-			addTaperedIcicle(botHolder, 0.96, 0, math.round(12 * icicleScale), math.round(28 * icicleScale), baseZ + 2)
+			addTaperedIcicle(botHolder, 0.05, 0, math.round(11 * icicleScale), math.round(26 * icicleScale), baseZ + 2)
+			addTaperedIcicle(botHolder, 0.95, 0, math.round(12 * icicleScale), math.round(28 * icicleScale), baseZ + 2)
 			for i = 1, bottomIcicleCount do
-				local frac = 0.12 + ((i - 1) / math.max(1, bottomIcicleCount - 1)) * 0.76
+				local frac = 0.14 + ((i - 1) / math.max(1, bottomIcicleCount - 1)) * 0.72
 				local rawLen = (i % 3 == 0) and 22 or ((i % 2 == 1) and 15 or 10)
 				local rawWid = (i % 3 == 0) and 9 or ((i % 2 == 1) and 7 or 5)
 				addTaperedIcicle(botHolder, frac, 0, math.round(rawWid * icicleScale), math.round(rawLen * icicleScale), baseZ + 2)
@@ -760,7 +770,7 @@ end
 
 local primaryParent, fallbackParent = getGuiParent()
 local gui = safeNew("ScreenGui", {
-	Name = "WinterHubV14",
+	Name = "WinterHubV15",
 	ResetOnSpawn = false,
 	DisplayOrder = 999,
 	IgnoreGuiInset = true
@@ -768,7 +778,7 @@ local gui = safeNew("ScreenGui", {
 
 if not gui and fallbackParent then
 	gui = safeNew("ScreenGui", {
-		Name = "WinterHubV14",
+		Name = "WinterHubV15",
 		ResetOnSpawn = false,
 		DisplayOrder = 999,
 		IgnoreGuiInset = true
@@ -782,7 +792,7 @@ local main = safeNew("Frame", {
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.new(0.5, 0, 0.5, 0),
 	BackgroundColor3 = COLORS.GlassMain,
-	BackgroundTransparency = 0.14,
+	BackgroundTransparency = 0.16,
 	ClipsDescendants = false,
 	Visible = false,
 	ZIndex = 10
@@ -801,7 +811,7 @@ end
 
 safeNew("UICorner", { CornerRadius = UDim.new(0, 22) }, main)
 local glowStroke = safeNew("UIStroke", {
-	Thickness = 2.6,
+	Thickness = 2.8,
 	Color = COLORS.GlassBorder,
 	ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 }, main)
@@ -809,17 +819,17 @@ local glowStroke = safeNew("UIStroke", {
 safeNew("UIGradient", {
 	Rotation = 135,
 	Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(112, 214, 255)),
-		ColorSequenceKeypoint.new(0.45, Color3.fromRGB(56, 156, 232)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(26, 92, 174))
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(135, 232, 255)),
+		ColorSequenceKeypoint.new(0.45, Color3.fromRGB(64, 168, 242)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(28, 102, 188))
 	})
 }, main)
 
 local uiGradient = safeNew("UIGradient", {
 	Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(190, 248, 255)),
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(210, 252, 255)),
 		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(115, 212, 255))
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(125, 224, 255))
 	})
 }, glowStroke)
 
@@ -838,19 +848,44 @@ local bgDecal = safeNew("ImageLabel", {
 	Size = UDim2.new(1, 0, 1, 0),
 	BackgroundTransparency = 1,
 	Image = ICE_GUI_DECAL,
-	ImageTransparency = 0.22,
-	ImageColor3 = Color3.fromRGB(215, 248, 255),
+	ImageTransparency = 0.24,
+	ImageColor3 = Color3.fromRGB(220, 250, 255),
 	ScaleType = Enum.ScaleType.Stretch,
 	ZIndex = 10
 }, main)
 if bgDecal then safeNew("UICorner", { CornerRadius = UDim.new(0, 22) }, bgDecal) end
+
+-- Diagonal glass light reflection bands matching the ice gui decal
+local diagBand1 = safeNew("Frame", {
+	Name = "GlassReflection1",
+	Size = UDim2.new(0.24, 0, 1.4, 0),
+	Position = UDim2.new(0.18, 0, -0.2, 0),
+	Rotation = -26,
+	BackgroundColor3 = COLORS.SnowBright,
+	BackgroundTransparency = 0.84,
+	BorderSizePixel = 0,
+	ZIndex = 11
+}, main)
+if diagBand1 then safeNew("UICorner", { CornerRadius = UDim.new(0, 14) }, diagBand1) end
+
+local diagBand2 = safeNew("Frame", {
+	Name = "GlassReflection2",
+	Size = UDim2.new(0.10, 0, 1.4, 0),
+	Position = UDim2.new(0.46, 0, -0.2, 0),
+	Rotation = -26,
+	BackgroundColor3 = COLORS.SnowBright,
+	BackgroundTransparency = 0.88,
+	BorderSizePixel = 0,
+	ZIndex = 11
+}, main)
+if diagBand2 then safeNew("UICorner", { CornerRadius = UDim.new(0, 10) }, diagBand2) end
 
 local frostGloss = safeNew("Frame", {
 	Name = "FrostGlossOverlay",
 	Size = UDim2.new(1, -12, 0.52, 0),
 	Position = UDim2.new(0, 6, 0, 6),
 	BackgroundColor3 = COLORS.SnowBright,
-	BackgroundTransparency = 0.84,
+	BackgroundTransparency = 0.86,
 	BorderSizePixel = 0,
 	ZIndex = 11
 }, main)
@@ -859,7 +894,7 @@ if frostGloss then
 	safeNew("UIGradient", {
 		Rotation = 90,
 		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.55),
+			NumberSequenceKeypoint.new(0, 0.62),
 			NumberSequenceKeypoint.new(1, 1)
 		})
 	}, frostGloss)
@@ -871,11 +906,11 @@ addFrostSparkle(main, 0.62, 0.72, 10, 16)
 addFrostSparkle(main, 0.45, 0.86, 11, 16)
 
 buildSculptedSnowAndIce(main, {
-	canopyHeight = 28,
-	lobeCount = 12,
+	canopyHeight = 32,
+	lobeCount = 13,
 	bottomIcicles = true,
 	bottomIcicleCount = 9,
-	icicleScale = 1.22
+	icicleScale = 1.2
 })
 makeDraggable(main, main)
 attachSnowAnimation(main, 44, 22, 12)
@@ -896,7 +931,7 @@ local function sendNotification(titleText, bodyText)
 
 		safeNew("UICorner", { CornerRadius = UDim.new(0, 14) }, notifFrame)
 		safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 1.6 }, notifFrame)
-		buildSculptedSnowAndIce(notifFrame, { canopyHeight = 14, lobeCount = 7, bottomIcicles = true, bottomIcicleCount = 4, icicleScale = 1.0 })
+		buildSculptedSnowAndIce(notifFrame, { canopyHeight = 16, lobeCount = 8, bottomIcicles = true, bottomIcicleCount = 4, icicleScale = 1.0 })
 		attachSnowAnimation(notifFrame, 14, 14, 51)
 		buildSnowflakeOrbIcon(notifFrame, 32, UDim2.new(0, 27, 0.5, 2), 52)
 		local nSheen = addFrostSheen(notifFrame, 14, 51)
@@ -1015,7 +1050,6 @@ local tabHolder = safeNew("ScrollingFrame", {
 safeNew("UIListLayout", { Padding = UDim.new(0, 5), HorizontalAlignment = Enum.HorizontalAlignment.Center }, tabHolder)
 safeNew("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 18) }, tabHolder)
 
--- Sliding glowing frost accent bar on active tab
 local activeTabBar = safeNew("Frame", {
 	Name = "ActiveTabGlowBar",
 	Size = UDim2.new(0, 4, 0, 22),
@@ -1544,7 +1578,6 @@ local function teleport(cf, bypassCooldown)
 	if hrp then hrp.CFrame = cf end
 end
 
--- CLEAN REVEAL (NO LOADING SPAM WHEN RE-OPENING FROM BUTTON)
 local function animateElementsStaggered()
 	for idx, tabBtn in ipairs(HubState.tabs) do
 		if tabBtn then
@@ -1577,9 +1610,9 @@ HubState.revealMainHub = function()
 	animateElementsStaggered()
 end
 
--- ULTRA-COOL WINTERHUB LOADING SCREEN:
--- Blizzard sweeps + dark navy winter forest & snowy mountains + orbiting frost rings & crystal facets +
--- WINTERHUB title shimmer + frozen glass bar with energy wave + spinning snowflake + freeze & shatter!
+-- REALISTIC WINTERHUB LOADING SCREEN:
+-- Layered depth snow with wind gusts + dark navy forest & snowy mountains +
+-- glowing multi-facet crystal + WINTERHUB frost title + progressive bar freeze + crack & shatter!
 HubState.runInitialLoadingScreen = function()
 	if HubState.loadingPlaying or HubState.loadingDone then
 		if HubState.revealMainHub then HubState.revealMainHub() end
@@ -1605,9 +1638,9 @@ HubState.runInitialLoadingScreen = function()
 	safeNew("UIGradient", {
 		Rotation = 90,
 		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(5, 13, 29)),
-			ColorSequenceKeypoint.new(0.55, Color3.fromRGB(11, 28, 54)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(18, 44, 76))
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(4, 11, 24)),
+			ColorSequenceKeypoint.new(0.55, Color3.fromRGB(10, 26, 50)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(16, 40, 70))
 		})
 	}, loader)
 
@@ -1667,43 +1700,52 @@ HubState.runInitialLoadingScreen = function()
 		end
 	end
 
-	-- Realistic falling snowflakes + glowing frost particles + wind gusts
+	-- Realistic multi-layer snow with wind gusts + glowing frost particles
 	local snowActive = true
+	local windClock = 0
 	task.spawn(function()
-		for i = 1, 80 do
+		while snowActive and loader and loader.Parent and task.wait(0.05) do
+			windClock += 0.06
+		end
+	end)
+
+	task.spawn(function()
+		for i = 1, 90 do
 			if not snowActive or not loader.Parent then break end
-			local sz = math.random(3, 8)
-			local isGlow = (i % 3 == 0)
+			local depthTier = (i % 3) + 1 -- 1 = distant faint, 2 = mid, 3 = foreground bright
+			local sz = (depthTier == 1) and math.random(2, 4) or ((depthTier == 2) and math.random(4, 6) or math.random(6, 9))
+			local isGlow = (i % 5 == 0)
 			local flake = safeNew("Frame", {
 				Size = UDim2.new(0, sz, 0, sz),
 				Position = UDim2.new(math.random(), 0, math.random(-100, 10) / 100, 0),
 				BackgroundColor3 = isGlow and COLORS.GlowAccent or COLORS.SnowBright,
-				BackgroundTransparency = isGlow and 0.08 or math.random(12, 42) / 100,
+				BackgroundTransparency = (depthTier == 1) and 0.55 or ((depthTier == 2) and 0.28 or 0.08),
 				BorderSizePixel = 0,
-				ZIndex = 124
+				ZIndex = 123 + depthTier
 			}, loader)
 			if flake then
 				safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, flake)
 				task.spawn(function()
 					while snowActive and flake.Parent do
-						local dur = math.random(20, 44) / 10
-						local targetX = math.clamp(flake.Position.X.Scale + (math.random(-24, 24) / 100), 0.02, 0.98)
-						local tw = TweenService:Create(flake, TweenInfo.new(dur, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
-							Position = UDim2.new(targetX, 0, 1.06, 0)
+						local dur = (depthTier == 1) and (math.random(48, 78) / 10) or ((depthTier == 2) and (math.random(30, 52) / 10) or (math.random(19, 34) / 10))
+						local gust = math.sin(windClock) * (0.06 * depthTier)
+						local targetX = math.clamp(flake.Position.X.Scale + gust + (math.random(-14, 14) / 100), -0.04, 1.04)
+						local tw = TweenService:Create(flake, TweenInfo.new(dur, Enum.EasingStyle.Linear), {
+							Position = UDim2.new(targetX, 0, 1.07, 0)
 						})
 						tw:Play()
 						task.wait(dur)
 						if flake.Parent then
-							flake.Position = UDim2.new(math.random(), 0, -0.06, 0)
+							flake.Position = UDim2.new(math.clamp(math.random() - (gust * 0.6), 0, 1), 0, -0.07, 0)
 						end
 					end
 				end)
 			end
-			if i % 12 == 0 then task.wait(0.02) end
+			if i % 14 == 0 then task.wait(0.02) end
 		end
 	end)
 
-	-- Center large glowing ice crystal + orbiting frost ring + orbiting mini crystals
+	-- Center large glowing ice crystal + slow rotation & subtle breathing
 	local crystalHolder = safeNew("Frame", {
 		Name = "CenterIceCrystal",
 		Size = UDim2.new(0, 130, 0, 130),
@@ -1717,7 +1759,7 @@ HubState.runInitialLoadingScreen = function()
 	if crystalHolder then
 		orbitRing = safeNew("Frame", {
 			Name = "OrbitFrostRing",
-			Size = UDim2.new(0, 104, 0, 104),
+			Size = UDim2.new(0, 102, 0, 102),
 			Position = UDim2.new(0.5, 0, 0.5, 0),
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			BackgroundTransparency = 1,
@@ -1725,11 +1767,11 @@ HubState.runInitialLoadingScreen = function()
 		}, crystalHolder)
 		if orbitRing then
 			safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, orbitRing)
-			safeNew("UIStroke", { Thickness = 1.6, Color = COLORS.GlowAccent, Transparency = 0.25 }, orbitRing)
+			safeNew("UIStroke", { Thickness = 1.4, Color = COLORS.GlowAccent, Transparency = 0.32 }, orbitRing)
 			for m = 1, 4 do
 				local ang = math.rad((m - 1) * 90)
 				local mini = safeNew("Frame", {
-					Size = UDim2.new(0, 10, 0, 10),
+					Size = UDim2.new(0, 9, 0, 9),
 					Position = UDim2.new(0.5 + math.cos(ang) * 0.5, 0, 0.5 + math.sin(ang) * 0.5, 0),
 					AnchorPoint = Vector2.new(0.5, 0.5),
 					Rotation = 45,
@@ -1753,7 +1795,7 @@ HubState.runInitialLoadingScreen = function()
 		}, crystalHolder)
 		if outerShard then
 			safeNew("UICorner", { CornerRadius = UDim.new(0, 10) }, outerShard)
-			safeNew("UIStroke", { Thickness = 2.6, Color = COLORS.SnowBright }, outerShard)
+			safeNew("UIStroke", { Thickness = 2.4, Color = COLORS.SnowBright }, outerShard)
 			safeNew("UIGradient", {
 				Rotation = 135,
 				Color = ColorSequence.new({
@@ -1776,24 +1818,23 @@ HubState.runInitialLoadingScreen = function()
 		}, crystalHolder)
 		if innerShard then
 			safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, innerShard)
-			safeNew("UIStroke", { Thickness = 1.6, Color = COLORS.SnowBright }, innerShard)
+			safeNew("UIStroke", { Thickness = 1.5, Color = COLORS.SnowBright }, innerShard)
 		end
 
 		task.spawn(function()
 			local pulse = 0
 			while snowActive and crystalHolder and crystalHolder.Parent and task.wait(0.03) do
-				pulse += 0.08
-				crystalHolder.Rotation = (crystalHolder.Rotation + 0.75) % 360
+				pulse += 0.065
+				crystalHolder.Rotation = (crystalHolder.Rotation + 0.6) % 360
+				crystalHolder.Position = UDim2.new(0.5, 0, 0.30 + (math.sin(pulse) * 0.008), 0)
 				if orbitRing and orbitRing.Parent then
-					orbitRing.Rotation = (orbitRing.Rotation - 1.6) % 360
-					local sc = 1 + (math.sin(pulse) * 0.06)
-					orbitRing.Size = UDim2.new(0, 104 * sc, 0, 104 * sc)
+					orbitRing.Rotation = (orbitRing.Rotation - 1.2) % 360
 				end
 			end
 		end)
 	end
 
-	-- WINTERHUB icy blue title forming from ice + animated frost sheen sweep
+	-- WINTERHUB icy blue title forming from ice
 	local titleBox = safeNew("Frame", {
 		Name = "TitleShimmerBox",
 		Size = UDim2.new(0, 430, 0, 54),
@@ -1861,16 +1902,12 @@ HubState.runInitialLoadingScreen = function()
 	}, barFrame)
 	if freezeOverlay then safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, freezeOverlay) end
 
-	-- Spinning snowflake above the percentage with energy pulse
+	-- Spinning snowflake above the percentage
 	local spinFlake = buildSnowflakeOrbIcon(loader, 26, UDim2.new(0.5, 0, 0.56, 0), 128)
 	if spinFlake then
 		task.spawn(function()
-			local tPhase = 0
 			while snowActive and spinFlake and spinFlake.Parent and task.wait(0.025) do
-				tPhase += 0.14
-				spinFlake.Rotation = (spinFlake.Rotation + 6.5) % 360
-				local sz = 25 + (math.sin(tPhase) * 3)
-				spinFlake.Size = UDim2.new(0, sz, 0, sz)
+				spinFlake.Rotation = (spinFlake.Rotation + 6) % 360
 			end
 		end)
 	end
@@ -1890,9 +1927,9 @@ HubState.runInitialLoadingScreen = function()
 	TweenService:Create(loader, TweenInfo.new(0.45, Enum.EasingStyle.Quad), { BackgroundTransparency = 0.08 }):Play()
 	task.wait(0.35)
 
-	-- 2. WINTERHUB logo forms from ice + sweeps frost gleam
+	-- 2. WINTERHUB logo forms from ice
 	if titleIce then
-		titleIce.Size = UDim2.new(1.18, 0, 1.18, 0)
+		titleIce.Size = UDim2.new(1.16, 0, 1.16, 0)
 		TweenService:Create(titleIce, TweenInfo.new(0.55, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 			TextTransparency = 0,
 			Size = UDim2.new(1, 0, 1, 0)
@@ -1901,9 +1938,9 @@ HubState.runInitialLoadingScreen = function()
 			task.delay(0.35, function() titleSheen.Sweep(0.75) end)
 		end
 	end
-	task.wait(0.48)
+	task.wait(0.45)
 
-	-- 3. Loading bar slowly freezes as it fills to 100%
+	-- 3. Loading bar slowly freezes as it fills to 100% (natural ease pacing)
 	for p = 1, 100 do
 		if not loader.Parent then break end
 		local frac = p / 100
@@ -1913,7 +1950,8 @@ HubState.runInitialLoadingScreen = function()
 			freezeOverlay.BackgroundTransparency = math.clamp(0.75 - (frac * 0.45), 0.25, 0.75)
 		end
 		if pctLabel then pctLabel.Text = tostring(p) .. "%" end
-		task.wait(0.016)
+		local pace = (p < 20 or p > 88) and 0.022 or 0.014
+		task.wait(pace)
 	end
 
 	-- 4. Brief full-screen freeze-over at 100%, then SHATTER into ice particles revealing hub
@@ -1935,7 +1973,6 @@ HubState.runInitialLoadingScreen = function()
 
 	if HubState.revealMainHub then HubState.revealMainHub() end
 
-	-- Explosive radial + falling ice shard burst
 	for s = 1, 56 do
 		local shardW = math.random(12, 36)
 		local shardH = math.random(16, 44)
@@ -1981,7 +2018,7 @@ HubState.runInitialLoadingScreen = function()
 	HubState.loadingPlaying = false
 	HubState.loadingDone = true
 end
--- WINTERHUB: COOK BURGERS NOEL V14 (CHUNK 2/3 - MORPH TAB, AUTO SPAMMER & TELEPORTS)
+-- WINTERHUB: COOK BURGERS NOEL V15 (CHUNK 2/3 - MORPH TAB, AUTO SPAMMER & TELEPORTS)
 
 local function firePathAction(list)
 	local cur = workspace
@@ -2419,7 +2456,7 @@ workspace.DescendantRemoving:Connect(function(obj)
 	if HubState.uiButtons[obj] then HubState.uiButtons[obj]:Destroy(); HubState.uiButtons[obj] = nil end
 	HubState.trackedMoney[obj] = nil
 end)
--- WINTERHUB: COOK BURGERS NOEL V14 (CHUNK 3/3 - SHARED VAULT->MOUTH->DROP ENGINE + ANIMATED REOPEN)
+-- WINTERHUB: COOK BURGERS NOEL V15 (CHUNK 3/3 - SHARED VAULT->MOUTH->DROP ENGINE + ANIMATED REOPEN)
 
 local VAULT_CF = CFrame.new(-26.6894855, 93.9886703, -155.725723)
 local REGISTER_CF = CFrame.new(
@@ -3227,7 +3264,7 @@ do
 	if win then
 		safeNew("UICorner", { CornerRadius = UDim.new(0, 18) }, win)
 		safeNew("UIStroke", { Thickness = 2, Color = COLORS.GlassBorder }, win)
-		buildSculptedSnowAndIce(win, { canopyHeight = 14, lobeCount = 7, bottomIcicles = true, bottomIcicleCount = 4, icicleScale = 1.0 })
+		buildSculptedSnowAndIce(win, { canopyHeight = 18, lobeCount = 7, bottomIcicles = true, bottomIcicleCount = 4, icicleScale = 1.0 })
 		attachSnowAnimation(win, 14, 18, 56)
 		local hdr = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 34), Position = UDim2.new(0, 0, 0, 12), BackgroundColor3 = COLORS.SidebarBg, BackgroundTransparency = 0.3, ZIndex = 57 }, win)
 		buildSnowflakeOrbIcon(hdr, 20, UDim2.new(0, 20, 0.5, 0), 58)
@@ -3260,7 +3297,7 @@ do
 	if openBtn then
 		safeNew("UICorner", { CornerRadius = UDim.new(0, 12) }, openBtn)
 		safeNew("UIStroke", { Thickness = 1.8, Color = COLORS.GlassBorder }, openBtn)
-		buildSculptedSnowAndIce(openBtn, { canopyHeight = 11, lobeCount = 5, bottomIcicles = true, bottomIcicleCount = 3, icicleScale = 0.85 })
+		buildSculptedSnowAndIce(openBtn, { canopyHeight = 14, lobeCount = 5, bottomIcicles = true, bottomIcicleCount = 3, icicleScale = 0.85 })
 		attachSnowAnimation(openBtn, 12, 12, 61)
 		local openSheen = addFrostSheen(openBtn, 12, 61)
 		makeDraggable(openBtn, openBtn)
@@ -3303,6 +3340,6 @@ task.spawn(function()
 	elseif HubState.revealMainHub then
 		HubState.revealMainHub()
 	end
-	sendNotification("WinterHub V14", "Enhanced frost animations, 100% shatter & readable text ready.")
-	print("[WinterHub V14] Loaded cleanly.")
+	sendNotification("WinterHub V15", "Pillow snowcap, reference ice glass & realistic loader active.")
+	print("[WinterHub V15] Loaded cleanly.")
 end)

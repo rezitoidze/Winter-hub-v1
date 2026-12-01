@@ -1,4 +1,4 @@
--- WINTERHUB: COOK BURGERS NOEL V11.16 (CHUNK 1/3 - CLEAN TABS, MORPH TAB & UI CORE)
+-- WINTERHUB: COOK BURGERS NOEL V12 (CHUNK 1/3 - SNOWY INTRO, ICE GUI LOOK & UI CORE)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -56,7 +56,9 @@ local HubState = {
 	pendingBoxCategory = nil,
 	desiredSecondsPer12 = 6,
 	openButton = nil,
-	setToggleButtonVisible = nil
+	setToggleButtonVisible = nil,
+	introPlayed = false,
+	playSnowIntro = nil
 }
 
 local function getCustomFont()
@@ -138,21 +140,22 @@ local function getHRP()
 end
 
 local COLORS = {
-	GlassMain = Color3.fromRGB(12, 28, 46),
-	GlassBorder = Color3.fromRGB(115, 240, 255),
-	SidebarBg = Color3.fromRGB(10, 22, 36),
-	InnerCard = Color3.fromRGB(18, 38, 60),
-	GlowAccent = Color3.fromRGB(115, 240, 255),
-	GlowSecondary = Color3.fromRGB(185, 248, 255),
+	GlassMain = Color3.fromRGB(28, 112, 198),
+	GlassDeep = Color3.fromRGB(16, 66, 132),
+	GlassBorder = Color3.fromRGB(178, 244, 255),
+	SidebarBg = Color3.fromRGB(18, 72, 138),
+	InnerCard = Color3.fromRGB(32, 118, 202),
+	GlowAccent = Color3.fromRGB(145, 238, 255),
+	GlowSecondary = Color3.fromRGB(225, 252, 255),
 	CloseActive = Color3.fromRGB(255, 95, 115),
-	MinActive = Color3.fromRGB(115, 240, 255),
-	TextCyan = Color3.fromRGB(145, 245, 255),
-	TextBrightCyan = Color3.fromRGB(195, 252, 255),
-	TextDimCyan = Color3.fromRGB(105, 200, 225),
+	MinActive = Color3.fromRGB(145, 238, 255),
+	TextCyan = Color3.fromRGB(190, 246, 255),
+	TextBrightCyan = Color3.fromRGB(255, 255, 255),
+	TextDimCyan = Color3.fromRGB(148, 222, 248),
 	SnowBright = Color3.fromRGB(255, 255, 255),
-	SnowMid = Color3.fromRGB(232, 250, 255),
-	SnowShade = Color3.fromRGB(168, 222, 248),
-	IcicleTip = Color3.fromRGB(110, 198, 246),
+	SnowMid = Color3.fromRGB(238, 251, 255),
+	SnowShade = Color3.fromRGB(176, 224, 248),
+	IcicleTip = Color3.fromRGB(132, 214, 252),
 	RatBrown = Color3.fromRGB(142, 88, 48),
 	HumanRed = Color3.fromRGB(255, 75, 85)
 }
@@ -200,7 +203,7 @@ local function makeDraggable(frame, inputObjectFrame)
 	end)
 
 	UIS.InputChanged:Connect(function(input)
-		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType.Touch) then
 			local delta = input.Position - dragStart
 			frame.Position = UDim2.new(
 				startPos.X.Scale, startPos.X.Offset + delta.X,
@@ -217,7 +220,7 @@ local function buildSnowflakeOrbIcon(parent, sizePx, posUDim2, zIdx)
 		Size = UDim2.new(0, sizePx, 0, sizePx),
 		Position = posUDim2 or UDim2.new(0, 0, 0, 0),
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundColor3 = Color3.fromRGB(95, 205, 255),
+		BackgroundColor3 = Color3.fromRGB(115, 218, 255),
 		BorderSizePixel = 0,
 		ZIndex = zIdx or 16
 	}, parent)
@@ -227,14 +230,14 @@ local function buildSnowflakeOrbIcon(parent, sizePx, posUDim2, zIdx)
 	safeNew("UIGradient", {
 		Rotation = 135,
 		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(165, 238, 255)),
-			ColorSequenceKeypoint.new(0.55, Color3.fromRGB(78, 182, 245)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(36, 112, 196))
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(215, 250, 255)),
+			ColorSequenceKeypoint.new(0.55, Color3.fromRGB(92, 196, 250)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(38, 124, 212))
 		})
 	}, orb)
 	safeNew("UIStroke", {
 		Thickness = math.max(1, math.round(sizePx * 0.06)),
-		Color = Color3.fromRGB(25, 68, 122)
+		Color = Color3.fromRGB(38, 92, 152)
 	}, orb)
 
 	local flakeGroup = safeNew("Frame", {
@@ -290,13 +293,13 @@ local function buildCookBurgersBadge(parent, style, zIdx)
 		Size = UDim2.new(0, 22, 0, 22),
 		Position = UDim2.new(0, 9, 0.5, 0),
 		AnchorPoint = Vector2.new(0, 0.5),
-		BackgroundColor3 = Color3.fromRGB(24, 46, 72),
+		BackgroundColor3 = Color3.fromRGB(24, 68, 122),
 		BorderSizePixel = 0,
 		ZIndex = z
 	}, parent)
 	if not badge then return nil end
 	safeNew("UICorner", { CornerRadius = UDim.new(0, 6) }, badge)
-	safeNew("UIStroke", { Thickness = 1, Color = COLORS.GlassBorder }, badge)
+	safeNew("UIStroke", { Thickness = 1.1, Color = COLORS.SnowBright }, badge)
 
 	local function part(wScale, hScale, xScale, yScale, color, corner, rot)
 		local f = safeNew("Frame", {
@@ -401,25 +404,69 @@ local function inferCookBurgersStyle(text)
 	return "burger"
 end
 
+local function addFrostSparkle(parent, xScale, yScale, sizePx, zIdx)
+	local spark = safeNew("Frame", {
+		Name = "FrostSparkle",
+		Size = UDim2.new(0, sizePx or 10, 0, sizePx or 10),
+		Position = UDim2.new(xScale, 0, yScale, 0),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundTransparency = 1,
+		ZIndex = zIdx or 16
+	}, parent)
+	if not spark then return nil end
+
+	local vBar = safeNew("Frame", {
+		Size = UDim2.new(0, math.max(2, math.round((sizePx or 10) * 0.24)), 1, 0),
+		Position = UDim2.new(0.5, 0, 0.5, 0),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = COLORS.SnowBright,
+		BorderSizePixel = 0,
+		ZIndex = zIdx or 16
+	}, spark)
+	if vBar then safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, vBar) end
+
+	local hBar = safeNew("Frame", {
+		Size = UDim2.new(1, 0, 0, math.max(2, math.round((sizePx or 10) * 0.24))),
+		Position = UDim2.new(0.5, 0, 0.5, 0),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = COLORS.SnowBright,
+		BorderSizePixel = 0,
+		ZIndex = zIdx or 16
+	}, spark)
+	if hBar then safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, hBar) end
+
+	task.spawn(function()
+		local phase = math.random() * math.pi * 2
+		while spark and spark.Parent and task.wait(0.05) do
+			phase += 0.14
+			local s = 0.65 + (math.sin(phase) * 0.35)
+			spark.Size = UDim2.new(0, (sizePx or 10) * s, 0, (sizePx or 10) * s)
+			spark.Rotation = (spark.Rotation + 1.2) % 360
+		end
+	end)
+	return spark
+end
+
 local function spawnTabClickSnowBurst(buttonFrame)
 	if not buttonFrame or not buttonFrame.Parent then return end
-	for i = 1, 14 do
+	for i = 1, 18 do
 		local flake = safeNew("Frame", {
 			Name = "TabClickSnow",
-			Size = UDim2.new(0, math.random(4, 7), 0, math.random(4, 7)),
-			Position = UDim2.new(math.random(12, 88) / 100, 0, math.random(20, 80) / 100, 0),
+			Size = UDim2.new(0, math.random(4, 8), 0, math.random(4, 8)),
+			Position = UDim2.new(math.random(10, 90) / 100, 0, math.random(18, 82) / 100, 0),
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			BackgroundColor3 = (i % 2 == 0) and COLORS.SnowBright or COLORS.TextBrightCyan,
-			BackgroundTransparency = 0.04,
+			BackgroundColor3 = (i % 2 == 0) and COLORS.SnowBright or COLORS.GlowAccent,
+			BackgroundTransparency = 0.02,
 			BorderSizePixel = 0,
-			ZIndex = (buttonFrame.ZIndex or 15) + 5
+			ZIndex = (buttonFrame.ZIndex or 15) + 6
 		}, buttonFrame)
 		if flake then
 			safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, flake)
-			local driftX = flake.Position.X.Scale + (math.random(-28, 28) / 100)
-			local driftY = math.clamp(flake.Position.Y.Scale + (math.random(25, 65) / 100), 0.1, 1.25)
-			local tw = TweenService:Create(flake, TweenInfo.new(math.random(45, 85) / 100, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			local driftX = flake.Position.X.Scale + (math.random(-34, 34) / 100)
+			local driftY = math.clamp(flake.Position.Y.Scale + (math.random(22, 72) / 100), 0.08, 1.3)
+			local tw = TweenService:Create(flake, TweenInfo.new(math.random(48, 92) / 100, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 				Position = UDim2.new(driftX, 0, driftY, 0),
+				Size = UDim2.new(0, 2, 0, 2),
 				BackgroundTransparency = 1
 			})
 			tw:Play()
@@ -445,14 +492,14 @@ local function attachSnowAnimation(parentFrame, flakeCount, cornerRadiusPx, zIdx
 	end
 
 	task.spawn(function()
-		for _ = 1, (flakeCount or 18) do
+		for i = 1, (flakeCount or 22) do
 			if not snowLayer.Parent then break end
-			local size = math.random(3, 5)
+			local size = math.random(3, 6)
 			local flake = safeNew("Frame", {
 				Size = UDim2.new(0, size, 0, size),
 				Position = UDim2.new(math.random(), 0, math.random(-100, 100) / 100, 0),
-				BackgroundColor3 = COLORS.SnowBright,
-				BackgroundTransparency = math.random(18, 55) / 100,
+				BackgroundColor3 = (i % 4 == 0) and COLORS.GlowSecondary or COLORS.SnowBright,
+				BackgroundTransparency = math.random(12, 48) / 100,
 				BorderSizePixel = 0,
 				ZIndex = snowLayer.ZIndex
 			}, snowLayer)
@@ -460,9 +507,10 @@ local function attachSnowAnimation(parentFrame, flakeCount, cornerRadiusPx, zIdx
 				safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, flake)
 				task.spawn(function()
 					while flake.Parent do
-						local duration = math.random(5, 10)
-						local targetX = math.clamp(flake.Position.X.Scale + math.random(-12, 12) / 100, 0.02, 0.98)
-						local tw = TweenService:Create(flake, TweenInfo.new(duration, Enum.EasingStyle.Linear), {
+						local duration = math.random(4, 9)
+						local sway = math.random(-16, 16) / 100
+						local targetX = math.clamp(flake.Position.X.Scale + sway, 0.02, 0.98)
+						local tw = TweenService:Create(flake, TweenInfo.new(duration, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
 							Position = UDim2.new(targetX, 0, 1.08, 0)
 						})
 						tw:Play()
@@ -473,26 +521,27 @@ local function attachSnowAnimation(parentFrame, flakeCount, cornerRadiusPx, zIdx
 					end
 				end)
 			end
+			if i % 6 == 0 then task.wait(0.03) end
 		end
 	end)
 	return snowLayer
 end
 
 local function addTaperedIcicle(parent, xScale, xOffset, widthPx, heightPx, zIdx)
-	local segments = 5
+	local segments = 6
 	for s = 1, segments do
 		local t0 = (s - 1) / segments
 		local t1 = s / segments
 		local segH = math.max(2, math.ceil(heightPx / segments))
-		local segW = math.max(2, math.round(widthPx * (1 - t1 * 0.78)))
+		local segW = math.max(2, math.round(widthPx * (1 - (t1 ^ 1.15) * 0.84)))
 		local yPos = math.floor(t0 * heightPx)
 
 		local seg = safeNew("Frame", {
 			Name = "IcicleSeg" .. s,
 			Size = UDim2.new(0, segW, 0, segH + 1),
 			Position = UDim2.new(xScale, xOffset - (segW / 2), 0, yPos),
-			BackgroundColor3 = COLORS.SnowMid:Lerp(COLORS.IcicleTip, t1),
-			BackgroundTransparency = 0.03 + (t0 * 0.06),
+			BackgroundColor3 = COLORS.SnowBright:Lerp(COLORS.IcicleTip, t1),
+			BackgroundTransparency = 0.02 + (t0 * 0.05),
 			BorderSizePixel = 0,
 			ZIndex = zIdx
 		}, parent)
@@ -502,20 +551,21 @@ local function addTaperedIcicle(parent, xScale, xOffset, widthPx, heightPx, zIdx
 	end
 end
 
+-- MATCHING THE REFERENCE SCREENSHOT: PILLOWY TOP SNOW CAP + SHARP CORNER/EDGE ICICLES
 local function buildSculptedSnowAndIce(parentFrame, opts)
 	if not parentFrame then return nil end
 	opts = opts or {}
-	local canopyHeight = (opts.canopyHeight or 22) + 8
-	local lobeCount = (opts.lobeCount or 10) + 2
-	local bottomIcicleCount = (opts.bottomIcicleCount or 7) + 1
-	local icicleScale = opts.icicleScale or 1.1
+	local canopyHeight = (opts.canopyHeight or 26) + 8
+	local lobeCount = (opts.lobeCount or 12) + 2
+	local bottomIcicleCount = (opts.bottomIcicleCount or 8) + 2
+	local icicleScale = opts.icicleScale or 1.15
 	local bottomIcicles = (opts.bottomIcicles ~= false)
 	local baseZ = (parentFrame.ZIndex or 10) + 14
 
 	local canopy = safeNew("Frame", {
 		Name = "SculptedSnowCanopy",
-		Size = UDim2.new(1, 14, 0, canopyHeight + 12),
-		Position = UDim2.new(0, -7, 0, -math.floor(canopyHeight * 0.48)),
+		Size = UDim2.new(1, 18, 0, canopyHeight + 16),
+		Position = UDim2.new(0, -9, 0, -math.floor(canopyHeight * 0.50)),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ZIndex = baseZ
@@ -524,26 +574,27 @@ local function buildSculptedSnowAndIce(parentFrame, opts)
 
 	local baseCushion = safeNew("Frame", {
 		Name = "SnowBaseCushion",
-		Size = UDim2.new(1, 0, 0, math.max(12, math.round(canopyHeight * 0.68))),
+		Size = UDim2.new(1, 0, 0, math.max(14, math.round(canopyHeight * 0.72))),
 		Position = UDim2.new(0, 0, 0, math.round(canopyHeight * 0.24)),
 		BackgroundColor3 = COLORS.SnowMid,
-		BackgroundTransparency = 0.01,
+		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
 		ZIndex = baseZ + 1
 	}, canopy)
 	if baseCushion then
-		safeNew("UICorner", { CornerRadius = UDim.new(0, 14) }, baseCushion)
+		safeNew("UICorner", { CornerRadius = UDim.new(0, 16) }, baseCushion)
+		safeNew("UIStroke", { Thickness = 1.4, Color = Color3.fromRGB(165, 220, 246), Transparency = 0.25 }, baseCushion)
 		safeNew("UIGradient", {
 			Rotation = 90,
 			Color = ColorSequence.new({
 				ColorSequenceKeypoint.new(0, COLORS.SnowBright),
-				ColorSequenceKeypoint.new(0.62, COLORS.SnowMid),
+				ColorSequenceKeypoint.new(0.58, COLORS.SnowMid),
 				ColorSequenceKeypoint.new(1, COLORS.SnowShade)
 			})
 		}, baseCushion)
 	end
 
-	local lobeWeights = { 1.4, 1.15, 1.6, 1.25, 1.5, 1.1, 1.45, 1.2, 1.4, 1.25 }
+	local lobeWeights = { 1.55, 1.2, 1.65, 1.3, 1.5, 1.15, 1.6, 1.25, 1.5, 1.35, 1.55 }
 	local totalW = 0
 	for i = 1, lobeCount do
 		totalW += lobeWeights[((i - 1) % #lobeWeights) + 1]
@@ -552,16 +603,17 @@ local function buildSculptedSnowAndIce(parentFrame, opts)
 	local cursorScale = 0
 	for i = 1, lobeCount do
 		local wNorm = lobeWeights[((i - 1) % #lobeWeights) + 1] / totalW
-		local puffWidthScale = wNorm * 1.60
-		local puffH = math.round(canopyHeight * (0.86 + ((i % 3) * 0.14)))
-		local puffY = (i % 2 == 0) and 0 or -2
+		local puffWidthScale = wNorm * 1.68
+		local isCorner = (i == 1 or i == lobeCount)
+		local puffH = math.round(canopyHeight * (isCorner and 1.12 or (0.88 + ((i % 3) * 0.15))))
+		local puffY = isCorner and 1 or ((i % 2 == 0) and 0 or -3)
 
 		local puff = safeNew("Frame", {
 			Name = "FluffyLobe" .. i,
 			Size = UDim2.new(puffWidthScale, 0, 0, puffH),
-			Position = UDim2.new(cursorScale - (wNorm * 0.20), 0, 0, puffY),
+			Position = UDim2.new(cursorScale - (wNorm * 0.22), 0, 0, puffY),
 			BackgroundColor3 = COLORS.SnowBright,
-			BackgroundTransparency = 0.01,
+			BackgroundTransparency = 0,
 			BorderSizePixel = 0,
 			ZIndex = baseZ + 2
 		}, canopy)
@@ -571,28 +623,38 @@ local function buildSculptedSnowAndIce(parentFrame, opts)
 				Rotation = 90,
 				Color = ColorSequence.new({
 					ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-					ColorSequenceKeypoint.new(0.62, Color3.fromRGB(238, 252, 255)),
-					ColorSequenceKeypoint.new(1, Color3.fromRGB(172, 226, 250))
+					ColorSequenceKeypoint.new(0.65, Color3.fromRGB(242, 253, 255)),
+					ColorSequenceKeypoint.new(1, Color3.fromRGB(178, 228, 250))
 				})
 			}, puff)
 		end
 		cursorScale += wNorm
 	end
 
+	-- Hanging snow drips on top edge like the reference image
+	for d = 1, 5 do
+		local dripX = 0.14 + ((d - 1) * 0.18)
+		local dripH = math.round((canopyHeight * 0.72) + ((d % 2) * 5))
+		addTaperedIcicle(canopy, dripX, 0, math.round(10 * icicleScale), dripH, baseZ + 2)
+	end
+
 	if bottomIcicles then
 		local botHolder = safeNew("Frame", {
 			Name = "BottomIcicleHolder",
-			Size = UDim2.new(1, 0, 0, math.round(20 * icicleScale)),
+			Size = UDim2.new(1, 0, 0, math.round(28 * icicleScale)),
 			Position = UDim2.new(0, 0, 1, -2),
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
 			ZIndex = baseZ + 2
 		}, parentFrame)
 		if botHolder then
+			-- Signature corner icicles + along-bottom icicles from reference image
+			addTaperedIcicle(botHolder, 0.04, 0, math.round(11 * icicleScale), math.round(26 * icicleScale), baseZ + 2)
+			addTaperedIcicle(botHolder, 0.96, 0, math.round(12 * icicleScale), math.round(28 * icicleScale), baseZ + 2)
 			for i = 1, bottomIcicleCount do
-				local frac = i / (bottomIcicleCount + 1)
-				local rawLen = (i % 3 == 0) and 18 or ((i % 2 == 1) and 14 or 10)
-				local rawWid = (i % 3 == 0) and 8 or ((i % 2 == 1) and 7 or 5)
+				local frac = 0.12 + ((i - 1) / math.max(1, bottomIcicleCount - 1)) * 0.76
+				local rawLen = (i % 3 == 0) and 22 or ((i % 2 == 1) and 15 or 10)
+				local rawWid = (i % 3 == 0) and 9 or ((i % 2 == 1) and 7 or 5)
 				addTaperedIcicle(botHolder, frac, 0, math.round(rawWid * icicleScale), math.round(rawLen * icicleScale), baseZ + 2)
 			end
 		end
@@ -602,7 +664,7 @@ end
 
 local primaryParent, fallbackParent = getGuiParent()
 local gui = safeNew("ScreenGui", {
-	Name = "WinterHubV11",
+	Name = "WinterHubV12",
 	ResetOnSpawn = false,
 	DisplayOrder = 999,
 	IgnoreGuiInset = true
@@ -610,7 +672,7 @@ local gui = safeNew("ScreenGui", {
 
 if not gui and fallbackParent then
 	gui = safeNew("ScreenGui", {
-		Name = "WinterHubV11",
+		Name = "WinterHubV12",
 		ResetOnSpawn = false,
 		DisplayOrder = 999,
 		IgnoreGuiInset = true
@@ -624,7 +686,7 @@ local main = safeNew("Frame", {
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.new(0.5, 0, 0.5, 0),
 	BackgroundColor3 = COLORS.GlassMain,
-	BackgroundTransparency = 0.22,
+	BackgroundTransparency = 0.14,
 	ClipsDescendants = false,
 	Visible = false,
 	ZIndex = 10
@@ -643,16 +705,25 @@ end
 
 safeNew("UICorner", { CornerRadius = UDim.new(0, 22) }, main)
 local glowStroke = safeNew("UIStroke", {
-	Thickness = 2.2,
+	Thickness = 2.6,
 	Color = COLORS.GlassBorder,
 	ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 }, main)
 
+local iceBodyGradient = safeNew("UIGradient", {
+	Rotation = 135,
+	Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(112, 214, 255)),
+		ColorSequenceKeypoint.new(0.45, Color3.fromRGB(56, 156, 232)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(26, 92, 174))
+	})
+}, main)
+
 local uiGradient = safeNew("UIGradient", {
 	Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(115, 220, 255)),
-		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(220, 252, 255)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(70, 175, 245))
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(190, 248, 255)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(115, 212, 255))
 	})
 }, glowStroke)
 
@@ -671,41 +742,66 @@ local bgDecal = safeNew("ImageLabel", {
 	Size = UDim2.new(1, 0, 1, 0),
 	BackgroundTransparency = 1,
 	Image = ICE_GUI_DECAL,
-	ImageTransparency = 0.12,
-	ImageColor3 = Color3.fromRGB(220, 245, 255),
+	ImageTransparency = 0.22,
+	ImageColor3 = Color3.fromRGB(215, 248, 255),
 	ScaleType = Enum.ScaleType.Stretch,
 	ZIndex = 10
 }, main)
 if bgDecal then safeNew("UICorner", { CornerRadius = UDim.new(0, 22) }, bgDecal) end
+
+-- Frosted inner glass shine + subtle ice bevels matching reference image
+local frostGloss = safeNew("Frame", {
+	Name = "FrostGlossOverlay",
+	Size = UDim2.new(1, -12, 0.52, 0),
+	Position = UDim2.new(0, 6, 0, 6),
+	BackgroundColor3 = COLORS.SnowBright,
+	BackgroundTransparency = 0.84,
+	BorderSizePixel = 0,
+	ZIndex = 11
+}, main)
+if frostGloss then
+	safeNew("UICorner", { CornerRadius = UDim.new(0, 18) }, frostGloss)
+	safeNew("UIGradient", {
+		Rotation = 90,
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.55),
+			NumberSequenceKeypoint.new(1, 1)
+		})
+	}, frostGloss)
+end
+
+addFrostSparkle(main, 0.34, 0.24, 11, 16)
+addFrostSparkle(main, 0.78, 0.31, 13, 16)
+addFrostSparkle(main, 0.62, 0.72, 9, 16)
 
 buildSculptedSnowAndIce(main, {
 	canopyHeight = 28,
 	lobeCount = 12,
 	bottomIcicles = true,
 	bottomIcicleCount = 9,
-	icicleScale = 1.2
+	icicleScale = 1.22
 })
 makeDraggable(main, main)
-attachSnowAnimation(main, 30, 22, 12)
+attachSnowAnimation(main, 38, 22, 12)
 
 local function sendNotification(titleText, bodyText)
 	if not gui or not gui.Parent then return end
 	playSound(6026984224, 0.4)
 	do
 		local notifFrame = safeNew("Frame", {
-			Size = UDim2.new(0, 250, 0, 62),
+			Size = UDim2.new(0, 256, 0, 64),
 			Position = UDim2.new(1, 40, 0, 56),
 			BackgroundColor3 = COLORS.InnerCard,
-			BackgroundTransparency = 0.22,
+			BackgroundTransparency = 0.16,
 			ClipsDescendants = false,
 			ZIndex = 50
 		}, gui)
 		if not notifFrame then return end
 
 		safeNew("UICorner", { CornerRadius = UDim.new(0, 14) }, notifFrame)
-		safeNew("UIStroke", { Color = COLORS.GlowAccent, Thickness = 1.6 }, notifFrame)
+		safeNew("UIStroke", { Color = COLORS.SnowBright, Thickness = 1.6 }, notifFrame)
 		buildSculptedSnowAndIce(notifFrame, { canopyHeight = 14, lobeCount = 7, bottomIcicles = true, bottomIcicleCount = 4, icicleScale = 1.0 })
-		attachSnowAnimation(notifFrame, 10, 14, 51)
+		attachSnowAnimation(notifFrame, 12, 14, 51)
 		buildSnowflakeOrbIcon(notifFrame, 32, UDim2.new(0, 27, 0.5, 2), 52)
 
 		safeNew("TextLabel", {
@@ -733,7 +829,7 @@ local function sendNotification(titleText, bodyText)
 			ZIndex = 52
 		}, notifFrame)
 
-		TweenService:Create(notifFrame, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Position = UDim2.new(1, -266, 0, 56) }):Play()
+		TweenService:Create(notifFrame, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Position = UDim2.new(1, -272, 0, 56) }):Play()
 		task.delay(4, function()
 			if not notifFrame.Parent then return end
 			local out = TweenService:Create(notifFrame, TweenInfo.new(0.3, Enum.EasingStyle.Quad), { Position = UDim2.new(1, 40, 0, 56) })
@@ -762,7 +858,7 @@ do
 		local btn = safeNew("TextButton", {
 			Size = UDim2.new(0, 26, 0, 26),
 			BackgroundColor3 = COLORS.InnerCard,
-			BackgroundTransparency = 0.25,
+			BackgroundTransparency = 0.2,
 			Text = text,
 			FontFace = CUSTOM_FONT_BOLD,
 			TextSize = 12,
@@ -771,7 +867,7 @@ do
 		}, windowControls)
 		if not btn then return end
 		safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, btn)
-		safeNew("UIStroke", { Thickness = 1.2, Color = COLORS.GlassBorder }, btn)
+		safeNew("UIStroke", { Thickness = 1.3, Color = COLORS.SnowBright }, btn)
 		local btnIce = buildSnowflakeOrbIcon(btn, 22, UDim2.new(0.5, 0, 0.5, 0), 25)
 		if btnIce then btnIce.BackgroundTransparency = 0.55 end
 
@@ -805,7 +901,7 @@ end
 local sidebar = safeNew("Frame", {
 	Size = UDim2.new(0, 154, 1, 0),
 	BackgroundColor3 = COLORS.SidebarBg,
-	BackgroundTransparency = 0.45,
+	BackgroundTransparency = 0.34,
 	BorderSizePixel = 0,
 	ZIndex = 13
 }, main)
@@ -870,16 +966,16 @@ do
 		Size = UDim2.new(0, 138, 0, 78),
 		Position = UDim2.new(0, 8, 0, 22),
 		BackgroundColor3 = COLORS.InnerCard,
-		BackgroundTransparency = 0.42,
+		BackgroundTransparency = 0.32,
 		ZIndex = 14
 	}, sidebar)
 	safeNew("UICorner", { CornerRadius = UDim.new(0, 14) }, profileCard)
-	safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 1.2 }, profileCard)
+	safeNew("UIStroke", { Color = COLORS.SnowBright, Thickness = 1.2 }, profileCard)
 
 	local pAvatar = safeNew("ImageLabel", {
 		Size = UDim2.new(0, 34, 0, 34),
 		Position = UDim2.new(0, 8, 0, 10),
-		BackgroundColor3 = COLORS.GlassMain,
+		BackgroundColor3 = COLORS.GlassDeep,
 		ZIndex = 15
 	}, profileCard)
 	if pAvatar then
@@ -982,7 +1078,7 @@ local function makeTab(label, targetPage)
 	if not b then return nil end
 
 	safeNew("UICorner", { CornerRadius = UDim.new(0, 10) }, b)
-	local bStroke = safeNew("UIStroke", { Thickness = 1.2, Color = COLORS.GlassBorder, Transparency = 1 }, b)
+	local bStroke = safeNew("UIStroke", { Thickness = 1.2, Color = COLORS.SnowBright, Transparency = 1 }, b)
 	local flakeIcon = buildSnowflakeOrbIcon(b, 18, UDim2.new(0, 17, 0.5, 0), 16)
 	if flakeIcon then flakeIcon.BackgroundTransparency = 0.25 end
 
@@ -1008,7 +1104,7 @@ local function makeTab(label, targetPage)
 			TweenService:Create(flakeIcon, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Rotation = flakeIcon.Rotation + 90, BackgroundTransparency = 0 }):Play()
 		end
 		if targetPage and not targetPage.Visible then
-			TweenService:Create(b, TweenInfo.new(0.18), { BackgroundTransparency = 0.72 }):Play()
+			TweenService:Create(b, TweenInfo.new(0.18), { BackgroundTransparency = 0.65 }):Play()
 		end
 	end)
 
@@ -1041,7 +1137,7 @@ local function makeTab(label, targetPage)
 			end
 			if targetPage then targetPage.Visible = true end
 			if title then title.Text = label end
-			TweenService:Create(b, TweenInfo.new(0.2), { BackgroundTransparency = 0.42 }):Play()
+			TweenService:Create(b, TweenInfo.new(0.2), { BackgroundTransparency = 0.36 }):Play()
 			if bText then TweenService:Create(bText, TweenInfo.new(0.2), { TextColor3 = COLORS.TextBrightCyan }):Play() end
 			if flakeIcon then
 				TweenService:Create(flakeIcon, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Rotation = flakeIcon.Rotation + 180, BackgroundTransparency = 0 }):Play()
@@ -1082,7 +1178,7 @@ makeTab("Server", serverPage)
 
 if autoFarmPage then autoFarmPage.Visible = true end
 if autoFarmTab then
-	autoFarmTab.BackgroundTransparency = 0.42
+	autoFarmTab.BackgroundTransparency = 0.36
 	if autoFarmTab:FindFirstChild("TabLabel") then autoFarmTab:FindFirstChild("TabLabel").TextColor3 = COLORS.TextBrightCyan end
 	if autoFarmTab:FindFirstChild("SnowflakeOrbIcon") then autoFarmTab:FindFirstChild("SnowflakeOrbIcon").BackgroundTransparency = 0 end
 	if autoFarmTab:FindFirstChildOfClass("UIStroke") then autoFarmTab:FindFirstChildOfClass("UIStroke").Transparency = 0.15 end
@@ -1091,14 +1187,14 @@ end
 local function makeButton(parent, text, callback, customStyle)
 	local button = safeNew("TextButton", {
 		BackgroundColor3 = COLORS.InnerCard,
-		BackgroundTransparency = 0.45,
+		BackgroundTransparency = 0.36,
 		Text = "",
 		ZIndex = 15
 	}, parent)
 	if not button then return nil, nil, nil end
 
 	safeNew("UICorner", { CornerRadius = UDim.new(0, 12) }, button)
-	local bStroke = safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 1.2 }, button)
+	local bStroke = safeNew("UIStroke", { Color = COLORS.SnowBright, Thickness = 1.2 }, button)
 	local leftBadge = buildCookBurgersBadge(button, customStyle or inferCookBurgersStyle(text), 16)
 
 	local btnLabel = safeNew("TextLabel", {
@@ -1117,20 +1213,21 @@ local function makeButton(parent, text, callback, customStyle)
 
 	button.MouseEnter:Connect(function()
 		playSound(156750593, 0.35)
-		TweenService:Create(button, TweenInfo.new(0.2), { BackgroundTransparency = 0.2 }):Play()
+		TweenService:Create(button, TweenInfo.new(0.2), { BackgroundTransparency = 0.14 }):Play()
 		if bStroke then TweenService:Create(bStroke, TweenInfo.new(0.2), { Color = COLORS.GlowSecondary }):Play() end
 		if btnLabel then TweenService:Create(btnLabel, TweenInfo.new(0.2), { TextColor3 = COLORS.TextBrightCyan }):Play() end
 		if leftBadge then TweenService:Create(leftBadge, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Rotation = 8 }):Play() end
 	end)
 	button.MouseLeave:Connect(function()
-		TweenService:Create(button, TweenInfo.new(0.2), { BackgroundTransparency = 0.45 }):Play()
-		if bStroke then TweenService:Create(bStroke, TweenInfo.new(0.2), { Color = COLORS.GlassBorder }):Play() end
+		TweenService:Create(button, TweenInfo.new(0.2), { BackgroundTransparency = 0.36 }):Play()
+		if bStroke then TweenService:Create(bStroke, TweenInfo.new(0.2), { Color = COLORS.SnowBright }):Play() end
 		if btnLabel then TweenService:Create(btnLabel, TweenInfo.new(0.2), { TextColor3 = COLORS.TextCyan }):Play() end
 		if leftBadge then TweenService:Create(leftBadge, TweenInfo.new(0.2), { Rotation = 0 }):Play() end
 	end)
 	button.MouseButton1Click:Connect(function()
 		runOnce("btn_" .. tostring(button) .. "_" .. tostring(text), 0.3, function()
 			playSound(CLICK_SOUND_ID, 0.45)
+			spawnTabClickSnowBurst(button)
 			if leftBadge then
 				TweenService:Create(leftBadge, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Rotation = -12 }):Play()
 				task.delay(0.15, function()
@@ -1149,12 +1246,12 @@ local function makeToggle(parent, text, default, callback, customStyle)
 	local toggleFrame = safeNew("Frame", {
 		Size = UDim2.new(1, 0, 0, 42),
 		BackgroundColor3 = COLORS.InnerCard,
-		BackgroundTransparency = 0.45,
+		BackgroundTransparency = 0.36,
 		ZIndex = 15
 	}, parent)
 	if not toggleFrame then return nil end
 	safeNew("UICorner", { CornerRadius = UDim.new(0, 12) }, toggleFrame)
-	safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 1.1 }, toggleFrame)
+	safeNew("UIStroke", { Color = COLORS.SnowBright, Thickness = 1.1 }, toggleFrame)
 	buildCookBurgersBadge(toggleFrame, customStyle or inferCookBurgersStyle(text), 16)
 
 	local label = safeNew("TextLabel", {
@@ -1173,7 +1270,7 @@ local function makeToggle(parent, text, default, callback, customStyle)
 	local switch = safeNew("TextButton", {
 		Size = UDim2.new(0, 42, 0, 22),
 		Position = UDim2.new(1, -50, 0.5, -11),
-		BackgroundColor3 = default and COLORS.GlowAccent or COLORS.GlassMain,
+		BackgroundColor3 = default and COLORS.GlowAccent or COLORS.GlassDeep,
 		Text = "",
 		ZIndex = 16
 	}, toggleFrame)
@@ -1185,8 +1282,9 @@ local function makeToggle(parent, text, default, callback, customStyle)
 	switch.MouseButton1Click:Connect(function()
 		runOnce("tgl_" .. tostring(switch) .. "_" .. tostring(text), 0.25, function()
 			playSound(CLICK_SOUND_ID, 0.45)
+			spawnTabClickSnowBurst(toggleFrame)
 			active = not active
-			TweenService:Create(switch, TweenInfo.new(0.22), { BackgroundColor3 = active and COLORS.GlowAccent or COLORS.GlassMain }):Play()
+			TweenService:Create(switch, TweenInfo.new(0.22), { BackgroundColor3 = active and COLORS.GlowAccent or COLORS.GlassDeep }):Play()
 			if label then TweenService:Create(label, TweenInfo.new(0.2), { TextColor3 = active and COLORS.TextBrightCyan or COLORS.TextCyan }):Play() end
 			if switchIce then
 				TweenService:Create(switchIce, TweenInfo.new(0.25, Enum.EasingStyle.Back), {
@@ -1204,12 +1302,12 @@ local function makeSlider(parent, text, min, max, default, callback, customStyle
 	local sliderFrame = safeNew("Frame", {
 		Size = UDim2.new(1, 0, 0, 50),
 		BackgroundColor3 = COLORS.InnerCard,
-		BackgroundTransparency = 0.45,
+		BackgroundTransparency = 0.36,
 		ZIndex = 15
 	}, parent)
 	if not sliderFrame then return end
 	safeNew("UICorner", { CornerRadius = UDim.new(0, 12) }, sliderFrame)
-	safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 1.1 }, sliderFrame)
+	safeNew("UIStroke", { Color = COLORS.SnowBright, Thickness = 1.1 }, sliderFrame)
 	buildCookBurgersBadge(sliderFrame, customStyle or inferCookBurgersStyle(text), 16)
 
 	local label = safeNew("TextLabel", {
@@ -1227,7 +1325,7 @@ local function makeSlider(parent, text, min, max, default, callback, customStyle
 	local track = safeNew("Frame", {
 		Size = UDim2.new(1, -48, 0, 6),
 		Position = UDim2.new(0, 36, 0, 32),
-		BackgroundColor3 = COLORS.GlassMain,
+		BackgroundColor3 = COLORS.GlassDeep,
 		BorderSizePixel = 0,
 		ZIndex = 16
 	}, sliderFrame)
@@ -1284,7 +1382,116 @@ local function teleport(cf, bypassCooldown)
 	local hrp = getHRP()
 	if hrp then hrp.CFrame = cf end
 end
--- WINTERHUB: COOK BURGERS NOEL V11.16 (CHUNK 2/3 - MORPH TAB, AUTO SPAMMER & TELEPORTS)
+
+-- SNOWY LOAD-IN ANIMATION: SNOWSTORM DRIFT -> ICE HUB DROP -> STAGGERED BUTTON/TAB REVEAL
+local function animateElementsStaggered()
+	for idx, tabBtn in ipairs(HubState.tabs) do
+		if tabBtn then
+			tabBtn.Position = UDim2.new(0, -18, 0, 0)
+			tabBtn.BackgroundTransparency = 1
+			task.delay(idx * 0.03, function()
+				if not tabBtn.Parent then return end
+				local isActive = (HubState.pages[idx] and HubState.pages[idx].Visible)
+				TweenService:Create(tabBtn, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+					Position = UDim2.new(0, 0, 0, 0),
+					BackgroundTransparency = isActive and 0.36 or 1
+				}):Play()
+			end)
+		end
+	end
+
+	for _, page in ipairs(HubState.pages) do
+		if page then
+			local i = 0
+			for _, child in ipairs(page:GetChildren()) do
+				if child:IsA("GuiObject") then
+					i += 1
+					local origTransp = child.BackgroundTransparency
+					child.BackgroundTransparency = 1
+					task.delay(math.min(i * 0.025, 0.45), function()
+						if not child.Parent then return end
+						TweenService:Create(child, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+							BackgroundTransparency = origTransp
+						}):Play()
+					end)
+				end
+			end
+		end
+	end
+end
+
+HubState.playSnowIntro = function()
+	if not gui or not gui.Parent or not main then return end
+	refreshScale()
+	local targetScale = uiScale and uiScale.Scale or 0.9
+
+	local stormOverlay = safeNew("Frame", {
+		Name = "SnowLoadStorm",
+		Size = UDim2.new(1, 0, 1, 0),
+		BackgroundColor3 = Color3.fromRGB(16, 56, 108),
+		BackgroundTransparency = 0.55,
+		BorderSizePixel = 0,
+		ZIndex = 80
+	}, gui)
+
+	local stormTitle = safeNew("TextLabel", {
+		Size = UDim2.new(0, 320, 0, 44),
+		Position = UDim2.new(0.5, 0, 0.5, -10),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundTransparency = 1,
+		Text = "❄️ WINTERHUB LOADING...",
+		FontFace = CUSTOM_FONT_BOLD,
+		TextSize = 22,
+		TextColor3 = COLORS.SnowBright,
+		TextTransparency = 0,
+		ZIndex = 82
+	}, stormOverlay)
+
+	if stormOverlay then
+		for n = 1, 48 do
+			local flake = safeNew("Frame", {
+				Size = UDim2.new(0, math.random(4, 9), 0, math.random(4, 9)),
+				Position = UDim2.new(math.random(), 0, math.random(-40, 20) / 100, 0),
+				BackgroundColor3 = COLORS.SnowBright,
+				BackgroundTransparency = math.random(5, 35) / 100,
+				BorderSizePixel = 0,
+				ZIndex = 81
+			}, stormOverlay)
+			if flake then
+				safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, flake)
+				TweenService:Create(flake, TweenInfo.new(math.random(75, 130) / 100, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
+					Position = UDim2.new(math.clamp(flake.Position.X.Scale + (math.random(-20, 20) / 100), 0, 1), 0, 1.08, 0),
+					BackgroundTransparency = 0.85
+				}):Play()
+			end
+		end
+	end
+
+	task.wait(0.55)
+
+	main.Visible = true
+	main.Position = UDim2.new(0.5, 0, 0.43, 0)
+	if uiScale then uiScale.Scale = targetScale * 0.78 end
+
+	if uiScale then
+		TweenService:Create(uiScale, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = targetScale }):Play()
+	end
+	TweenService:Create(main, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, 0, 0.5, 0) }):Play()
+
+	if stormTitle then
+		TweenService:Create(stormTitle, TweenInfo.new(0.3, Enum.EasingStyle.Quad), { TextTransparency = 1 }):Play()
+	end
+	if stormOverlay then
+		local fadeOut = TweenService:Create(stormOverlay, TweenInfo.new(0.42, Enum.EasingStyle.Quad), { BackgroundTransparency = 1 })
+		fadeOut:Play()
+		fadeOut.Completed:Connect(function()
+			if stormOverlay.Parent then stormOverlay:Destroy() end
+		end)
+	end
+
+	animateElementsStaggered()
+end
+-- WINTERHUB: COOK BURGERS NOEL V12 (CHUNK 2/3 - MORPH TAB, AUTO SPAMMER & TELEPORTS)
 
 local function firePathAction(list)
 	local cur = workspace
@@ -1722,7 +1929,7 @@ workspace.DescendantRemoving:Connect(function(obj)
 	if HubState.uiButtons[obj] then HubState.uiButtons[obj]:Destroy(); HubState.uiButtons[obj] = nil end
 	HubState.trackedMoney[obj] = nil
 end)
--- WINTERHUB: COOK BURGERS NOEL V11.14 (CHUNK 3/3 - SHARED VAULT->MOUTH->DROP ENGINE + COMPACT REOPEN BUTTON)
+-- WINTERHUB: COOK BURGERS NOEL V12 (CHUNK 3/3 - SHARED VAULT->MOUTH->DROP ENGINE + SNOWY LOAD-IN TRIGGER)
 
 local VAULT_CF = CFrame.new(-26.6894855, 93.9886703, -155.725723)
 local REGISTER_CF = CFrame.new(
@@ -2030,7 +2237,7 @@ do
 	local headerInfo = safeNew("TextLabel", {
 		Size = UDim2.new(1, 0, 0, 36),
 		BackgroundColor3 = COLORS.InnerCard,
-		BackgroundTransparency = 0.42,
+		BackgroundTransparency = 0.36,
 		Text = "TP MONEY ❄️ — Vault -> Mouth -> Drop at selected player (7.4s vault timer + rat tracker)",
 		FontFace = CUSTOM_FONT_BOLD,
 		TextSize = 11,
@@ -2040,13 +2247,13 @@ do
 	}, tpMoneyPage)
 	if headerInfo then
 		safeNew("UICorner", { CornerRadius = UDim.new(0, 10) }, headerInfo)
-		safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 1.1 }, headerInfo)
+		safeNew("UIStroke", { Color = COLORS.SnowBright, Thickness = 1.1 }, headerInfo)
 	end
 
 	local selectedTargetLabel = safeNew("TextLabel", {
 		Size = UDim2.new(1, 0, 0, 28),
 		BackgroundColor3 = COLORS.InnerCard,
-		BackgroundTransparency = 0.48,
+		BackgroundTransparency = 0.42,
 		Text = "Selected Target: None (tap Target on a player)",
 		FontFace = CUSTOM_FONT_BOLD,
 		TextSize = 11,
@@ -2155,7 +2362,7 @@ do
 		local row = safeNew("Frame", {
 			Size = UDim2.new(1, 0, 0, 48),
 			BackgroundColor3 = COLORS.InnerCard,
-			BackgroundTransparency = 0.42,
+			BackgroundTransparency = 0.36,
 			ZIndex = 15
 		}, tpList)
 		if not row then return end
@@ -2164,7 +2371,7 @@ do
 		local pic = safeNew("ImageLabel", {
 			Size = UDim2.new(0, 34, 0, 34),
 			Position = UDim2.new(0, 6, 0.5, -17),
-			BackgroundColor3 = COLORS.GlassMain,
+			BackgroundColor3 = COLORS.GlassDeep,
 			ZIndex = 16
 		}, row)
 		if pic then
@@ -2199,7 +2406,7 @@ do
 		local selectBtn = safeNew("TextButton", {
 			Size = UDim2.new(0, 62, 0, 28),
 			Position = UDim2.new(1, -134, 0.5, -14),
-			BackgroundColor3 = COLORS.GlassMain,
+			BackgroundColor3 = COLORS.GlassDeep,
 			Text = "Target",
 			FontFace = CUSTOM_FONT_BOLD,
 			TextSize = 10.5,
@@ -2220,7 +2427,7 @@ do
 		local btn = safeNew("TextButton", {
 			Size = UDim2.new(0, 62, 0, 28),
 			Position = UDim2.new(1, -68, 0.5, -14),
-			BackgroundColor3 = Color3.fromRGB(28, 74, 112),
+			BackgroundColor3 = Color3.fromRGB(28, 96, 168),
 			Text = "TP Cash",
 			FontFace = CUSTOM_FONT_BOLD,
 			TextSize = 10.5,
@@ -2269,7 +2476,7 @@ do
 				end
 				if info.SelectBtn then
 					local isSel = (HubState.tpMoneyTargetPlayer == p)
-					info.SelectBtn.BackgroundColor3 = isSel and Color3.fromRGB(36, 138, 96) or COLORS.GlassMain
+					info.SelectBtn.BackgroundColor3 = isSel and Color3.fromRGB(36, 138, 96) or COLORS.GlassDeep
 					info.SelectBtn.Text = isSel and "Active" or "Target"
 					info.SelectBtn.TextColor3 = isSel and COLORS.SnowBright or COLORS.TextCyan
 				end
@@ -2280,24 +2487,25 @@ end
 
 -- UPDATED RAT TRACKER + ESP
 do
-	local banner = safeNew("TextLabel", { Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = COLORS.InnerCard, BackgroundTransparency = 0.42, Text = "Rat Tracker: Scanning...", FontFace = CUSTOM_FONT_BOLD, TextSize = 11.5, TextColor3 = COLORS.TextBrightCyan, ZIndex = 15 }, espPage)
+	local banner = safeNew("TextLabel", { Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = COLORS.InnerCard, BackgroundTransparency = 0.36, Text = "Rat Tracker: Scanning...", FontFace = CUSTOM_FONT_BOLD, TextSize = 11.5, TextColor3 = COLORS.TextBrightCyan, ZIndex = 15 }, espPage)
+	if banner then safeNew("UICorner", { CornerRadius = UDim.new(0, 10) }, banner) end
 	local sec = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, ZIndex = 15 }, espPage)
 	if sec then safeNew("UIListLayout", { Padding = UDim.new(0, 6) }, sec) end
 
 	local function buildEspCard(p)
 		if not sec or p == player or HubState.trackedEspCards[p] then return end
-		local card = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 44), BackgroundColor3 = COLORS.InnerCard, BackgroundTransparency = 0.42, ZIndex = 15 }, sec)
+		local card = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 44), BackgroundColor3 = COLORS.InnerCard, BackgroundTransparency = 0.36, ZIndex = 15 }, sec)
 		if not card then return end
 		safeNew("UICorner", { CornerRadius = UDim.new(0, 11) }, card)
 		local st = safeNew("UIStroke", { Thickness = 1.4, Color = COLORS.HumanRed }, card)
-		local img = safeNew("ImageLabel", { Size = UDim2.new(0, 32, 0, 32), Position = UDim2.new(0, 6, 0.5, -16), BackgroundColor3 = COLORS.GlassMain, ZIndex = 16 }, card)
+		local img = safeNew("ImageLabel", { Size = UDim2.new(0, 32, 0, 32), Position = UDim2.new(0, 6, 0.5, -16), BackgroundColor3 = COLORS.GlassDeep, ZIndex = 16 }, card)
 		if img then
 			safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, img)
 			pcall(function() img.Image = "rbxthumb://type=AvatarHeadShot&id=" .. p.UserId .. "&w=150&h=150" end)
 		end
 		safeNew("TextLabel", { Size = UDim2.new(1, -125, 0, 18), Position = UDim2.new(0, 44, 0, 4), BackgroundTransparency = 1, Text = p.DisplayName .. " (@" .. p.Name .. ")", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextColor3 = COLORS.TextBrightCyan, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 16 }, card)
 		local status = safeNew("TextLabel", { Size = UDim2.new(1, -125, 0, 16), Position = UDim2.new(0, 44, 0, 22), BackgroundTransparency = 1, Text = "Checking...", FontFace = CUSTOM_FONT, TextSize = 10, TextColor3 = COLORS.TextCyan, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 16 }, card)
-		local tpB = safeNew("TextButton", { Size = UDim2.new(0, 66, 0, 26), Position = UDim2.new(1, -74, 0.5, -13), BackgroundColor3 = COLORS.GlassMain, Text = "TP", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextColor3 = COLORS.TextBrightCyan, ZIndex = 17 }, card)
+		local tpB = safeNew("TextButton", { Size = UDim2.new(0, 66, 0, 26), Position = UDim2.new(1, -74, 0.5, -13), BackgroundColor3 = COLORS.GlassDeep, Text = "TP", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextColor3 = COLORS.TextBrightCyan, ZIndex = 17 }, card)
 		if tpB then
 			safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, tpB)
 			tpB.MouseButton1Click:Connect(function()
@@ -2446,12 +2654,16 @@ do
 		end
 	end
 
-	safeNew("TextLabel", { Size = UDim2.new(1, 0, 0, 36), BackgroundColor3 = Color3.fromRGB(54, 24, 32), BackgroundTransparency = 0.25, Text = "WARNING: Clicking Bread, Meat & Cheese, or Lettuce will open matching boxes!", FontFace = CUSTOM_FONT_BOLD, TextSize = 10.5, TextColor3 = Color3.fromRGB(255, 195, 195), TextWrapped = true, ZIndex = 15 }, boxesPage)
+	local warnLbl = safeNew("TextLabel", { Size = UDim2.new(1, 0, 0, 36), BackgroundColor3 = Color3.fromRGB(54, 24, 32), BackgroundTransparency = 0.25, Text = "WARNING: Clicking Bread, Meat & Cheese, or Lettuce will open matching boxes!", FontFace = CUSTOM_FONT_BOLD, TextSize = 10.5, TextColor3 = Color3.fromRGB(255, 195, 195), TextWrapped = true, ZIndex = 15 }, boxesPage)
+	if warnLbl then safeNew("UICorner", { CornerRadius = UDim.new(0, 10) }, warnLbl) end
 
-	local confirmBox = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 68), BackgroundColor3 = Color3.fromRGB(22, 42, 68), Visible = false, ZIndex = 20 }, boxesPage)
+	local confirmBox = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 68), BackgroundColor3 = Color3.fromRGB(22, 68, 122), Visible = false, ZIndex = 20 }, boxesPage)
+	if confirmBox then safeNew("UICorner", { CornerRadius = UDim.new(0, 10) }, confirmBox) end
 	local confirmLbl = safeNew("TextLabel", { Size = UDim2.new(1, -12, 0, 32), Position = UDim2.new(0, 6, 0, 4), BackgroundTransparency = 1, Text = "", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextColor3 = COLORS.TextBrightCyan, TextWrapped = true, ZIndex = 21 }, confirmBox)
 	local yesB = safeNew("TextButton", { Size = UDim2.new(0.46, 0, 0, 24), Position = UDim2.new(0.03, 0, 0, 38), BackgroundColor3 = Color3.fromRGB(36, 138, 96), Text = "Confirm Open", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextColor3 = COLORS.SnowBright, ZIndex = 21 }, confirmBox)
+	if yesB then safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, yesB) end
 	local noB = safeNew("TextButton", { Size = UDim2.new(0.46, 0, 0, 24), Position = UDim2.new(0.51, 0, 0, 38), BackgroundColor3 = COLORS.CloseActive, Text = "Cancel", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextColor3 = COLORS.SnowBright, ZIndex = 21 }, confirmBox)
+	if noB then safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, noB) end
 
 	if yesB then
 		yesB.MouseButton1Click:Connect(function()
@@ -2503,7 +2715,8 @@ do
 		end
 	end, "bun")
 
-	local summary = safeNew("TextLabel", { Size = UDim2.new(1, 0, 0, 56), BackgroundColor3 = COLORS.InnerCard, BackgroundTransparency = 0.42, Text = "Box Tracker: Ready", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextColor3 = COLORS.TextBrightCyan, TextWrapped = true, ZIndex = 15 }, boxesPage)
+	local summary = safeNew("TextLabel", { Size = UDim2.new(1, 0, 0, 56), BackgroundColor3 = COLORS.InnerCard, BackgroundTransparency = 0.36, Text = "Box Tracker: Ready", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextColor3 = COLORS.TextBrightCyan, TextWrapped = true, ZIndex = 15 }, boxesPage)
+	if summary then safeNew("UICorner", { CornerRadius = UDim.new(0, 10) }, summary) end
 	task.spawn(function()
 		while gui and gui.Parent and task.wait(0.7) do
 			local boxes = getBoxes()
@@ -2521,18 +2734,21 @@ end
 
 -- CASH CALCULATOR (SCOPED)
 do
-	local win = safeNew("Frame", { Name = "IceCashCalc", Size = UDim2.new(0, 275, 0, 210), Position = UDim2.new(0.5, 40, 0.5, -105), BackgroundColor3 = Color3.fromRGB(14, 30, 48), BackgroundTransparency = 0.25, Visible = false, ZIndex = 55 }, gui)
+	local win = safeNew("Frame", { Name = "IceCashCalc", Size = UDim2.new(0, 275, 0, 210), Position = UDim2.new(0.5, 40, 0.5, -105), BackgroundColor3 = COLORS.GlassMain, BackgroundTransparency = 0.16, Visible = false, ZIndex = 55 }, gui)
 	if win then
 		safeNew("UICorner", { CornerRadius = UDim.new(0, 18) }, win)
+		safeNew("UIStroke", { Thickness = 2, Color = COLORS.SnowBright }, win)
 		buildSculptedSnowAndIce(win, { canopyHeight = 14, lobeCount = 7, bottomIcicles = true, bottomIcicleCount = 4, icicleScale = 1.0 })
-		attachSnowAnimation(win, 10, 18, 56)
-		local hdr = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 34), Position = UDim2.new(0, 0, 0, 12), BackgroundColor3 = Color3.fromRGB(18, 36, 56), ZIndex = 57 }, win)
+		attachSnowAnimation(win, 12, 18, 56)
+		local hdr = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 34), Position = UDim2.new(0, 0, 0, 12), BackgroundColor3 = COLORS.SidebarBg, BackgroundTransparency = 0.3, ZIndex = 57 }, win)
 		buildSnowflakeOrbIcon(hdr, 20, UDim2.new(0, 20, 0.5, 0), 58)
 		makeDraggable(win, hdr)
 		local xB = safeNew("TextButton", { Size = UDim2.new(0, 22, 0, 22), Position = UDim2.new(1, -28, 0.5, -11), BackgroundColor3 = COLORS.CloseActive, Text = "X", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextColor3 = COLORS.TextBrightCyan, ZIndex = 59 }, hdr)
-		if xB then xB.MouseButton1Click:Connect(function() win.Visible = false end) end
+		if xB then safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, xB); xB.MouseButton1Click:Connect(function() win.Visible = false end) end
 		local box = safeNew("TextBox", { Size = UDim2.new(0, 120, 0, 28), Position = UDim2.new(0, 14, 0, 65), BackgroundColor3 = COLORS.InnerCard, Text = "6", FontFace = CUSTOM_FONT_BOLD, TextSize = 13, TextColor3 = COLORS.TextBrightCyan, ZIndex = 59 }, win)
-		local out = safeNew("TextLabel", { Size = UDim2.new(1, -28, 0, 64), Position = UDim2.new(0, 14, 0, 106), BackgroundColor3 = COLORS.InnerCard, BackgroundTransparency = 0.45, Text = "", FontFace = CUSTOM_FONT_BOLD, TextSize = 12, TextColor3 = COLORS.TextBrightCyan, ZIndex = 58 }, win)
+		if box then safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, box) end
+		local out = safeNew("TextLabel", { Size = UDim2.new(1, -28, 0, 64), Position = UDim2.new(0, 14, 0, 106), BackgroundColor3 = COLORS.InnerCard, BackgroundTransparency = 0.38, Text = "", FontFace = CUSTOM_FONT_BOLD, TextSize = 12, TextColor3 = COLORS.TextBrightCyan, ZIndex = 58 }, win)
+		if out then safeNew("UICorner", { CornerRadius = UDim.new(0, 10) }, out) end
 		local function refresh()
 			local secs = tonumber(box and box.Text) or HubState.desiredSecondsPer12
 			if secs <= 0 then secs = 6 end
@@ -2544,29 +2760,46 @@ do
 	end
 end
 
--- SERVER & COMPACT REOPEN BUTTON (WITH SMALLER SNOW CANOPY + SMALLER ICICLES)
+-- SERVER & COMPACT REOPEN BUTTON
 makeButton(serverPage, "Rejoin Same Server Instance", function()
 	TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, player)
 end, "server")
 
 do
-	local openBtn = safeNew("TextButton", { Name = "WinterHubReopenBtn", Size = UDim2.new(0, 168, 0, 38), Position = UDim2.new(0.5, -84, 0, 18), BackgroundColor3 = Color3.fromRGB(14, 34, 54), BackgroundTransparency = 0.22, ClipsDescendants = false, Text = "WinterHub", FontFace = CUSTOM_FONT_BOLD, TextSize = 13, TextColor3 = COLORS.TextBrightCyan, Visible = false, ZIndex = 60 }, gui)
+	local openBtn = safeNew("TextButton", { Name = "WinterHubReopenBtn", Size = UDim2.new(0, 168, 0, 38), Position = UDim2.new(0.5, -84, 0, 18), BackgroundColor3 = COLORS.GlassMain, BackgroundTransparency = 0.16, ClipsDescendants = false, Text = "WinterHub", FontFace = CUSTOM_FONT_BOLD, TextSize = 13, TextColor3 = COLORS.TextBrightCyan, Visible = false, ZIndex = 60 }, gui)
 	HubState.openButton = openBtn
 	if openBtn then
 		safeNew("UICorner", { CornerRadius = UDim.new(0, 12) }, openBtn)
+		safeNew("UIStroke", { Thickness = 1.8, Color = COLORS.SnowBright }, openBtn)
 		buildSculptedSnowAndIce(openBtn, { canopyHeight = 11, lobeCount = 5, bottomIcicles = true, bottomIcicleCount = 3, icicleScale = 0.85 })
-		attachSnowAnimation(openBtn, 8, 12, 61)
+		attachSnowAnimation(openBtn, 10, 12, 61)
 		makeDraggable(openBtn, openBtn)
 		HubState.setToggleButtonVisible = function(v) openBtn.Visible = v end
 		openBtn.MouseButton1Click:Connect(function()
 			runOnce("reopen_hub", 0.25, function()
 				openBtn.Visible = false
-				if main then main.Visible = true end
+				if HubState.playSnowIntro then
+					HubState.playSnowIntro()
+				elseif main then
+					main.Visible = true
+				end
 			end)
 		end)
 	end
 end
 
-if main then main.Visible = true; refreshScale() end
-sendNotification("WinterHub V11.14", "Smaller reopen button + icicles + all Auto Spammer toggles ready.")
-print("[WinterHub V11.14] Loaded cleanly.")
+-- TRIGGER SNOWY INTRO WHEN SCRIPT LOADS OR PLAYER LOADS IN
+task.spawn(function()
+	if not player.Character then
+		player.CharacterAdded:Wait()
+		task.wait(0.25)
+	end
+	if HubState.playSnowIntro then
+		HubState.playSnowIntro()
+	elseif main then
+		main.Visible = true
+		refreshScale()
+	end
+	sendNotification("WinterHub V12", "Snowy ice UI & animations loaded cleanly.")
+	print("[WinterHub V12] Loaded cleanly.")
+end)

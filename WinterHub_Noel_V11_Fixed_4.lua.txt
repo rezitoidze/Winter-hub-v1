@@ -1,4 +1,4 @@
--- WINTERHUB: COOK BURGERS NOEL V20 (SETTINGS TAB REMOVED + UI SCALE 1.10 + TIGHT LEFT SIDEBAR & OUTLINES)
+-- WINTERHUB: COOK BURGERS NOEL V21 (MOBILE READABLE UI FIX)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,11 +19,11 @@ local ICE_GUI_PRIMARY = "rbxassetid://" .. ICE_DECAL_ID
 local ICE_GUI_THUMB = "rbxthumb://type=Asset&id=" .. ICE_DECAL_ID .. "&w=420&h=420"
 local CLICK_SOUND_ID = 72826565018765
 
--- MAIN UI SCALE: 1.10 | BUTTONS, TABS & TEXT SIZE: 0.70 | TOP REOPEN BUTTON SIZE: 0.85
+-- Readability defaults: larger panel, controls, and text.
 local ConfigState = {
-	uiScale = 1.75,
-	elementScale = 0.70,
-	reopenScale = 0.85
+	uiScale = 1.18,
+	elementScale = 1.18,
+	reopenScale = 1.00
 }
 
 HubState = {
@@ -616,7 +616,7 @@ if not gui and fallbackParent then
 	}, fallbackParent)
 end
 
-local BASE_W, BASE_H = 740, 460
+local BASE_W, BASE_H = 860, 520
 local main = safeNew("Frame", {
 	Name = "MainHub",
 	Size = UDim2.new(0, BASE_W, 0, BASE_H),
@@ -635,7 +635,7 @@ local function refreshScale()
 	local vp = camera and camera.ViewportSize or Vector2.new(1280, 720)
 	local fitW = (vp.X - 24) / BASE_W
 	local fitH = (vp.Y - 44) / BASE_H
-	local computed = math.clamp(math.min(fitW, fitH, ConfigState.uiScale), 0.55, ConfigState.uiScale)
+	local computed = math.clamp(math.min(fitW, fitH, ConfigState.uiScale), 0.42, ConfigState.uiScale)
 	uiScale.Scale = computed
 	return computed
 end
@@ -771,7 +771,7 @@ do
 end
 
 local sidebar = safeNew("Frame", {
-	Size = UDim2.new(0, 166, 1, -8),
+	Size = UDim2.new(0, 202, 1, -8),
 	Position = UDim2.new(0, 4, 0, 4),
 	BackgroundColor3 = COLORS.SidebarBg,
 	BackgroundTransparency = 0.56,
@@ -783,7 +783,7 @@ safeNew("UIStroke", { Thickness = 0.75, Color = COLORS.GlassBorder, Transparency
 
 do
 	local profileCard = safeNew("Frame", {
-		Size = UDim2.new(1, -10, 0, 62),
+		Size = UDim2.new(1, -10, 0, 76),
 		Position = UDim2.new(0, 5, 0, 5),
 		BackgroundColor3 = COLORS.InnerCard,
 		BackgroundTransparency = 0.48,
@@ -850,8 +850,8 @@ do
 end
 
 local tabHolder = safeNew("ScrollingFrame", {
-	Size = UDim2.new(1, 0, 1, -72),
-	Position = UDim2.new(0, 0, 0, 70),
+	Size = UDim2.new(1, 0, 1, -88),
+	Position = UDim2.new(0, 0, 0, 84),
 	BackgroundTransparency = 1,
 	ScrollBarThickness = 2,
 	ScrollBarImageColor3 = COLORS.GlowAccent,
@@ -863,14 +863,14 @@ safeNew("UIListLayout", { Padding = UDim.new(0, 3), HorizontalAlignment = Enum.H
 safeNew("UIPadding", { PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 6) }, tabHolder)
 
 local container = safeNew("Frame", {
-	Size = UDim2.new(1, -178, 1, -8),
-	Position = UDim2.new(0, 174, 0, 4),
+	Size = UDim2.new(1, -214, 1, -8),
+	Position = UDim2.new(0, 210, 0, 4),
 	BackgroundTransparency = 1,
 	ZIndex = 13
 }, innerGlass)
 
 local header = safeNew("Frame", {
-	Size = UDim2.new(1, -76, 0, 32),
+	Size = UDim2.new(1, -76, 0, 38),
 	Position = UDim2.new(0, 0, 0, 2),
 	BackgroundTransparency = 1,
 	ZIndex = 14
@@ -897,8 +897,8 @@ local title = makeReadableLabel(header, {
 }, COLORS.TextOutlineBright, 1.0)
 
 local pagesContainer = safeNew("Frame", {
-	Size = UDim2.new(1, 0, 1, -38),
-	Position = UDim2.new(0, 0, 0, 38),
+	Size = UDim2.new(1, 0, 1, -44),
+	Position = UDim2.new(0, 0, 0, 44),
 	BackgroundTransparency = 1,
 	ZIndex = 13
 }, container)
@@ -935,13 +935,13 @@ local function createPage(isGrid)
 	local layout = nil
 	if isGrid then
 		layout = safeNew("UIGridLayout", {
-			CellSize = UDim2.new(0.5, -5, 0, 42),
+			CellSize = UDim2.new(0.5, -5, 0, 52),
 			CellPadding = UDim2.new(0, 9, 0, 8),
 			SortOrder = Enum.SortOrder.LayoutOrder
 		}, page)
 	else
 		layout = safeNew("UIListLayout", {
-			Padding = UDim.new(0, 7),
+			Padding = UDim.new(0, 9),
 			SortOrder = Enum.SortOrder.LayoutOrder
 		}, page)
 	end
@@ -950,7 +950,7 @@ end
 
 local function makeTab(label, targetPage)
 	local b = safeNew("TextButton", {
-		Size = UDim2.new(1, -10, 0, 27),
+		Size = UDim2.new(1, -10, 0, 36),
 		BackgroundColor3 = COLORS.InnerCard,
 		BackgroundTransparency = 1,
 		Text = "",
@@ -971,7 +971,7 @@ local function makeTab(label, targetPage)
 		Position = UDim2.new(0, 25, 0, 0),
 		BackgroundTransparency = 1,
 		Text = label,
-		TextSize = 11,
+		TextSize = 14,
 		FontFace = CUSTOM_FONT_BOLD,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
@@ -984,9 +984,9 @@ local function makeTab(label, targetPage)
 		button = b,
 		label = bText,
 		icon = flakeIcon,
-		baseHeight = 27,
-		baseTextSize = 11,
-		baseIconSize = 14
+		baseHeight = 36,
+		baseTextSize = 14,
+		baseIconSize = 19
 	})
 
 	b.MouseEnter:Connect(function()
@@ -1080,6 +1080,7 @@ end
 
 local function makeButton(parent, text, callback, customStyle, fixedHeight)
 	local button = safeNew("TextButton", {
+		Size = UDim2.new(1, 0, 0, fixedHeight or 52),
 		BackgroundColor3 = COLORS.InnerCard,
 		BackgroundTransparency = 0.42,
 		Text = "",
@@ -1099,7 +1100,7 @@ local function makeButton(parent, text, callback, customStyle, fixedHeight)
 		Position = UDim2.new(0, 36, 0, 2),
 		BackgroundTransparency = 1,
 		Text = text,
-		TextSize = 11.5,
+		TextSize = 14.5,
 		FontFace = CUSTOM_FONT_BOLD,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextWrapped = true,
@@ -1111,9 +1112,9 @@ local function makeButton(parent, text, callback, customStyle, fixedHeight)
 		label = btnLabel,
 		badge = leftBadge,
 		fixedHeight = fixedHeight,
-		baseHeight = fixedHeight or 42,
-		baseTextSize = 11.5,
-		baseBadgeSize = 22
+		baseHeight = fixedHeight or 52,
+		baseTextSize = 14.5,
+		baseBadgeSize = 27
 	})
 
 	button.MouseEnter:Connect(function()
@@ -1141,7 +1142,7 @@ end
 
 local function makeToggle(parent, text, default, callback, customStyle)
 	local toggleFrame = safeNew("Frame", {
-		Size = UDim2.new(1, 0, 0, 42),
+		Size = UDim2.new(1, 0, 0, 52),
 		BackgroundColor3 = COLORS.InnerCard,
 		BackgroundTransparency = 0.42,
 		ClipsDescendants = true,
@@ -1159,15 +1160,15 @@ local function makeToggle(parent, text, default, callback, customStyle)
 		BackgroundTransparency = 1,
 		Text = text,
 		FontFace = CUSTOM_FONT_BOLD,
-		TextSize = 11.5,
+		TextSize = 14.5,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextWrapped = true,
 		ZIndex = 16
 	}, COLORS.TextOutlineCyan, 0.85)
 
 	local switch = safeNew("TextButton", {
-		Size = UDim2.new(0, 40, 0, 20),
-		Position = UDim2.new(1, -48, 0.5, -10),
+		Size = UDim2.new(0, 48, 0, 26),
+		Position = UDim2.new(1, -56, 0.5, -13),
 		BackgroundColor3 = default and COLORS.GlowAccent or COLORS.GlassDeep,
 		Text = "",
 		ZIndex = 16
@@ -1180,9 +1181,9 @@ local function makeToggle(parent, text, default, callback, customStyle)
 		frame = toggleFrame,
 		label = label,
 		badge = badge,
-		baseHeight = 42,
-		baseTextSize = 11.5,
-		baseBadgeSize = 22
+		baseHeight = 52,
+		baseTextSize = 14.5,
+		baseBadgeSize = 27
 	})
 
 	local active = default
@@ -1224,7 +1225,7 @@ local function makeSlider(parent, text, min, max, default, callback, customStyle
 	end
 
 	local sliderFrame = safeNew("Frame", {
-		Size = UDim2.new(1, 0, 0, 50),
+		Size = UDim2.new(1, 0, 0, 64),
 		BackgroundColor3 = COLORS.InnerCard,
 		BackgroundTransparency = 0.42,
 		ZIndex = 15
@@ -1240,14 +1241,14 @@ local function makeSlider(parent, text, min, max, default, callback, customStyle
 		BackgroundTransparency = 1,
 		Text = text .. ": " .. fmtVal(default),
 		FontFace = CUSTOM_FONT_BOLD,
-		TextSize = 11.5,
+		TextSize = 14.5,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		ZIndex = 16
 	}, COLORS.TextOutlineCyan, 0.85)
 
 	local track = safeNew("Frame", {
-		Size = UDim2.new(1, -46, 0, 6),
-		Position = UDim2.new(0, 36, 0, 32),
+		Size = UDim2.new(1, -46, 0, 9),
+		Position = UDim2.new(0, 36, 0, 43),
 		BackgroundColor3 = COLORS.GlassDeep,
 		BorderSizePixel = 0,
 		ZIndex = 16
@@ -1277,9 +1278,9 @@ local function makeSlider(parent, text, min, max, default, callback, customStyle
 		label = label,
 		badge = badge,
 		track = track,
-		baseHeight = 50,
-		baseTextSize = 11.5,
-		baseBadgeSize = 22
+		baseHeight = 64,
+		baseTextSize = 14.5,
+		baseBadgeSize = 27
 	})
 
 	local sliding = false
@@ -1327,9 +1328,9 @@ local function makeSlider(parent, text, min, max, default, callback, customStyle
 end
 
 HubState.applyElementSizing = function()
-	local es = ConfigState.elementScale or 0.98
-	local textSz = math.clamp(math.round(11.5 * es), 9, 17)
-	local tabSz = math.clamp(math.round(11 * es), 9, 16)
+	local es = ConfigState.elementScale or 1.18
+	local textSz = math.clamp(math.round(14.5 * es), 12, 20)
+	local tabSz = math.clamp(math.round(14 * es), 12, 19)
 
 	for _, item in ipairs(ElementRegistry.tabs) do
 		if item.button then
@@ -1352,7 +1353,7 @@ HubState.applyElementSizing = function()
 			item.label.TextSize = textSz
 		end
 		if item.badge then
-			local bSz = math.clamp(math.round(item.baseBadgeSize * es), 16, 28)
+			local bSz = math.clamp(math.round(item.baseBadgeSize * es), 20, 34)
 			item.badge.Size = UDim2.new(0, bSz, 0, bSz)
 		end
 	end
@@ -1379,7 +1380,7 @@ HubState.applyElementSizing = function()
 			item.label.TextSize = textSz
 		end
 		if item.track then
-			item.track.Position = UDim2.new(0, 36, 0, math.max(24, h - 18))
+			item.track.Position = UDim2.new(0, 36, 0, math.max(30, h - 21))
 		end
 		if item.badge then
 			local bSz = math.clamp(math.round(item.baseBadgeSize * es), 16, 28)
@@ -1389,7 +1390,7 @@ HubState.applyElementSizing = function()
 
 	for _, meta in ipairs(pagesMeta) do
 		if meta.isGrid and meta.layout then
-			meta.layout.CellSize = UDim2.new(0.5, -5, 0, math.round(42 * es))
+			meta.layout.CellSize = UDim2.new(0.5, -5, 0, math.round(52 * es))
 		end
 	end
 end
@@ -3008,7 +3009,7 @@ makeButton(serverPage, "Rejoin Same Server Instance", function()
 end, "server")
 
 -- TOP REOPEN BUTTON LOCKED TO 0.85 SCALE
-local BASE_REOPEN_W, BASE_REOPEN_H = 138, 42
+local BASE_REOPEN_W, BASE_REOPEN_H = 154, 48
 do
 	local openBtn = makeReadableButton(gui, {
 		Name = "WinterHubReopenBtn",
@@ -3018,7 +3019,7 @@ do
 		ClipsDescendants = false,
 		Text = "WinterHub",
 		FontFace = CUSTOM_FONT_BOLD,
-		TextSize = 13,
+		TextSize = 15,
 		Visible = false,
 		ZIndex = 60
 	}, COLORS.TextOutlineBright, 0.95)
@@ -3026,7 +3027,7 @@ do
 
 	HubState.refreshReopenSize = function()
 		if not openBtn then return end
-		local s = ConfigState.reopenScale or 0.85
+		local s = ConfigState.reopenScale or 1.00
 		local w = math.round(BASE_REOPEN_W * s)
 		local h = math.round(BASE_REOPEN_H * s)
 		openBtn.Size = UDim2.new(0, w, 0, h)
@@ -3043,7 +3044,7 @@ do
 			openBtn.Visible = v
 		end
 		openBtn.MouseEnter:Connect(function()
-			local s = ConfigState.reopenScale or 0.85
+			local s = ConfigState.reopenScale or 1.00
 			local w = math.round(BASE_REOPEN_W * s * 1.05)
 			local h = math.round(BASE_REOPEN_H * s * 1.05)
 			TweenService:Create(openBtn, TweenInfo.new(0.2, Enum.EasingStyle.Back), { Size = UDim2.new(0, w, 0, h) }):Play()
@@ -3083,6 +3084,6 @@ task.spawn(function()
 	elseif HubState.revealMainHub then
 		HubState.revealMainHub()
 	end
-	sendNotification("WinterHub V20", "UI scale 1.10 active.")
-	print("[WinterHub V20] Loaded cleanly.")
+	sendNotification("WinterHub V21", "Mobile-readable UI loaded.")
+	print("[WinterHub V21] Mobile-readable UI loaded cleanly.")
 end)

@@ -1,4 +1,4 @@
--- WINTERHUB: COOK BURGERS NOEL V18 (BALANCED 1.18X SCALE + CLEAN FITTED TEXT + SMALLER REOPEN BTN)
+-- WINTERHUB: COOK BURGERS NOEL V19 (SETTINGS TAB + LIVE ELEMENT/UI/TOP-BTN SIZING + CONFIG SAVE)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,10 +19,99 @@ local ICE_DECAL_ID = "77176756472474"
 local ICE_GUI_PRIMARY = "rbxassetid://" .. ICE_DECAL_ID
 local ICE_GUI_THUMB = "rbxthumb://type=Asset&id=" .. ICE_DECAL_ID .. "&w=420&h=420"
 local CLICK_SOUND_ID = 72826565018765
+local CONFIG_FILE_NAME = "WinterHub_CookBurgers_Config.json"
 
-local UI_TARGET_SCALE = 1.18
+local DEFAULT_CONFIG = {
+	uiScale = 1.18,
+	elementScale = 1.0, -- controls buttons, tabs, toggles, sliders & text
+	reopenScale = 1.0,  -- controls top reopen button
+	autoSave = true
+}
 
-local HubState = {
+local ConfigState = {
+	uiScale = DEFAULT_CONFIG.uiScale,
+	elementScale = DEFAULT_CONFIG.elementScale,
+	reopenScale = DEFAULT_CONFIG.reopenScale,
+	autoSave = DEFAULT_CONFIG.autoSave
+}
+
+local MemoryConfigStore = _G.__WinterHubV19Config or {}
+_G.__WinterHubV19Config = MemoryConfigStore
+
+local function hasFileApi()
+	return typeof(isfile) == "function" and typeof(readfile) == "function" and typeof(writefile) == "function"
+end
+
+local function saveConfig(silent)
+	local payload = {
+		uiScale = ConfigState.uiScale,
+		elementScale = ConfigState.elementScale,
+		reopenScale = ConfigState.reopenScale,
+		autoSave = ConfigState.autoSave
+	}
+	MemoryConfigStore[CONFIG_FILE_NAME] = payload
+
+	local encodedOk, encoded = pcall(function()
+		return HttpService:JSONEncode(payload)
+	end)
+	if encodedOk and encoded and hasFileApi() then
+		pcall(function()
+			writefile(CONFIG_FILE_NAME, encoded)
+		end)
+	end
+
+	pcall(function()
+		player:SetAttribute("WinterHubV19Config", encoded or "")
+	end)
+
+	if not silent and HubState and HubState.sendNotification then
+		HubState.sendNotification("Config Saved", string.format("UI %.2fx | Text/Btns %.2fx | TopBtn %.2fx", ConfigState.uiScale, ConfigState.elementScale, ConfigState.reopenScale))
+	end
+end
+
+local function loadConfig()
+	local loaded = nil
+	if hasFileApi() then
+		pcall(function()
+			if isfile(CONFIG_FILE_NAME) then
+				local raw = readfile(CONFIG_FILE_NAME)
+				if raw and #raw > 0 then
+					loaded = HttpService:JSONDecode(raw)
+				end
+			end
+		end)
+	end
+	if type(loaded) ~= "table" then
+		pcall(function()
+			local attr = player:GetAttribute("WinterHubV19Config")
+			if type(attr) == "string" and #attr > 0 then
+				loaded = HttpService:JSONDecode(attr)
+			end
+		end)
+	end
+	if type(loaded) ~= "table" and type(MemoryConfigStore[CONFIG_FILE_NAME]) == "table" then
+		loaded = MemoryConfigStore[CONFIG_FILE_NAME]
+	end
+
+	if type(loaded) == "table" then
+		if type(loaded.uiScale) == "number" then
+			ConfigState.uiScale = math.clamp(loaded.uiScale, 0.70, 1.40)
+		end
+		if type(loaded.elementScale) == "number" then
+			ConfigState.elementScale = math.clamp(loaded.elementScale, 0.75, 1.35)
+		end
+		if type(loaded.reopenScale) == "number" then
+			ConfigState.reopenScale = math.clamp(loaded.reopenScale, 0.60, 1.40)
+		end
+		if type(loaded.autoSave) == "boolean" then
+			ConfigState.autoSave = loaded.autoSave
+		end
+	end
+end
+
+loadConfig()
+
+HubState = {
 	pages = {},
 	tabs = {},
 	trackedMoney = {},
@@ -60,12 +149,22 @@ local HubState = {
 	pendingBoxCategory = nil,
 	desiredSecondsPer12 = 6,
 	openButton = nil,
+	openButtonScale = nil,
 	setToggleButtonVisible = nil,
+	applyElementSizing = nil,
+	refreshReopenSize = nil,
+	sendNotification = nil,
 	loadingDone = false,
 	loadingPlaying = false,
 	revealMainHub = nil,
 	runInitialLoadingScreen = nil
 }
+
+local function maybeAutoSave()
+	if ConfigState.autoSave then
+		saveConfig(true)
+	end
+end
 
 local function getCustomFont()
 	local ok, f = pcall(function()
@@ -593,7 +692,7 @@ end
 
 local primaryParent, fallbackParent = getGuiParent()
 local gui = safeNew("ScreenGui", {
-	Name = "WinterHubV18",
+	Name = "WinterHubV19",
 	ResetOnSpawn = false,
 	DisplayOrder = 999,
 	IgnoreGuiInset = true
@@ -601,14 +700,13 @@ local gui = safeNew("ScreenGui", {
 
 if not gui and fallbackParent then
 	gui = safeNew("ScreenGui", {
-		Name = "WinterHubV18",
+		Name = "WinterHubV19",
 		ResetOnSpawn = false,
 		DisplayOrder = 999,
 		IgnoreGuiInset = true
 	}, fallbackParent)
 end
 
--- BALANCED 1.18X MAIN HUB SHELL + CLEAN DECAL FIT (77176756472474)
 local BASE_W, BASE_H = 740, 460
 local main = safeNew("Frame", {
 	Name = "MainHub",
@@ -622,13 +720,13 @@ local main = safeNew("Frame", {
 	ZIndex = 10
 }, gui)
 
-local uiScale = safeNew("UIScale", { Scale = UI_TARGET_SCALE }, main)
+local uiScale = safeNew("UIScale", { Scale = ConfigState.uiScale }, main)
 local function refreshScale()
 	if not uiScale then return end
 	local vp = camera and camera.ViewportSize or Vector2.new(1280, 720)
 	local fitW = (vp.X - 24) / BASE_W
 	local fitH = (vp.Y - 44) / BASE_H
-	uiScale.Scale = math.clamp(math.min(fitW, fitH, UI_TARGET_SCALE), 0.55, UI_TARGET_SCALE)
+	uiScale.Scale = math.clamp(math.min(fitW, fitH, ConfigState.uiScale), 0.55, ConfigState.uiScale)
 end
 refreshScale()
 if camera then
@@ -705,6 +803,7 @@ local function sendNotification(titleText, bodyText)
 		end)
 	end
 end
+HubState.sendNotification = sendNotification
 
 do
 	local windowControls = safeNew("Frame", {
@@ -892,6 +991,13 @@ do
 	end
 end
 
+local ElementRegistry = {
+	tabs = {},
+	buttons = {},
+	toggles = {},
+	sliders = {}
+}
+
 local function createPage(isGrid)
 	local page = safeNew("ScrollingFrame", {
 		Size = UDim2.new(1, 0, 1, 0),
@@ -914,19 +1020,20 @@ local function createPage(isGrid)
 		PaddingRight = UDim.new(0, 6)
 	}, page)
 
+	local layout = nil
 	if isGrid then
-		safeNew("UIGridLayout", {
+		layout = safeNew("UIGridLayout", {
 			CellSize = UDim2.new(0.5, -5, 0, 44),
 			CellPadding = UDim2.new(0, 10, 0, 9),
 			SortOrder = Enum.SortOrder.LayoutOrder
 		}, page)
 	else
-		safeNew("UIListLayout", {
+		layout = safeNew("UIListLayout", {
 			Padding = UDim.new(0, 8),
 			SortOrder = Enum.SortOrder.LayoutOrder
 		}, page)
 	end
-	return page
+	return page, layout, isGrid
 end
 
 local function makeTab(label, targetPage)
@@ -961,6 +1068,14 @@ local function makeTab(label, targetPage)
 
 	table.insert(HubState.pages, targetPage)
 	table.insert(HubState.tabs, b)
+	table.insert(ElementRegistry.tabs, {
+		button = b,
+		label = bText,
+		icon = flakeIcon,
+		baseHeight = 32,
+		baseTextSize = 11.5,
+		baseIconSize = 15
+	})
 
 	b.MouseEnter:Connect(function()
 		playSound(156750593, 0.3)
@@ -1009,19 +1124,27 @@ local function makeTab(label, targetPage)
 	return b
 end
 
-local autoFarmPage = createPage(true)
-local moneyPage = createPage(true)
-local tpMoneyPage = createPage(false)
-local tpPage = createPage(true)
-local ratQuestPage = createPage(true)
-local morphPage = createPage(true)
-local playerPage = createPage(false)
-local playerTpPage = createPage(false)
-local espPage = createPage(false)
-local spammerPage = createPage(false)
-local boxesPage = createPage(false)
-local safetyPage = createPage(false)
-local serverPage = createPage(true)
+local pagesMeta = {}
+local function makeTrackedPage(isGrid)
+	local p, layout, gridFlag = createPage(isGrid)
+	table.insert(pagesMeta, { page = p, layout = layout, isGrid = gridFlag })
+	return p
+end
+
+local autoFarmPage = makeTrackedPage(true)
+local moneyPage = makeTrackedPage(true)
+local tpMoneyPage = makeTrackedPage(false)
+local tpPage = makeTrackedPage(true)
+local ratQuestPage = makeTrackedPage(true)
+local morphPage = makeTrackedPage(true)
+local playerPage = makeTrackedPage(false)
+local playerTpPage = makeTrackedPage(false)
+local espPage = makeTrackedPage(false)
+local spammerPage = makeTrackedPage(false)
+local boxesPage = makeTrackedPage(false)
+local safetyPage = makeTrackedPage(false)
+local serverPage = makeTrackedPage(true)
+local settingsPage = makeTrackedPage(false)
 
 local autoFarmTab = makeTab("Automation", autoFarmPage)
 makeTab("Money Ops", moneyPage)
@@ -1036,6 +1159,7 @@ makeTab("Auto Spammer", spammerPage)
 makeTab("Boxes", boxesPage)
 makeTab("Safety Matrix", safetyPage)
 makeTab("Server", serverPage)
+makeTab("Settings ⚙️", settingsPage)
 
 if autoFarmPage then autoFarmPage.Visible = true end
 if autoFarmTab then
@@ -1044,7 +1168,7 @@ if autoFarmTab then
 	if autoFarmTab:FindFirstChildOfClass("UIStroke") then autoFarmTab:FindFirstChildOfClass("UIStroke").Transparency = 0.2 end
 end
 
-local function makeButton(parent, text, callback, customStyle)
+local function makeButton(parent, text, callback, customStyle, fixedHeight)
 	local button = safeNew("TextButton", {
 		BackgroundColor3 = COLORS.InnerCard,
 		BackgroundTransparency = 0.42,
@@ -1071,6 +1195,16 @@ local function makeButton(parent, text, callback, customStyle)
 		TextWrapped = true,
 		ZIndex = 16
 	}, COLORS.TextOutlineCyan, 1.1)
+
+	table.insert(ElementRegistry.buttons, {
+		button = button,
+		label = btnLabel,
+		badge = leftBadge,
+		fixedHeight = fixedHeight,
+		baseHeight = fixedHeight or 44,
+		baseTextSize = 11.5,
+		baseBadgeSize = 24
+	})
 
 	button.MouseEnter:Connect(function()
 		playSound(156750593, 0.35)
@@ -1107,7 +1241,7 @@ local function makeToggle(parent, text, default, callback, customStyle)
 	safeNew("UICorner", { CornerRadius = UDim.new(0, 10) }, toggleFrame)
 	local tStroke = safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 1.1, Transparency = 0.25 }, toggleFrame)
 	local tSheen = addFrostSheen(toggleFrame, 10, 15)
-	buildCookBurgersBadge(toggleFrame, customStyle or inferCookBurgersStyle(text), 16)
+	local badge = buildCookBurgersBadge(toggleFrame, customStyle or inferCookBurgersStyle(text), 16)
 
 	local label = makeReadableLabel(toggleFrame, {
 		Size = UDim2.new(1, -92, 1, -4),
@@ -1131,6 +1265,15 @@ local function makeToggle(parent, text, default, callback, customStyle)
 	if not switch then return toggleFrame end
 	safeNew("UICorner", { CornerRadius = UDim.new(0, 10) }, switch)
 	local switchIce = buildSnowflakeOrbIcon(switch, 16, default and UDim2.new(1, -10, 0.5, 0) or UDim2.new(0, 10, 0.5, 0), 17)
+
+	table.insert(ElementRegistry.toggles, {
+		frame = toggleFrame,
+		label = label,
+		badge = badge,
+		baseHeight = 44,
+		baseTextSize = 11.5,
+		baseBadgeSize = 24
+	})
 
 	local active = default
 	switch.MouseEnter:Connect(function()
@@ -1160,23 +1303,32 @@ local function makeToggle(parent, text, default, callback, customStyle)
 	return toggleFrame
 end
 
-local function makeSlider(parent, text, min, max, default, callback, customStyle)
+local function makeSlider(parent, text, min, max, default, callback, customStyle, decimals)
+	local dec = decimals or 0
+	local function fmtVal(v)
+		if dec > 0 then
+			local mult = 10 ^ dec
+			return string.format("%." .. tostring(dec) .. "f", math.round(v * mult) / mult)
+		end
+		return tostring(math.round(v))
+	end
+
 	local sliderFrame = safeNew("Frame", {
 		Size = UDim2.new(1, 0, 0, 52),
 		BackgroundColor3 = COLORS.InnerCard,
 		BackgroundTransparency = 0.42,
 		ZIndex = 15
 	}, parent)
-	if not sliderFrame then return end
+	if not sliderFrame then return nil end
 	safeNew("UICorner", { CornerRadius = UDim.new(0, 10) }, sliderFrame)
 	safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 1.1, Transparency = 0.25 }, sliderFrame)
-	buildCookBurgersBadge(sliderFrame, customStyle or inferCookBurgersStyle(text), 16)
+	local badge = buildCookBurgersBadge(sliderFrame, customStyle or inferCookBurgersStyle(text), 16)
 
 	local label = makeReadableLabel(sliderFrame, {
 		Size = UDim2.new(1, -48, 0, 20),
 		Position = UDim2.new(0, 38, 0, 5),
 		BackgroundTransparency = 1,
-		Text = text .. ": " .. default,
+		Text = text .. ": " .. fmtVal(default),
 		FontFace = CUSTOM_FONT_BOLD,
 		TextSize = 11.5,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -1190,11 +1342,12 @@ local function makeSlider(parent, text, min, max, default, callback, customStyle
 		BorderSizePixel = 0,
 		ZIndex = 16
 	}, sliderFrame)
-	if not track then return end
+	if not track then return nil end
 	safeNew("UICorner", { CornerRadius = UDim.new(0, 3) }, track)
 
+	local initFrac = math.clamp((default - min) / (max - min), 0, 1)
 	local fill = safeNew("Frame", {
-		Size = UDim2.new((default - min) / (max - min), 0, 1, 0),
+		Size = UDim2.new(initFrac, 0, 1, 0),
 		BackgroundColor3 = COLORS.GlowAccent,
 		BorderSizePixel = 0,
 		ZIndex = 16
@@ -1207,7 +1360,17 @@ local function makeSlider(parent, text, min, max, default, callback, customStyle
 		Text = "",
 		ZIndex = 17
 	}, track)
-	if not trigger then return end
+	if not trigger then return nil end
+
+	table.insert(ElementRegistry.sliders, {
+		frame = sliderFrame,
+		label = label,
+		badge = badge,
+		track = track,
+		baseHeight = 52,
+		baseTextSize = 11.5,
+		baseBadgeSize = 24
+	})
 
 	local sliding = false
 	local function updateSlider(input)
@@ -1215,8 +1378,15 @@ local function makeSlider(parent, text, min, max, default, callback, customStyle
 		if fill then
 			TweenService:Create(fill, TweenInfo.new(0.08, Enum.EasingStyle.Quad), { Size = UDim2.new(fraction, 0, 1, 0) }):Play()
 		end
-		local value = math.round(min + (fraction * (max - min)))
-		if label then label.Text = text .. ": " .. value end
+		local raw = min + (fraction * (max - min))
+		local value = raw
+		if dec > 0 then
+			local mult = 10 ^ dec
+			value = math.round(raw * mult) / mult
+		else
+			value = math.round(raw)
+		end
+		if label then label.Text = text .. ": " .. fmtVal(value) end
 		pcall(callback, value)
 	end
 
@@ -1236,6 +1406,82 @@ local function makeSlider(parent, text, min, max, default, callback, customStyle
 			sliding = false
 		end
 	end)
+
+	return {
+		setValue = function(v)
+			local f = math.clamp((v - min) / (max - min), 0, 1)
+			if fill then fill.Size = UDim2.new(f, 0, 1, 0) end
+			if label then label.Text = text .. ": " .. fmtVal(v) end
+		end
+	}
+end
+
+HubState.applyElementSizing = function()
+	local es = ConfigState.elementScale or 1.0
+	local textSz = math.clamp(math.round(11.5 * es), 9, 17)
+	local tabSz = math.clamp(math.round(11.5 * es), 9, 16)
+
+	for _, item in ipairs(ElementRegistry.tabs) do
+		if item.button then
+			item.button.Size = UDim2.new(1, -12, 0, math.round(item.baseHeight * es))
+		end
+		if item.label then
+			item.label.TextSize = tabSz
+		end
+		if item.icon then
+			local ic = math.round(item.baseIconSize * es)
+			item.icon.Size = UDim2.new(0, ic, 0, ic)
+		end
+	end
+
+	for _, item in ipairs(ElementRegistry.buttons) do
+		if item.fixedHeight then
+			item.button.Size = UDim2.new(1, 0, 0, math.round(item.fixedHeight * es))
+		end
+		if item.label then
+			item.label.TextSize = textSz
+		end
+		if item.badge then
+			local bSz = math.clamp(math.round(item.baseBadgeSize * es), 18, 30)
+			item.badge.Size = UDim2.new(0, bSz, 0, bSz)
+		end
+	end
+
+	for _, item in ipairs(ElementRegistry.toggles) do
+		if item.frame then
+			item.frame.Size = UDim2.new(1, 0, 0, math.round(item.baseHeight * es))
+		end
+		if item.label then
+			item.label.TextSize = textSz
+		end
+		if item.badge then
+			local bSz = math.clamp(math.round(item.baseBadgeSize * es), 18, 30)
+			item.badge.Size = UDim2.new(0, bSz, 0, bSz)
+		end
+	end
+
+	for _, item in ipairs(ElementRegistry.sliders) do
+		local h = math.round(item.baseHeight * es)
+		if item.frame then
+			item.frame.Size = UDim2.new(1, 0, 0, h)
+		end
+		if item.label then
+			item.label.TextSize = textSz
+		end
+		if item.track then
+			item.track.Position = UDim2.new(0, 38, 0, math.max(24, h - 18))
+		end
+		if item.badge then
+			local bSz = math.clamp(math.round(item.baseBadgeSize * es), 18, 30)
+			item.badge.Size = UDim2.new(0, bSz, 0, bSz)
+		end
+	end
+
+	for _, meta in ipairs(pagesMeta) do
+		if meta.isGrid and meta.layout then
+			meta.layout.CellSize = UDim2.new(0.5, -5, 0, math.round(44 * es))
+		end
+	end
 end
 
 local function teleport(cf, bypassCooldown)
@@ -1249,7 +1495,7 @@ end
 HubState.revealMainHub = function()
 	if not gui or not gui.Parent or not main then return end
 	refreshScale()
-	local targetScale = uiScale and uiScale.Scale or UI_TARGET_SCALE
+	local targetScale = uiScale and uiScale.Scale or ConfigState.uiScale
 	main.Visible = true
 	main.Position = UDim2.new(0.5, 0, 0.48, 0)
 	if uiScale then uiScale.Scale = targetScale * 0.88 end
@@ -1939,9 +2185,8 @@ makeToggle(playerPage, "Enable No Clip Matrix", false, function(state)
 end, "shield")
 
 do
-	local ijBtn, ijLbl = makeButton(playerPage, "Infinite Jump Matrix: STANDBY", function() end, "boot")
+	local ijBtn, ijLbl = makeButton(playerPage, "Infinite Jump Matrix: STANDBY", function() end, "boot", 44)
 	if ijBtn then
-		ijBtn.Size = UDim2.new(1, 0, 0, 44)
 		ijBtn.MouseButton1Click:Connect(function()
 			runOnce("inf_jump_toggle", 0.25, function()
 				HubState.infJumpActive = not HubState.infJumpActive
@@ -1985,8 +2230,7 @@ do
 				local b = makeButton(listContainer, "Teleport to: " .. p.DisplayName .. " (@" .. p.Name .. ")", function()
 					local tHrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
 					if tHrp then teleport(tHrp.CFrame) end
-				end, "burger")
-				if b then b.Size = UDim2.new(1, 0, 0, 42) end
+				end, "burger", 42)
 			end
 		end
 	end
@@ -2788,7 +3032,7 @@ do
 				HubState.pendingBoxCategory = cat
 				if confirmLbl then confirmLbl.Text = "Warning: " .. cat .. " boxes will open now. Continue?" end
 				if confirmBox then confirmBox.Visible = true end
-			end, "bun")
+			end, "bun", 42)
 		end
 	end
 
@@ -2850,21 +3094,49 @@ makeButton(serverPage, "Rejoin Same Server Instance", function()
 	TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, player)
 end, "server")
 
--- SMALLER REOPEN BUTTON
+-- TOP REOPEN BUTTON (SCALABLE VIA SETTINGS)
+local BASE_REOPEN_W, BASE_REOPEN_H = 138, 42
 do
-	local openBtn = makeReadableButton(gui, { Name = "WinterHubReopenBtn", Size = UDim2.new(0, 138, 0, 42), Position = UDim2.new(0.5, -69, 0, 10), BackgroundTransparency = 1, ClipsDescendants = false, Text = "WinterHub", FontFace = CUSTOM_FONT_BOLD, TextSize = 13, Visible = false, ZIndex = 60 }, COLORS.TextOutlineBright, 1.2)
+	local openBtn = makeReadableButton(gui, {
+		Name = "WinterHubReopenBtn",
+		Size = UDim2.new(0, BASE_REOPEN_W, 0, BASE_REOPEN_H),
+		Position = UDim2.new(0.5, -69, 0, 10),
+		BackgroundTransparency = 1,
+		ClipsDescendants = false,
+		Text = "WinterHub",
+		FontFace = CUSTOM_FONT_BOLD,
+		TextSize = 13,
+		Visible = false,
+		ZIndex = 60
+	}, COLORS.TextOutlineBright, 1.2)
 	HubState.openButton = openBtn
+
+	HubState.refreshReopenSize = function()
+		if not openBtn then return end
+		local s = ConfigState.reopenScale or 1.0
+		local w = math.round(BASE_REOPEN_W * s)
+		local h = math.round(BASE_REOPEN_H * s)
+		openBtn.Size = UDim2.new(0, w, 0, h)
+		openBtn.Position = UDim2.new(0.5, -math.round(w / 2), 0, 10)
+		openBtn.TextSize = math.clamp(math.round(13 * s), 10, 18)
+	end
+
 	if openBtn then
 		attachIceDecalBackdrop(openBtn, 59, 6, 4, 6)
 		makeDraggable(openBtn, openBtn)
+		HubState.refreshReopenSize()
 		HubState.setToggleButtonVisible = function(v)
+			HubState.refreshReopenSize()
 			openBtn.Visible = v
 		end
 		openBtn.MouseEnter:Connect(function()
-			TweenService:Create(openBtn, TweenInfo.new(0.2, Enum.EasingStyle.Back), { Size = UDim2.new(0, 144, 0, 44) }):Play()
+			local s = ConfigState.reopenScale or 1.0
+			local w = math.round(BASE_REOPEN_W * s * 1.05)
+			local h = math.round(BASE_REOPEN_H * s * 1.05)
+			TweenService:Create(openBtn, TweenInfo.new(0.2, Enum.EasingStyle.Back), { Size = UDim2.new(0, w, 0, h) }):Play()
 		end)
 		openBtn.MouseLeave:Connect(function()
-			TweenService:Create(openBtn, TweenInfo.new(0.18), { Size = UDim2.new(0, 138, 0, 42) }):Play()
+			HubState.refreshReopenSize()
 		end)
 		openBtn.MouseButton1Click:Connect(function()
 			runOnce("reopen_hub", 0.25, function()
@@ -2881,6 +3153,73 @@ do
 	end
 end
 
+-- SETTINGS TAB: ELEMENT/TEXT SIZE, MAIN UI SIZE, TOP REOPEN BUTTON SIZE + CONFIG SAVE
+do
+	local cfgStatus = makeReadableLabel(settingsPage, {
+		Size = UDim2.new(1, 0, 0, 34),
+		BackgroundColor3 = COLORS.InnerCard,
+		BackgroundTransparency = 0.42,
+		Text = hasFileApi() and ("Config File: " .. CONFIG_FILE_NAME) or "Config Storage: Session + Player Attribute",
+		FontFace = CUSTOM_FONT_BOLD,
+		TextSize = 11,
+		TextWrapped = true,
+		ZIndex = 15
+	}, COLORS.TextOutlineBright, 1.1)
+	if cfgStatus then safeNew("UICorner", { CornerRadius = UDim.new(0, 10) }, cfgStatus) end
+
+	local elemSlider = makeSlider(settingsPage, "Buttons, Tabs & Text Size", 0.75, 1.35, ConfigState.elementScale, function(val)
+		ConfigState.elementScale = val
+		if HubState.applyElementSizing then HubState.applyElementSizing() end
+		maybeAutoSave()
+	end, "boot", 2)
+
+	local uiSlider = makeSlider(settingsPage, "Main UI Scale", 0.75, 1.35, ConfigState.uiScale, function(val)
+		ConfigState.uiScale = val
+		refreshScale()
+		if uiScale and main and main.Visible then
+			uiScale.Scale = refreshScale() or val
+		end
+		maybeAutoSave()
+	end, "shield", 2)
+
+	local reopenSlider = makeSlider(settingsPage, "Top Reopen Button Size", 0.65, 1.35, ConfigState.reopenScale, function(val)
+		ConfigState.reopenScale = val
+		if HubState.refreshReopenSize then HubState.refreshReopenSize() end
+		maybeAutoSave()
+	end, "server", 2)
+
+	makeToggle(settingsPage, "Auto-Save Config on Change", ConfigState.autoSave, function(state)
+		ConfigState.autoSave = state
+		if state then saveConfig(true) end
+		sendNotification("Auto-Save", state and "Changes save automatically." or "Manual save mode active.")
+	end, "shield")
+
+	makeButton(settingsPage, "Save Config Now", function()
+		saveConfig(false)
+	end, "money", 42)
+
+	makeButton(settingsPage, "Reset Sizes to Default", function()
+		ConfigState.uiScale = DEFAULT_CONFIG.uiScale
+		ConfigState.elementScale = DEFAULT_CONFIG.elementScale
+		ConfigState.reopenScale = DEFAULT_CONFIG.reopenScale
+		if elemSlider then elemSlider.setValue(ConfigState.elementScale) end
+		if uiSlider then uiSlider.setValue(ConfigState.uiScale) end
+		if reopenSlider then reopenSlider.setValue(ConfigState.reopenScale) end
+		if HubState.applyElementSizing then HubState.applyElementSizing() end
+		refreshScale()
+		if HubState.refreshReopenSize then HubState.refreshReopenSize() end
+		saveConfig(true)
+		sendNotification("Settings Reset", "Restored default UI, text & button sizes.")
+	end, "burger", 42)
+end
+
+if HubState.applyElementSizing then
+	HubState.applyElementSizing()
+end
+if HubState.refreshReopenSize then
+	HubState.refreshReopenSize()
+end
+
 task.spawn(function()
 	if not player.Character then
 		player.CharacterAdded:Wait()
@@ -2891,6 +3230,6 @@ task.spawn(function()
 	elseif HubState.revealMainHub then
 		HubState.revealMainHub()
 	end
-	sendNotification("WinterHub V18", "Balanced UI, fitted text & smaller button loaded.")
-	print("[WinterHub V18] Loaded cleanly.")
+	sendNotification("WinterHub V19", "Settings tab & config saving ready.")
+	print("[WinterHub V19] Loaded cleanly.")
 end)

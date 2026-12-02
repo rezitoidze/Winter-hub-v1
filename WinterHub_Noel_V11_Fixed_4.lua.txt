@@ -1,4 +1,4 @@
--- WINTERHUB: COOK BURGERS NOEL V26.1 (COMPACT V16 PROPORTIONS + FULL V26 FEATURES, NO CRAMMING)
+-- WINTERHUB: COOK BURGERS NOEL V26.2 (FIXED TABS, CLEAN SETTINGS ROWS, FULL V26 FEATURES)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -613,8 +613,8 @@ if not gui and fallbackParent then
 	}, fallbackParent)
 end
 
--- Compact V16-style window dimensions so buttons never cram or clip
-local BASE_W, BASE_H = 620, 380
+-- Fitted height so all 14 tabs and Settings rows fit cleanly without squeezing
+local BASE_W, BASE_H = 630, 420
 local main = safeNew("Frame", {
 	Name = "MainHub",
 	Size = UDim2.new(0, BASE_W, 0, BASE_H),
@@ -661,9 +661,9 @@ local innerGlass = safeNew("Frame", {
 
 attachSnowAnimation(innerGlass, 20, 14, 12)
 
--- Left Sidebar (compact width matching V16 proportions)
+-- Left Sidebar
 local sidebar = safeNew("Frame", {
-	Size = UDim2.new(0, 166, 1, 0),
+	Size = UDim2.new(0, 168, 1, 0),
 	Position = UDim2.new(0, 0, 0, 0),
 	BackgroundColor3 = COLORS.SidebarBg,
 	BackgroundTransparency = 0.24,
@@ -675,14 +675,14 @@ safeNew("UIStroke", { Thickness = 1.25, Color = COLORS.GlassBorder, Transparency
 
 do
 	local profileCard = safeNew("Frame", {
-		Size = UDim2.new(1, -12, 0, 68),
+		Size = UDim2.new(1, -12, 0, 62),
 		Position = UDim2.new(0, 6, 0, 6),
 		BackgroundTransparency = 1,
 		ZIndex = 14
 	}, sidebar)
 
 	local pAvatar = safeNew("ImageLabel", {
-		Size = UDim2.new(0, 42, 0, 42),
+		Size = UDim2.new(0, 40, 0, 40),
 		Position = UDim2.new(0, 2, 0, 4),
 		BackgroundColor3 = Color3.fromRGB(24, 34, 48),
 		ZIndex = 15
@@ -694,24 +694,24 @@ do
 	end
 
 	makeReadableLabel(profileCard, {
-		Size = UDim2.new(1, -50, 0, 17),
-		Position = UDim2.new(0, 48, 0, 3),
+		Size = UDim2.new(1, -48, 0, 16),
+		Position = UDim2.new(0, 46, 0, 3),
 		BackgroundTransparency = 1,
 		Text = player.DisplayName,
 		FontFace = CUSTOM_FONT_BOLD,
-		TextSize = 12.5,
+		TextSize = 12,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 15
 	}, COLORS.TextOutlineBright, 1.0)
 
 	makeReadableLabel(profileCard, {
-		Size = UDim2.new(1, -50, 0, 14),
-		Position = UDim2.new(0, 48, 0, 20),
+		Size = UDim2.new(1, -48, 0, 14),
+		Position = UDim2.new(0, 46, 0, 19),
 		BackgroundTransparency = 1,
 		Text = "@" .. player.Name,
 		FontFace = CUSTOM_FONT,
-		TextSize = 10,
+		TextSize = 9.5,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 15
@@ -719,7 +719,7 @@ do
 
 	local dot = safeNew("Frame", {
 		Size = UDim2.new(0, 7, 0, 7),
-		Position = UDim2.new(0, 48, 0, 41),
+		Position = UDim2.new(0, 46, 0, 39),
 		BackgroundColor3 = COLORS.StatusGreen,
 		BorderSizePixel = 0,
 		ZIndex = 16
@@ -727,12 +727,12 @@ do
 	if dot then safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, dot) end
 
 	local pTimer = makeReadableLabel(profileCard, {
-		Size = UDim2.new(1, -58, 0, 15),
-		Position = UDim2.new(0, 58, 0, 37),
+		Size = UDim2.new(1, -56, 0, 14),
+		Position = UDim2.new(0, 56, 0, 35),
 		BackgroundTransparency = 1,
 		Text = "Active: 00h 00m 00s",
 		FontFace = CUSTOM_FONT_BOLD,
-		TextSize = 10,
+		TextSize = 9.5,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		ZIndex = 15
 	}, COLORS.TextOutlineCyan, 0.9)
@@ -747,9 +747,10 @@ do
 	end
 end
 
+-- Positioned cleanly below profileCard so top tabs are never clipped
 local tabHolder = safeNew("ScrollingFrame", {
-	Size = UDim2.new(1, 0, 1, -78),
-	Position = UDim2.new(0, 0, 0, 76),
+	Size = UDim2.new(1, 0, 1, -72),
+	Position = UDim2.new(0, 0, 0, 70),
 	BackgroundTransparency = 1,
 	ScrollBarThickness = 2,
 	ScrollBarImageColor3 = COLORS.GlowAccent,
@@ -758,12 +759,13 @@ local tabHolder = safeNew("ScrollingFrame", {
 	ZIndex = 14
 }, sidebar)
 safeNew("UIListLayout", {
-	Padding = UDim.new(0, 5),
-	HorizontalAlignment = Enum.HorizontalAlignment.Center
+	Padding = UDim.new(0, 3.5),
+	HorizontalAlignment = Enum.HorizontalAlignment.Center,
+	SortOrder = Enum.SortOrder.LayoutOrder
 }, tabHolder)
 safeNew("UIPadding", {
-	PaddingTop = UDim.new(0, 3),
-	PaddingBottom = UDim.new(0, 8),
+	PaddingTop = UDim.new(0, 2),
+	PaddingBottom = UDim.new(0, 6),
 	PaddingLeft = UDim.new(0, 8),
 	PaddingRight = UDim.new(0, 8)
 }, tabHolder)
@@ -771,8 +773,8 @@ safeNew("UIPadding", {
 -- Right Panel Container
 local rightPanel = safeNew("Frame", {
 	Name = "RightContentPanel",
-	Size = UDim2.new(1, -174, 1, 0),
-	Position = UDim2.new(0, 174, 0, 0),
+	Size = UDim2.new(1, -176, 1, 0),
+	Position = UDim2.new(0, 176, 0, 0),
 	BackgroundColor3 = COLORS.SidebarBg,
 	BackgroundTransparency = 0.24,
 	BorderSizePixel = 0,
@@ -782,13 +784,13 @@ safeNew("UICorner", { CornerRadius = UDim.new(0, 14) }, rightPanel)
 safeNew("UIStroke", { Thickness = 1.25, Color = COLORS.GlassBorder, Transparency = 0.22 }, rightPanel)
 
 local header = safeNew("Frame", {
-	Size = UDim2.new(1, -16, 0, 40),
+	Size = UDim2.new(1, -16, 0, 38),
 	Position = UDim2.new(0, 8, 0, 6),
 	BackgroundTransparency = 1,
 	ZIndex = 14
 }, rightPanel)
 
-local headerBadge = buildSnowflakeOrbIcon(header, 24, UDim2.new(0, 14, 0.5, 0), 15)
+local headerBadge = buildSnowflakeOrbIcon(header, 22, UDim2.new(0, 14, 0.5, 0), 15)
 if headerBadge then
 	task.spawn(function()
 		while gui and gui.Parent and task.wait(0.04) do
@@ -799,12 +801,12 @@ end
 
 local title = makeReadableLabel(header, {
 	Size = UDim2.new(1, -104, 1, 0),
-	Position = UDim2.new(0, 32, 0, 0),
+	Position = UDim2.new(0, 30, 0, 0),
 	BackgroundTransparency = 1,
 	Text = "Automation",
 	TextXAlignment = Enum.TextXAlignment.Left,
 	FontFace = CUSTOM_FONT_BOLD,
-	TextSize = 20,
+	TextSize = 19,
 	ZIndex = 15
 }, COLORS.TextOutlineBright, 1.15)
 
@@ -864,8 +866,8 @@ do
 end
 
 local pagesContainer = safeNew("Frame", {
-	Size = UDim2.new(1, -16, 1, -50),
-	Position = UDim2.new(0, 8, 0, 46),
+	Size = UDim2.new(1, -16, 1, -48),
+	Position = UDim2.new(0, 8, 0, 44),
 	BackgroundTransparency = 1,
 	ZIndex = 13
 }, rightPanel)
@@ -894,8 +896,8 @@ local function createPage(isGrid)
 	if not page then return nil end
 
 	safeNew("UIPadding", {
-		PaddingTop = UDim.new(0, 4),
-		PaddingBottom = UDim.new(0, 10),
+		PaddingTop = UDim.new(0, 3),
+		PaddingBottom = UDim.new(0, 8),
 		PaddingLeft = UDim.new(0, 4),
 		PaddingRight = UDim.new(0, 6)
 	}, page)
@@ -909,16 +911,19 @@ local function createPage(isGrid)
 		}, page)
 	else
 		layout = safeNew("UIListLayout", {
-			Padding = UDim.new(0, 7),
+			Padding = UDim.new(0, 6),
 			SortOrder = Enum.SortOrder.LayoutOrder
 		}, page)
 	end
 	return page, layout, isGrid
 end
 
+local tabOrderCounter = 0
 local function makeTab(label, targetPage)
+	tabOrderCounter += 1
 	local b = safeNew("TextButton", {
-		Size = UDim2.new(1, 0, 0, 32),
+		LayoutOrder = tabOrderCounter,
+		Size = UDim2.new(1, 0, 0, 26),
 		BackgroundColor3 = COLORS.RowBg,
 		BackgroundTransparency = 0.25,
 		Text = "",
@@ -927,21 +932,21 @@ local function makeTab(label, targetPage)
 	}, tabHolder)
 	if not b then return nil end
 
-	safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, b)
+	safeNew("UICorner", { CornerRadius = UDim.new(0, 6) }, b)
 	local bStroke = safeNew("UIStroke", { Thickness = 0.9, Color = COLORS.GlassBorder, Transparency = 0.45 }, b)
-	local tabSheen = addFrostSheen(b, 7, 15)
-	local flakeIcon = buildSnowflakeOrbIcon(b, 18, UDim2.new(0, 14, 0.5, 0), 16)
+	local tabSheen = addFrostSheen(b, 6, 15)
+	local flakeIcon = buildSnowflakeOrbIcon(b, 15, UDim2.new(0, 12, 0.5, 0), 16)
 
 	local bText = makeReadableLabel(b, {
 		Name = "TabLabel",
-		Size = UDim2.new(1, -32, 1, 0),
-		Position = UDim2.new(0, 28, 0, 0),
+		Size = UDim2.new(1, -28, 1, 0),
+		Position = UDim2.new(0, 24, 0, 0),
 		BackgroundTransparency = 1,
 		Text = label,
-		TextSize = 12,
+		TextSize = 11,
 		FontFace = CUSTOM_FONT_BOLD,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextWrapped = true,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 16
 	}, COLORS.TextOutlineCyan, 0.95)
 
@@ -951,9 +956,9 @@ local function makeTab(label, targetPage)
 		button = b,
 		label = bText,
 		icon = flakeIcon,
-		baseHeight = 32,
-		baseTextSize = 12,
-		baseIconSize = 18
+		baseHeight = 26,
+		baseTextSize = 11,
+		baseIconSize = 15
 	})
 
 	b.MouseEnter:Connect(function()
@@ -1056,7 +1061,7 @@ if autoFarmTab then
 end
 
 local function makeButton(parent, text, callback, customStyle, fixedHeight, isSettingsRow)
-	local baseH = fixedHeight or (isSettingsRow and 50 or 46)
+	local baseH = fixedHeight or (isSettingsRow and 46 or 46)
 	local button = safeNew("TextButton", {
 		Size = UDim2.new(1, 0, 0, baseH),
 		BackgroundColor3 = COLORS.RowBg,
@@ -1074,15 +1079,15 @@ local function makeButton(parent, text, callback, customStyle, fixedHeight, isSe
 
 	local btnLabel = makeReadableLabel(button, {
 		Name = "ButtonLabel",
-		Size = UDim2.new(1, -40, 1, -4),
-		Position = UDim2.new(0, 35, 0, 2),
+		Size = UDim2.new(1, -40, 1, 0),
+		Position = UDim2.new(0, 35, 0, 0),
 		BackgroundTransparency = 1,
 		Text = text,
-		TextSize = isSettingsRow and 12 or 11,
+		TextSize = isSettingsRow and 12 or 10.5,
 		FontFace = CUSTOM_FONT_BOLD,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Center,
-		TextWrapped = true,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 16
 	}, COLORS.TextOutlineCyan, 1.0)
 
@@ -1092,7 +1097,7 @@ local function makeButton(parent, text, callback, customStyle, fixedHeight, isSe
 		badge = leftBadge,
 		fixedHeight = fixedHeight or (isSettingsRow and baseH or nil),
 		baseHeight = baseH,
-		baseTextSize = isSettingsRow and 12 or 11,
+		baseTextSize = isSettingsRow and 12 or 10.5,
 		baseBadgeSize = 22,
 		isSettingsRow = isSettingsRow
 	}
@@ -1135,15 +1140,15 @@ local function makeToggle(parent, text, default, callback, customStyle)
 	local badge = buildCookBurgersBadge(toggleFrame, customStyle or inferCookBurgersStyle(text), 16)
 
 	local label = makeReadableLabel(toggleFrame, {
-		Size = UDim2.new(1, -92, 1, -4),
-		Position = UDim2.new(0, 35, 0, 2),
+		Size = UDim2.new(1, -90, 1, 0),
+		Position = UDim2.new(0, 35, 0, 0),
 		BackgroundTransparency = 1,
 		Text = text,
 		FontFace = CUSTOM_FONT_BOLD,
-		TextSize = 11,
+		TextSize = 10.5,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Center,
-		TextWrapped = true,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 16
 	}, COLORS.TextOutlineCyan, 1.0)
 
@@ -1164,7 +1169,7 @@ local function makeToggle(parent, text, default, callback, customStyle)
 		label = label,
 		badge = badge,
 		baseHeight = 46,
-		baseTextSize = 11,
+		baseTextSize = 10.5,
 		baseBadgeSize = 22
 	})
 
@@ -1227,7 +1232,7 @@ local function makeSlider(parent, text, min, max, default, callback, customStyle
 		TextSize = isSettingsRow and 12 or 11.5,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Center,
-		TextWrapped = true,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 16
 	}, COLORS.TextOutlineCyan, 1.0)
 
@@ -1342,8 +1347,8 @@ end
 
 HubState.applyElementSizing = function()
 	local es = ConfigState.elementScale or 1.0
-	local textSz = math.clamp(math.round(11 * es), 10, 15)
-	local tabSz = math.clamp(math.round(12 * es), 10, 15)
+	local textSz = math.clamp(math.round(10.5 * es), 9.5, 14)
+	local tabSz = math.clamp(math.round(11 * es), 9.5, 14)
 
 	for _, item in ipairs(ElementRegistry.tabs) do
 		if item.button then
@@ -2871,7 +2876,7 @@ do
 
 	makeButton(settingsPage, "Config File: WinterHub_CookBurgers_Config.json", function()
 		sendNotification("Config", "Profile: WinterHub_CookBurgers_Config.json")
-	end, "sliders", 50, true)
+	end, "sliders", 46, true)
 
 	local s2 = makeSlider(settingsPage, "Buttons, Tabs & Text Size", 0.7, 1.25, ConfigState.elementScale, function(val)
 		ConfigState.elementScale = val
@@ -2896,7 +2901,7 @@ do
 		if s2 then s2.setValue(1.0) end
 		if s3 then s3.setValue(1.0) end
 		sendNotification("Settings", "Sizing reset to defaults.")
-	end, "ring", 50, true)
+	end, "ring", 46, true)
 end
 
 if HubState.applyElementSizing then HubState.applyElementSizing() end
@@ -2912,6 +2917,6 @@ task.spawn(function()
 	elseif HubState.revealMainHub then
 		HubState.revealMainHub()
 	end
-	sendNotification("WinterHub V26.1", "Compact V16 sizing with V26 features loaded.")
-	print("[WinterHub V26.1] Loaded cleanly.")
+	sendNotification("WinterHub V26.2", "Tabs and UI spacing fixed.")
+	print("[WinterHub V26.2] Loaded cleanly.")
 end)

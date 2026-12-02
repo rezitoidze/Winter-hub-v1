@@ -1,4 +1,4 @@
--- WINTERHUB: COOK BURGERS NOEL V26 (LARGE FITTED WINTER UI, FULL FUNCTIONALITY PRESERVED)
+-- WINTERHUB: COOK BURGERS NOEL V25 (COMPACT BOXES & PROPORTIONS MATCHING SCREENSHOT)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -185,7 +185,7 @@ local function styleReadableText(textObj, outlineColor, thickness)
 			st.Parent = textObj
 		end
 		st.Color = outlineColor or COLORS.TextOutlineCyan
-		st.Thickness = math.max(0.9, thickness or 1.05)
+		st.Thickness = math.max(0.85, thickness or 0.95)
 		st.Transparency = 0
 		st.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
 	end)
@@ -351,7 +351,7 @@ local function buildSnowflakeOrbIcon(parent, sizePx, posUDim2, zIdx)
 		})
 	}, orb)
 	safeNew("UIStroke", {
-		Thickness = 0.8,
+		Thickness = 0.75,
 		Color = Color3.fromRGB(24, 120, 185)
 	}, orb)
 
@@ -405,7 +405,7 @@ local function buildCookBurgersBadge(parent, style, zIdx)
 	local z = zIdx or 16
 	local badge = safeNew("Frame", {
 		Name = "CookBurgersBadge",
-		Size = UDim2.new(0, 22, 0, 22),
+		Size = UDim2.new(0, 18, 0, 18),
 		Position = UDim2.new(0, 10, 0.5, 0),
 		AnchorPoint = Vector2.new(0, 0.5),
 		BackgroundColor3 = Color3.fromRGB(36, 134, 218),
@@ -414,7 +414,7 @@ local function buildCookBurgersBadge(parent, style, zIdx)
 	}, parent)
 	if not badge then return nil end
 	safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, badge)
-	safeNew("UIStroke", { Thickness = 1.0, Color = COLORS.GlassBorder }, badge)
+	safeNew("UIStroke", { Thickness = 0.85, Color = COLORS.GlassBorder }, badge)
 
 	local function part(wScale, hScale, xScale, yScale, color, corner, rot)
 		local f = safeNew("Frame", {
@@ -598,7 +598,7 @@ end
 
 local primaryParent, fallbackParent = getGuiParent()
 local gui = safeNew("ScreenGui", {
-	Name = "WinterHubV26",
+	Name = "WinterHubV25",
 	ResetOnSpawn = false,
 	DisplayOrder = 999,
 	IgnoreGuiInset = true
@@ -606,14 +606,13 @@ local gui = safeNew("ScreenGui", {
 
 if not gui and fallbackParent then
 	gui = safeNew("ScreenGui", {
-		Name = "WinterHubV26",
+		Name = "WinterHubV25",
 		ResetOnSpawn = false,
 		DisplayOrder = 999,
 		IgnoreGuiInset = true
 	}, fallbackParent)
 end
 
--- TOP "Menu" TITLE ABOVE MAIN WINDOW (LIKE SCREENSHOT)
 local topMenuTitle = makeReadableLabel(gui, {
 	Name = "TopMenuTitle",
 	Size = UDim2.new(0, 180, 0, 34),
@@ -622,12 +621,12 @@ local topMenuTitle = makeReadableLabel(gui, {
 	BackgroundTransparency = 1,
 	Text = "Menu",
 	FontFace = CUSTOM_FONT_BOLD,
-	TextSize = 32,
+	TextSize = 26,
 	Visible = false,
 	ZIndex = 20
 }, COLORS.TextOutlineBright, 1.4)
 
-local BASE_W, BASE_H = 1380, 600
+local BASE_W, BASE_H = 760, 445
 local main = safeNew("Frame", {
 	Name = "MainHub",
 	Size = UDim2.new(0, BASE_W, 0, BASE_H),
@@ -645,11 +644,11 @@ local function refreshScale()
 	if not uiScale then return ConfigState.uiScale end
 	local vp = camera and camera.ViewportSize or Vector2.new(1280, 720)
 	local isMobile = vp.X < 780 or vp.Y < 500 or (UIS.TouchEnabled and not UIS.KeyboardEnabled)
-	local padX = isMobile and 16 or 28
-	local padY = isMobile and 28 or 38
+	local padX = isMobile and 18 or 36
+	local padY = isMobile and 42 or 54
 	local fitW = (vp.X - padX) / BASE_W
 	local fitH = (vp.Y - padY) / BASE_H
-	local maxScale = ConfigState.uiScale
+	local maxScale = isMobile and math.min(ConfigState.uiScale, 1.02) or ConfigState.uiScale
 	local computed = math.clamp(math.min(fitW, fitH, maxScale), 0.35, 1.6)
 	uiScale.Scale = computed
 	return computed
@@ -659,7 +658,6 @@ if camera then
 	camera:GetPropertyChangedSignal("ViewportSize"):Connect(refreshScale)
 end
 
--- Snowy / icicle frame backdrop around main window
 local hubDecal = attachIceDecalBackdrop(main, 10, 26, 22, 24)
 if hubDecal then
 	hubDecal.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -670,8 +668,8 @@ makeDraggable(main, main)
 
 local innerGlass = safeNew("Frame", {
 	Name = "InnerIceGlassArea",
-	Size = UDim2.new(1, -52, 1, -88),
-	Position = UDim2.new(0, 26, 0, 46),
+	Size = UDim2.new(1, -52, 1, -82),
+	Position = UDim2.new(0, 26, 0, 44),
 	BackgroundTransparency = 1,
 	ClipsDescendants = true,
 	ZIndex = 12
@@ -679,9 +677,9 @@ local innerGlass = safeNew("Frame", {
 
 attachSnowAnimation(innerGlass, 22, 14, 12)
 
--- LEFT SIDEBAR (Tall rounded frosted blue column matching screenshot)
+-- LEFT SIDEBAR
 local sidebar = safeNew("Frame", {
-	Size = UDim2.new(0, 310, 1, -4),
+	Size = UDim2.new(0, 168, 1, -4),
 	Position = UDim2.new(0, 0, 0, 2),
 	BackgroundColor3 = COLORS.SidebarBg,
 	BackgroundTransparency = 0.24,
@@ -689,56 +687,55 @@ local sidebar = safeNew("Frame", {
 	ZIndex = 13
 }, innerGlass)
 safeNew("UICorner", { CornerRadius = UDim.new(0, 14) }, sidebar)
-safeNew("UIStroke", { Thickness = 1.25, Color = COLORS.GlassBorder, Transparency = 0.22 }, sidebar)
+safeNew("UIStroke", { Thickness = 1.2, Color = COLORS.GlassBorder, Transparency = 0.22 }, sidebar)
 
--- Profile header inside top of sidebar
 do
 	local profileCard = safeNew("Frame", {
-		Size = UDim2.new(1, -16, 0, 76),
-		Position = UDim2.new(0, 8, 0, 8),
+		Size = UDim2.new(1, -12, 0, 52),
+		Position = UDim2.new(0, 6, 0, 6),
 		BackgroundTransparency = 1,
 		ZIndex = 14
 	}, sidebar)
 
 	local pAvatar = safeNew("ImageLabel", {
-		Size = UDim2.new(0, 54, 0, 54),
+		Size = UDim2.new(0, 36, 0, 36),
 		Position = UDim2.new(0, 2, 0, 2),
 		BackgroundColor3 = Color3.fromRGB(24, 34, 48),
 		ZIndex = 15
 	}, profileCard)
 	if pAvatar then
 		safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, pAvatar)
-		safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 1.2, Transparency = 0.1 }, pAvatar)
+		safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 1.15, Transparency = 0.1 }, pAvatar)
 		pcall(function() pAvatar.Image = "rbxthumb://type=AvatarHeadShot&id=" .. player.UserId .. "&w=150&h=150" end)
 	end
 
 	makeReadableLabel(profileCard, {
-		Size = UDim2.new(1, -66, 0, 20),
-		Position = UDim2.new(0, 64, 0, 2),
+		Size = UDim2.new(1, -44, 0, 14),
+		Position = UDim2.new(0, 43, 0, 2),
 		BackgroundTransparency = 1,
 		Text = player.DisplayName,
 		FontFace = CUSTOM_FONT_BOLD,
-		TextSize = 16,
+		TextSize = 11.5,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 15
-	}, COLORS.TextOutlineBright, 1.05)
+	}, COLORS.TextOutlineBright, 1.0)
 
 	makeReadableLabel(profileCard, {
-		Size = UDim2.new(1, -66, 0, 17),
-		Position = UDim2.new(0, 64, 0, 24),
+		Size = UDim2.new(1, -44, 0, 12),
+		Position = UDim2.new(0, 43, 0, 16),
 		BackgroundTransparency = 1,
 		Text = "@" .. player.Name,
 		FontFace = CUSTOM_FONT,
-		TextSize = 12.5,
+		TextSize = 9,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 15
-	}, COLORS.TextOutlineCyan, 0.9)
+	}, COLORS.TextOutlineCyan, 0.85)
 
 	local dot = safeNew("Frame", {
-		Size = UDim2.new(0, 8, 0, 8),
-		Position = UDim2.new(0, 64, 0, 51),
+		Size = UDim2.new(0, 6, 0, 6),
+		Position = UDim2.new(0, 43, 0, 34),
 		BackgroundColor3 = COLORS.StatusGreen,
 		BorderSizePixel = 0,
 		ZIndex = 16
@@ -746,15 +743,15 @@ do
 	if dot then safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, dot) end
 
 	local pTimer = makeReadableLabel(profileCard, {
-		Size = UDim2.new(1, -76, 0, 17),
-		Position = UDim2.new(0, 76, 0, 47),
+		Size = UDim2.new(1, -52, 0, 12),
+		Position = UDim2.new(0, 52, 0, 30),
 		BackgroundTransparency = 1,
 		Text = "Active: 00h 00m 00s",
 		FontFace = CUSTOM_FONT_BOLD,
-		TextSize = 12.5,
+		TextSize = 9,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		ZIndex = 15
-	}, COLORS.TextOutlineCyan, 0.9)
+	}, COLORS.TextOutlineCyan, 0.85)
 
 	if pTimer then
 		task.spawn(function()
@@ -767,8 +764,8 @@ do
 end
 
 local tabHolder = safeNew("ScrollingFrame", {
-	Size = UDim2.new(1, 0, 1, -92),
-	Position = UDim2.new(0, 0, 0, 88),
+	Size = UDim2.new(1, 0, 1, -60),
+	Position = UDim2.new(0, 0, 0, 58),
 	BackgroundTransparency = 1,
 	ScrollBarThickness = 2,
 	ScrollBarImageColor3 = COLORS.GlowAccent,
@@ -777,38 +774,37 @@ local tabHolder = safeNew("ScrollingFrame", {
 	ZIndex = 14
 }, sidebar)
 safeNew("UIListLayout", {
-	Padding = UDim.new(0, 7),
+	Padding = UDim.new(0, 3),
 	HorizontalAlignment = Enum.HorizontalAlignment.Center
 }, tabHolder)
 safeNew("UIPadding", {
-	PaddingTop = UDim.new(0, 4),
-	PaddingBottom = UDim.new(0, 8),
-	PaddingLeft = UDim.new(0, 10),
-	PaddingRight = UDim.new(0, 10)
+	PaddingTop = UDim.new(0, 2),
+	PaddingBottom = UDim.new(0, 6),
+	PaddingLeft = UDim.new(0, 8),
+	PaddingRight = UDim.new(0, 8)
 }, tabHolder)
 
--- RIGHT PANEL CONTAINER (Large rounded frosted-blue box like screenshot)
+-- RIGHT PANEL CONTAINER
 local rightPanel = safeNew("Frame", {
 	Name = "RightContentPanel",
-	Size = UDim2.new(1, -322, 1, -4),
-	Position = UDim2.new(0, 322, 0, 2),
+	Size = UDim2.new(1, -176, 1, -4),
+	Position = UDim2.new(0, 176, 0, 2),
 	BackgroundColor3 = COLORS.SidebarBg,
 	BackgroundTransparency = 0.24,
 	BorderSizePixel = 0,
 	ZIndex = 13
 }, innerGlass)
 safeNew("UICorner", { CornerRadius = UDim.new(0, 14) }, rightPanel)
-safeNew("UIStroke", { Thickness = 1.25, Color = COLORS.GlassBorder, Transparency = 0.22 }, rightPanel)
+safeNew("UIStroke", { Thickness = 1.2, Color = COLORS.GlassBorder, Transparency = 0.22 }, rightPanel)
 
--- Top header bar inside right panel (Title on left, circular X and - buttons on right)
 local header = safeNew("Frame", {
-	Size = UDim2.new(1, -20, 0, 48),
-	Position = UDim2.new(0, 10, 0, 8),
+	Size = UDim2.new(1, -16, 0, 32),
+	Position = UDim2.new(0, 8, 0, 6),
 	BackgroundTransparency = 1,
 	ZIndex = 14
 }, rightPanel)
 
-local headerBadge = buildSnowflakeOrbIcon(header, 32, UDim2.new(0, 20, 0.5, 0), 15)
+local headerBadge = buildSnowflakeOrbIcon(header, 20, UDim2.new(0, 13, 0.5, 0), 15)
 if headerBadge then
 	task.spawn(function()
 		while gui and gui.Parent and task.wait(0.04) do
@@ -818,20 +814,20 @@ if headerBadge then
 end
 
 local title = makeReadableLabel(header, {
-	Size = UDim2.new(1, -120, 1, 0),
-	Position = UDim2.new(0, 44, 0, 0),
+	Size = UDim2.new(1, -96, 1, 0),
+	Position = UDim2.new(0, 28, 0, 0),
 	BackgroundTransparency = 1,
 	Text = "Settings",
 	TextXAlignment = Enum.TextXAlignment.Left,
 	FontFace = CUSTOM_FONT_BOLD,
-	TextSize = 28,
+	TextSize = 19,
 	ZIndex = 15
-}, COLORS.TextOutlineBright, 1.25)
+}, COLORS.TextOutlineBright, 1.2)
 
 do
 	local windowControls = safeNew("Frame", {
-		Size = UDim2.new(0, 82, 0, 38),
-		Position = UDim2.new(1, -84, 0.5, -19),
+		Size = UDim2.new(0, 60, 0, 26),
+		Position = UDim2.new(1, -62, 0.5, -13),
 		BackgroundTransparency = 1,
 		ZIndex = 25
 	}, header)
@@ -839,28 +835,28 @@ do
 		FillDirection = Enum.FillDirection.Horizontal,
 		HorizontalAlignment = Enum.HorizontalAlignment.Right,
 		VerticalAlignment = Enum.VerticalAlignment.Center,
-		Padding = UDim.new(0, 8)
+		Padding = UDim.new(0, 6)
 	}, windowControls)
 
 	local function createControlBtn(text, activeColor, callback)
 		local btn = makeReadableButton(windowControls, {
-			Size = UDim2.new(0, 34, 0, 34),
+			Size = UDim2.new(0, 25, 0, 25),
 			BackgroundColor3 = activeColor,
 			BackgroundTransparency = 0.08,
 			Text = text,
 			FontFace = CUSTOM_FONT_BOLD,
-			TextSize = 18,
+			TextSize = 12.5,
 			ZIndex = 26
-		}, COLORS.TextOutlineBright, 1.0)
+		}, COLORS.TextOutlineBright, 0.95)
 		if not btn then return end
 		safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, btn)
-		safeNew("UIStroke", { Thickness = 1.0, Color = COLORS.GlassBorder }, btn)
+		safeNew("UIStroke", { Thickness = 0.95, Color = COLORS.GlassBorder }, btn)
 
 		btn.MouseEnter:Connect(function()
-			TweenService:Create(btn, TweenInfo.new(0.18, Enum.EasingStyle.Back), { Size = UDim2.new(0, 36, 0, 36) }):Play()
+			TweenService:Create(btn, TweenInfo.new(0.18, Enum.EasingStyle.Back), { Size = UDim2.new(0, 27, 0, 27) }):Play()
 		end)
 		btn.MouseLeave:Connect(function()
-			TweenService:Create(btn, TweenInfo.new(0.18), { Size = UDim2.new(0, 34, 0, 34) }):Play()
+			TweenService:Create(btn, TweenInfo.new(0.18), { Size = UDim2.new(0, 25, 0, 25) }):Play()
 		end)
 		btn.MouseButton1Click:Connect(function()
 			runOnce("ctrl_" .. text, 0.25, function()
@@ -885,8 +881,8 @@ do
 end
 
 local pagesContainer = safeNew("Frame", {
-	Size = UDim2.new(1, -20, 1, -64),
-	Position = UDim2.new(0, 10, 0, 56),
+	Size = UDim2.new(1, -18, 1, -44),
+	Position = UDim2.new(0, 9, 0, 40),
 	BackgroundTransparency = 1,
 	ZIndex = 13
 }, rightPanel)
@@ -915,22 +911,22 @@ local function createPage(isGrid)
 	if not page then return nil end
 
 	safeNew("UIPadding", {
-		PaddingTop = UDim.new(0, 4),
-		PaddingBottom = UDim.new(0, 8),
-		PaddingLeft = UDim.new(0, 4),
-		PaddingRight = UDim.new(0, 8)
+		PaddingTop = UDim.new(0, 1),
+		PaddingBottom = UDim.new(0, 4),
+		PaddingLeft = UDim.new(0, 1),
+		PaddingRight = UDim.new(0, 3)
 	}, page)
 
 	local layout = nil
 	if isGrid then
 		layout = safeNew("UIGridLayout", {
-			CellSize = UDim2.new(0.5, -6, 0, 58),
-			CellPadding = UDim2.new(0, 10, 0, 8),
+			CellSize = UDim2.new(0.5, -4, 0, 34),
+			CellPadding = UDim2.new(0, 7, 0, 4),
 			SortOrder = Enum.SortOrder.LayoutOrder
 		}, page)
 	else
 		layout = safeNew("UIListLayout", {
-			Padding = UDim.new(0, 8),
+			Padding = UDim.new(0, 4),
 			SortOrder = Enum.SortOrder.LayoutOrder
 		}, page)
 	end
@@ -939,7 +935,7 @@ end
 
 local function makeTab(label, targetPage)
 	local b = safeNew("TextButton", {
-		Size = UDim2.new(1, 0, 0, 40),
+		Size = UDim2.new(1, 0, 0, 22),
 		BackgroundColor3 = COLORS.RowBg,
 		BackgroundTransparency = 0.25,
 		Text = "",
@@ -949,22 +945,22 @@ local function makeTab(label, targetPage)
 	if not b then return nil end
 
 	safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, b)
-	local bStroke = safeNew("UIStroke", { Thickness = 0.9, Color = COLORS.GlassBorder, Transparency = 0.45 }, b)
+	local bStroke = safeNew("UIStroke", { Thickness = 0.85, Color = COLORS.GlassBorder, Transparency = 0.45 }, b)
 	local tabSheen = addFrostSheen(b, 7, 15)
-	local flakeIcon = buildSnowflakeOrbIcon(b, 22, UDim2.new(0, 18, 0.5, 0), 16)
+	local flakeIcon = buildSnowflakeOrbIcon(b, 13, UDim2.new(0, 12, 0.5, 0), 16)
 
 	local bText = makeReadableLabel(b, {
 		Name = "TabLabel",
-		Size = UDim2.new(1, -52, 1, 0),
-		Position = UDim2.new(0, 44, 0, 0),
+		Size = UDim2.new(1, -26, 1, 0),
+		Position = UDim2.new(0, 23, 0, 0),
 		BackgroundTransparency = 1,
 		Text = label,
-		TextSize = 16,
+		TextSize = 10.5,
 		FontFace = CUSTOM_FONT_BOLD,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 16
-	}, COLORS.TextOutlineCyan, 0.95)
+	}, COLORS.TextOutlineCyan, 0.9)
 
 	table.insert(HubState.pages, targetPage)
 	table.insert(HubState.tabs, b)
@@ -972,9 +968,9 @@ local function makeTab(label, targetPage)
 		button = b,
 		label = bText,
 		icon = flakeIcon,
-		baseHeight = 40,
-		baseTextSize = 16,
-		baseIconSize = 22
+		baseHeight = 22,
+		baseTextSize = 10.5,
+		baseIconSize = 13
 	})
 
 	b.MouseEnter:Connect(function()
@@ -1006,7 +1002,7 @@ local function makeTab(label, targetPage)
 						BackgroundTransparency = 0.25
 					}):Play()
 					local lbl = t:FindFirstChild("TabLabel")
-					if lbl then styleReadableText(lbl, COLORS.TextOutlineCyan, 0.95) end
+					if lbl then styleReadableText(lbl, COLORS.TextOutlineCyan, 0.9) end
 					local stroke = t:FindFirstChildOfClass("UIStroke")
 					if stroke then stroke.Transparency = 0.45 end
 				end
@@ -1023,7 +1019,7 @@ local function makeTab(label, targetPage)
 				BackgroundColor3 = COLORS.RowActive,
 				BackgroundTransparency = 0.08
 			}):Play()
-			if bText then styleReadableText(bText, COLORS.TextOutlineBright, 1.05) end
+			if bText then styleReadableText(bText, COLORS.TextOutlineBright, 1.0) end
 			if bStroke then bStroke.Transparency = 0.15 end
 		end)
 	end)
@@ -1067,18 +1063,17 @@ makeTab("Safety Matrix", safetyPage)
 makeTab("Server", serverPage)
 local settingsTab = makeTab("Settings", settingsPage)
 
--- Default to Settings so it matches the screenshot on load
 if settingsPage then settingsPage.Visible = true end
 if title then title.Text = "Settings" end
 if settingsTab then
 	settingsTab.BackgroundColor3 = COLORS.RowActive
 	settingsTab.BackgroundTransparency = 0.08
-	if settingsTab:FindFirstChild("TabLabel") then styleReadableText(settingsTab:FindFirstChild("TabLabel"), COLORS.TextOutlineBright, 1.05) end
+	if settingsTab:FindFirstChild("TabLabel") then styleReadableText(settingsTab:FindFirstChild("TabLabel"), COLORS.TextOutlineBright, 1.0) end
 	if settingsTab:FindFirstChildOfClass("UIStroke") then settingsTab:FindFirstChildOfClass("UIStroke").Transparency = 0.15 end
 end
 
 local function makeButton(parent, text, callback, customStyle, fixedHeight, isSettingsRow)
-	local baseH = fixedHeight or (isSettingsRow and 64 or 58)
+	local baseH = fixedHeight or (isSettingsRow and 34 or 34)
 	local button = safeNew("TextButton", {
 		Size = UDim2.new(1, 0, 0, baseH),
 		BackgroundColor3 = COLORS.RowBg,
@@ -1089,24 +1084,24 @@ local function makeButton(parent, text, callback, customStyle, fixedHeight, isSe
 	}, parent)
 	if not button then return nil, nil, nil end
 
-	safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, button)
-	local bStroke = safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.9, Transparency = 0.4 }, button)
-	local btnSheen = addFrostSheen(button, 8, 15)
+	safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, button)
+	local bStroke = safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.85, Transparency = 0.4 }, button)
+	local btnSheen = addFrostSheen(button, 7, 15)
 	local leftBadge = buildCookBurgersBadge(button, customStyle or inferCookBurgersStyle(text), 16)
 
 	local btnLabel = makeReadableLabel(button, {
 		Name = "ButtonLabel",
-		Size = UDim2.new(1, -62, 1, 0),
-		Position = UDim2.new(0, 52, 0, 0),
+		Size = UDim2.new(1, -38, 1, 0),
+		Position = UDim2.new(0, 33, 0, 0),
 		BackgroundTransparency = 1,
 		Text = text,
-		TextSize = isSettingsRow and 16 or 15.5,
+		TextSize = isSettingsRow and 11 or 10.5,
 		FontFace = CUSTOM_FONT_BOLD,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Center,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 16
-	}, COLORS.TextOutlineCyan, 1.0)
+	}, COLORS.TextOutlineCyan, 0.95)
 
 	local entry = {
 		button = button,
@@ -1114,8 +1109,8 @@ local function makeButton(parent, text, callback, customStyle, fixedHeight, isSe
 		badge = leftBadge,
 		fixedHeight = fixedHeight or (isSettingsRow and baseH or nil),
 		baseHeight = baseH,
-		baseTextSize = isSettingsRow and 16 or 15.5,
-		baseBadgeSize = 28,
+		baseTextSize = isSettingsRow and 11 or 10.5,
+		baseBadgeSize = 18,
 		isSettingsRow = isSettingsRow
 	}
 	table.insert(ElementRegistry.buttons, entry)
@@ -1144,34 +1139,34 @@ end
 
 local function makeToggle(parent, text, default, callback, customStyle)
 	local toggleFrame = safeNew("Frame", {
-		Size = UDim2.new(1, 0, 0, 58),
+		Size = UDim2.new(1, 0, 0, 34),
 		BackgroundColor3 = COLORS.RowBg,
 		BackgroundTransparency = 0.22,
 		ClipsDescendants = true,
 		ZIndex = 15
 	}, parent)
 	if not toggleFrame then return nil end
-	safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, toggleFrame)
-	local tStroke = safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.9, Transparency = 0.4 }, toggleFrame)
-	local tSheen = addFrostSheen(toggleFrame, 8, 15)
+	safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, toggleFrame)
+	local tStroke = safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.85, Transparency = 0.4 }, toggleFrame)
+	local tSheen = addFrostSheen(toggleFrame, 7, 15)
 	local badge = buildCookBurgersBadge(toggleFrame, customStyle or inferCookBurgersStyle(text), 16)
 
 	local label = makeReadableLabel(toggleFrame, {
-		Size = UDim2.new(1, -124, 1, 0),
-		Position = UDim2.new(0, 52, 0, 0),
+		Size = UDim2.new(1, -82, 1, 0),
+		Position = UDim2.new(0, 33, 0, 0),
 		BackgroundTransparency = 1,
 		Text = text,
 		FontFace = CUSTOM_FONT_BOLD,
-		TextSize = 15.5,
+		TextSize = 10.5,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Center,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 16
-	}, COLORS.TextOutlineCyan, 1.0)
+	}, COLORS.TextOutlineCyan, 0.95)
 
 	local switch = safeNew("TextButton", {
-		Size = UDim2.new(0, 54, 0, 28),
-		Position = UDim2.new(1, -62, 0.5, -14),
+		Size = UDim2.new(0, 36, 0, 18),
+		Position = UDim2.new(1, -44, 0.5, -9),
 		BackgroundColor3 = default and COLORS.GlowAccent or COLORS.GlassDeep,
 		Text = "",
 		ZIndex = 16
@@ -1179,15 +1174,15 @@ local function makeToggle(parent, text, default, callback, customStyle)
 	if not switch then return toggleFrame end
 	safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, switch)
 	safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.8, Transparency = 0.35 }, switch)
-	local switchIce = buildSnowflakeOrbIcon(switch, 18, default and UDim2.new(1, -13, 0.5, 0) or UDim2.new(0, 13, 0.5, 0), 17)
+	local switchIce = buildSnowflakeOrbIcon(switch, 12, default and UDim2.new(1, -9, 0.5, 0) or UDim2.new(0, 9, 0.5, 0), 17)
 
 	table.insert(ElementRegistry.toggles, {
 		frame = toggleFrame,
 		label = label,
 		badge = badge,
-		baseHeight = 58,
-		baseTextSize = 15.5,
-		baseBadgeSize = 28
+		baseHeight = 34,
+		baseTextSize = 10.5,
+		baseBadgeSize = 18
 	})
 
 	local active = default
@@ -1205,10 +1200,10 @@ local function makeToggle(parent, text, default, callback, customStyle)
 			if tSheen and tSheen.Sweep then tSheen.Sweep(0.45) end
 			active = not active
 			TweenService:Create(switch, TweenInfo.new(0.22, Enum.EasingStyle.Back), { BackgroundColor3 = active and COLORS.GlowAccent or COLORS.GlassDeep }):Play()
-			if label then styleReadableText(label, active and COLORS.TextOutlineBright or COLORS.TextOutlineCyan, active and 1.05 or 1.0) end
+			if label then styleReadableText(label, active and COLORS.TextOutlineBright or COLORS.TextOutlineCyan, active and 1.0 or 0.95) end
 			if switchIce then
 				TweenService:Create(switchIce, TweenInfo.new(0.24, Enum.EasingStyle.Back), {
-					Position = active and UDim2.new(1, -13, 0.5, 0) or UDim2.new(0, 13, 0.5, 0),
+					Position = active and UDim2.new(1, -9, 0.5, 0) or UDim2.new(0, 9, 0.5, 0),
 					Rotation = active and 240 or 0
 				}):Play()
 			end
@@ -1220,7 +1215,7 @@ end
 
 local function makeSlider(parent, text, min, max, default, callback, customStyle, decimals, isSettingsRow)
 	local dec = decimals or 0
-	local baseH = isSettingsRow and 72 or 66
+	local baseH = isSettingsRow and 42 or 40
 	local function fmtVal(v)
 		if dec > 0 then
 			local mult = 10 ^ dec
@@ -1236,27 +1231,27 @@ local function makeSlider(parent, text, min, max, default, callback, customStyle
 		ZIndex = 15
 	}, parent)
 	if not sliderFrame then return nil end
-	safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, sliderFrame)
-	safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.9, Transparency = 0.4 }, sliderFrame)
+	safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, sliderFrame)
+	safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.85, Transparency = 0.4 }, sliderFrame)
 	local badge = buildCookBurgersBadge(sliderFrame, customStyle or inferCookBurgersStyle(text), 16)
 
 	local label = makeReadableLabel(sliderFrame, {
-		Size = UDim2.new(1, -64, 0, 24),
-		Position = UDim2.new(0, 52, 0, 8),
+		Size = UDim2.new(1, -44, 0, 15),
+		Position = UDim2.new(0, 33, 0, 5),
 		BackgroundTransparency = 1,
 		Text = text .. ": " .. fmtVal(default),
 		FontFace = CUSTOM_FONT_BOLD,
-		TextSize = isSettingsRow and 16 or 15.5,
+		TextSize = isSettingsRow and 11 or 10.5,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Center,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 16
-	}, COLORS.TextOutlineCyan, 1.0)
+	}, COLORS.TextOutlineCyan, 0.95)
 
-	local trackY = isSettingsRow and 48 or 42
+	local trackY = isSettingsRow and 27 or 25
 	local track = safeNew("Frame", {
-		Size = UDim2.new(1, -66, 0, 8),
-		Position = UDim2.new(0, 52, 0, trackY),
+		Size = UDim2.new(1, -46, 0, 5),
+		Position = UDim2.new(0, 33, 0, trackY),
 		BackgroundColor3 = Color3.fromRGB(22, 62, 118),
 		BorderSizePixel = 0,
 		ZIndex = 16
@@ -1274,7 +1269,7 @@ local function makeSlider(parent, text, min, max, default, callback, customStyle
 	if fill then safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, fill) end
 
 	local knob = safeNew("Frame", {
-		Size = UDim2.new(0, 18, 0, 18),
+		Size = UDim2.new(0, 12, 0, 12),
 		Position = UDim2.new(initFrac, 0, 0.5, 0),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundColor3 = COLORS.SnowBright,
@@ -1283,7 +1278,7 @@ local function makeSlider(parent, text, min, max, default, callback, customStyle
 	}, track)
 	if knob then
 		safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, knob)
-		safeNew("UIStroke", { Thickness = 1.0, Color = COLORS.TextOutlineCyan }, knob)
+		safeNew("UIStroke", { Thickness = 0.9, Color = COLORS.TextOutlineCyan }, knob)
 	end
 
 	local trigger = safeNew("TextButton", {
@@ -1302,8 +1297,8 @@ local function makeSlider(parent, text, min, max, default, callback, customStyle
 		badge = badge,
 		track = track,
 		baseHeight = baseH,
-		baseTextSize = isSettingsRow and 16 or 15.5,
-		baseBadgeSize = 28,
+		baseTextSize = isSettingsRow and 11 or 10.5,
+		baseBadgeSize = 18,
 		isSettingsRow = isSettingsRow
 	}
 	table.insert(ElementRegistry.sliders, entry)
@@ -1364,8 +1359,8 @@ end
 
 HubState.applyElementSizing = function()
 	local es = ConfigState.elementScale or 1.0
-	local textSz = math.clamp(math.round(15.5 * es), 13, 20)
-	local tabSz = math.clamp(math.round(16 * es), 13, 20)
+	local textSz = math.clamp(math.round(10.5 * es), 9, 14)
+	local tabSz = math.clamp(math.round(10.5 * es), 9, 13)
 
 	for _, item in ipairs(ElementRegistry.tabs) do
 		if item.button then
@@ -1388,7 +1383,7 @@ HubState.applyElementSizing = function()
 			item.label.TextSize = textSz
 		end
 		if item.badge then
-			local bSz = math.clamp(math.round(item.baseBadgeSize * es), 22, 34)
+			local bSz = math.clamp(math.round(item.baseBadgeSize * es), 15, 22)
 			item.badge.Size = UDim2.new(0, bSz, 0, bSz)
 		end
 	end
@@ -1401,7 +1396,7 @@ HubState.applyElementSizing = function()
 			item.label.TextSize = textSz
 		end
 		if item.badge then
-			local bSz = math.clamp(math.round(item.baseBadgeSize * es), 22, 34)
+			local bSz = math.clamp(math.round(item.baseBadgeSize * es), 15, 22)
 			item.badge.Size = UDim2.new(0, bSz, 0, bSz)
 		end
 	end
@@ -1415,17 +1410,17 @@ HubState.applyElementSizing = function()
 			item.label.TextSize = textSz
 		end
 		if item.track then
-			item.track.Position = UDim2.new(0, 52, 0, math.max(34, h - 24))
+			item.track.Position = UDim2.new(0, 33, 0, math.max(20, h - 15))
 		end
 		if item.badge then
-			local bSz = math.clamp(math.round(item.baseBadgeSize * es), 22, 34)
+			local bSz = math.clamp(math.round(item.baseBadgeSize * es), 15, 22)
 			item.badge.Size = UDim2.new(0, bSz, 0, bSz)
 		end
 	end
 
 	for _, meta in ipairs(pagesMeta) do
 		if meta.isGrid and meta.layout then
-			meta.layout.CellSize = UDim2.new(0.5, -6, 0, math.round(58 * es))
+			meta.layout.CellSize = UDim2.new(0.5, -4, 0, math.round(34 * es))
 		end
 	end
 end
@@ -2184,7 +2179,7 @@ makeToggle(playerPage, "Enable No Clip Matrix", false, function(state)
 end, "shield")
 
 do
-	local ijBtn, ijLbl = makeButton(playerPage, "Infinite Jump Matrix: STANDBY", function() end, "boot", 42)
+	local ijBtn, ijLbl = makeButton(playerPage, "Infinite Jump Matrix: STANDBY", function() end, "boot", 34)
 	if ijBtn then
 		ijBtn.MouseButton1Click:Connect(function()
 			runOnce("inf_jump_toggle", 0.25, function()
@@ -2218,7 +2213,7 @@ end)
 
 do
 	local listContainer = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, ZIndex = 15 }, playerTpPage)
-	if listContainer then safeNew("UIListLayout", { Padding = UDim.new(0, 6) }, listContainer) end
+	if listContainer then safeNew("UIListLayout", { Padding = UDim.new(0, 4) }, listContainer) end
 	local function refreshList()
 		if not listContainer then return end
 		for _, child in ipairs(listContainer:GetChildren()) do
@@ -2229,7 +2224,7 @@ do
 				makeButton(listContainer, "Teleport to: " .. p.DisplayName .. " (@" .. p.Name .. ")", function()
 					local tHrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
 					if tHrp then teleport(tHrp.CFrame) end
-				end, "burger", 42)
+				end, "burger", 34)
 			end
 		end
 	end
@@ -2568,36 +2563,36 @@ end
 
 do
 	local headerInfo = makeReadableLabel(tpMoneyPage, {
-		Size = UDim2.new(1, 0, 0, 34),
+		Size = UDim2.new(1, 0, 0, 30),
 		BackgroundColor3 = COLORS.RowBg,
 		BackgroundTransparency = 0.22,
 		Text = "TP MONEY ❄️ — Vault -> Mouth -> Drop at selected player (7.4s vault timer + rat tracker)",
 		FontFace = CUSTOM_FONT_BOLD,
-		TextSize = 11,
+		TextSize = 10.5,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Center,
 		TextWrapped = true,
 		ZIndex = 15
-	}, COLORS.TextOutlineBright, 1.0)
+	}, COLORS.TextOutlineBright, 0.95)
 	if headerInfo then
-		safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, headerInfo)
-		safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.9, Transparency = 0.4 }, headerInfo)
+		safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, headerInfo)
+		safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.85, Transparency = 0.4 }, headerInfo)
 		safeNew("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, headerInfo)
 	end
 
 	local selectedTargetLabel = makeReadableLabel(tpMoneyPage, {
-		Size = UDim2.new(1, 0, 0, 30),
+		Size = UDim2.new(1, 0, 0, 28),
 		BackgroundColor3 = COLORS.RowBg,
 		BackgroundTransparency = 0.28,
 		Text = "Selected Target: None (tap Target on a player)",
 		FontFace = CUSTOM_FONT_BOLD,
-		TextSize = 11,
+		TextSize = 10.5,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 15
-	}, COLORS.TextOutlineCyan, 0.95)
+	}, COLORS.TextOutlineCyan, 0.9)
 	if selectedTargetLabel then
-		safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, selectedTargetLabel)
+		safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, selectedTargetLabel)
 		safeNew("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, selectedTargetLabel)
 	end
 
@@ -2669,17 +2664,17 @@ do
 		BackgroundTransparency = 1,
 		ZIndex = 15
 	}, tpMoneyPage)
-	if tpList then safeNew("UIListLayout", { Padding = UDim.new(0, 6) }, tpList) end
+	if tpList then safeNew("UIListLayout", { Padding = UDim.new(0, 4) }, tpList) end
 
 	local function refreshTargetLabel()
 		if not selectedTargetLabel then return end
 		local t = HubState.tpMoneyTargetPlayer
 		if t and t.Parent then
 			selectedTargetLabel.Text = "Selected Target: " .. t.DisplayName .. " (@" .. t.Name .. ")"
-			styleReadableText(selectedTargetLabel, COLORS.TextOutlineBright, 1.05)
+			styleReadableText(selectedTargetLabel, COLORS.TextOutlineBright, 1.0)
 		else
 			selectedTargetLabel.Text = "Selected Target: None (tap Target on a player)"
-			styleReadableText(selectedTargetLabel, COLORS.TextOutlineCyan, 0.95)
+			styleReadableText(selectedTargetLabel, COLORS.TextOutlineCyan, 0.9)
 		end
 	end
 
@@ -2697,18 +2692,18 @@ do
 	local function buildCard(p)
 		if not tpList or p == player or HubState.tpMoneyCards[p] then return end
 		local row = safeNew("Frame", {
-			Size = UDim2.new(1, 0, 0, 46),
+			Size = UDim2.new(1, 0, 0, 40),
 			BackgroundColor3 = COLORS.RowBg,
 			BackgroundTransparency = 0.22,
 			ZIndex = 15
 		}, tpList)
 		if not row then return end
-		safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, row)
-		safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.9, Transparency = 0.4 }, row)
+		safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, row)
+		safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.85, Transparency = 0.4 }, row)
 
 		local pic = safeNew("ImageLabel", {
-			Size = UDim2.new(0, 30, 0, 30),
-			Position = UDim2.new(0, 8, 0.5, -15),
+			Size = UDim2.new(0, 26, 0, 26),
+			Position = UDim2.new(0, 8, 0.5, -13),
 			BackgroundColor3 = COLORS.GlassDeep,
 			ZIndex = 16
 		}, row)
@@ -2718,40 +2713,40 @@ do
 		end
 
 		makeReadableLabel(row, {
-			Size = UDim2.new(1, -180, 0, 16),
-			Position = UDim2.new(0, 44, 0, 6),
+			Size = UDim2.new(1, -176, 0, 15),
+			Position = UDim2.new(0, 40, 0, 4),
 			BackgroundTransparency = 1,
 			Text = p.DisplayName .. " (@" .. p.Name .. ")",
 			FontFace = CUSTOM_FONT_BOLD,
-			TextSize = 11,
+			TextSize = 10.5,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 			ZIndex = 16
-		}, COLORS.TextOutlineBright, 1.0)
+		}, COLORS.TextOutlineBright, 0.95)
 
 		local sub = makeReadableLabel(row, {
-			Size = UDim2.new(1, -180, 0, 14),
-			Position = UDim2.new(0, 44, 0, 24),
+			Size = UDim2.new(1, -176, 0, 13),
+			Position = UDim2.new(0, 40, 0, 21),
 			BackgroundTransparency = 1,
 			Text = "Scanning cash...",
 			FontFace = CUSTOM_FONT,
-			TextSize = 10,
+			TextSize = 9.5,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 			ZIndex = 16
-		}, COLORS.TextOutlineCyan, 0.9)
+		}, COLORS.TextOutlineCyan, 0.85)
 
 		local selectBtn = makeReadableButton(row, {
-			Size = UDim2.new(0, 64, 0, 28),
-			Position = UDim2.new(1, -138, 0.5, -14),
+			Size = UDim2.new(0, 62, 0, 24),
+			Position = UDim2.new(1, -134, 0.5, -12),
 			BackgroundColor3 = COLORS.GlassDeep,
 			Text = "Target",
 			FontFace = CUSTOM_FONT_BOLD,
-			TextSize = 10.5,
+			TextSize = 10,
 			ZIndex = 17
-		}, COLORS.TextOutlineCyan, 0.95)
+		}, COLORS.TextOutlineCyan, 0.9)
 		if selectBtn then
-			safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, selectBtn)
+			safeNew("UICorner", { CornerRadius = UDim.new(0, 6) }, selectBtn)
 			safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.8, Transparency = 0.35 }, selectBtn)
 			selectBtn.MouseButton1Click:Connect(function()
 				runOnce("tpselect_" .. p.UserId, 0.2, function()
@@ -2764,16 +2759,16 @@ do
 		end
 
 		local btn = makeReadableButton(row, {
-			Size = UDim2.new(0, 64, 0, 28),
-			Position = UDim2.new(1, -70, 0.5, -14),
+			Size = UDim2.new(0, 62, 0, 24),
+			Position = UDim2.new(1, -68, 0.5, -12),
 			BackgroundColor3 = Color3.fromRGB(36, 128, 214),
 			Text = "TP Cash",
 			FontFace = CUSTOM_FONT_BOLD,
-			TextSize = 10.5,
+			TextSize = 10,
 			ZIndex = 17
-		}, COLORS.TextOutlineBright, 1.0)
+		}, COLORS.TextOutlineBright, 0.95)
 		if btn then
-			safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, btn)
+			safeNew("UICorner", { CornerRadius = UDim.new(0, 6) }, btn)
 			safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.8, Transparency = 0.35 }, btn)
 			btn.MouseButton1Click:Connect(function()
 				runOnce("tpmoney_" .. p.UserId, 0.35, function()
@@ -2818,7 +2813,7 @@ do
 					local isSel = (HubState.tpMoneyTargetPlayer == p)
 					info.SelectBtn.BackgroundColor3 = isSel and Color3.fromRGB(36, 138, 96) or COLORS.GlassDeep
 					info.SelectBtn.Text = isSel and "Active" or "Target"
-					styleReadableText(info.SelectBtn, isSel and Color3.fromRGB(16, 130, 88) or COLORS.TextOutlineCyan, 0.95)
+					styleReadableText(info.SelectBtn, isSel and Color3.fromRGB(16, 130, 88) or COLORS.TextOutlineCyan, 0.9)
 				end
 			end
 		end
@@ -2826,27 +2821,27 @@ do
 end
 
 do
-	local banner = makeReadableLabel(espPage, { Size = UDim2.new(1, 0, 0, 32), BackgroundColor3 = COLORS.RowBg, BackgroundTransparency = 0.22, Text = "Rat Tracker: Scanning...", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 15 }, COLORS.TextOutlineBright, 1.0)
-	if banner then safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, banner); safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.9, Transparency = 0.4 }, banner); safeNew("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, banner) end
+	local banner = makeReadableLabel(espPage, { Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = COLORS.RowBg, BackgroundTransparency = 0.22, Text = "Rat Tracker: Scanning...", FontFace = CUSTOM_FONT_BOLD, TextSize = 10.5, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 15 }, COLORS.TextOutlineBright, 0.95)
+	if banner then safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, banner); safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.85, Transparency = 0.4 }, banner); safeNew("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, banner) end
 	local sec = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, ZIndex = 15 }, espPage)
-	if sec then safeNew("UIListLayout", { Padding = UDim.new(0, 6) }, sec) end
+	if sec then safeNew("UIListLayout", { Padding = UDim.new(0, 4) }, sec) end
 
 	local function buildEspCard(p)
 		if not sec or p == player or HubState.trackedEspCards[p] then return end
-		local card = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 44), BackgroundColor3 = COLORS.RowBg, BackgroundTransparency = 0.22, ZIndex = 15 }, sec)
+		local card = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 38), BackgroundColor3 = COLORS.RowBg, BackgroundTransparency = 0.22, ZIndex = 15 }, sec)
 		if not card then return end
-		safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, card)
-		local st = safeNew("UIStroke", { Thickness = 1.0, Color = COLORS.HumanRed }, card)
-		local img = safeNew("ImageLabel", { Size = UDim2.new(0, 28, 0, 28), Position = UDim2.new(0, 8, 0.5, -14), BackgroundColor3 = COLORS.GlassDeep, ZIndex = 16 }, card)
+		safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, card)
+		local st = safeNew("UIStroke", { Thickness = 0.95, Color = COLORS.HumanRed }, card)
+		local img = safeNew("ImageLabel", { Size = UDim2.new(0, 24, 0, 24), Position = UDim2.new(0, 8, 0.5, -12), BackgroundColor3 = COLORS.GlassDeep, ZIndex = 16 }, card)
 		if img then
 			safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, img)
 			pcall(function() img.Image = "rbxthumb://type=AvatarHeadShot&id=" .. p.UserId .. "&w=150&h=150" end)
 		end
-		makeReadableLabel(card, { Size = UDim2.new(1, -108, 0, 16), Position = UDim2.new(0, 42, 0, 5), BackgroundTransparency = 1, Text = p.DisplayName .. " (@" .. p.Name .. ")", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 16 }, COLORS.TextOutlineBright, 1.0)
-		local status = makeReadableLabel(card, { Size = UDim2.new(1, -108, 0, 14), Position = UDim2.new(0, 42, 0, 23), BackgroundTransparency = 1, Text = "Checking...", FontFace = CUSTOM_FONT, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 16 }, COLORS.TextOutlineCyan, 0.9)
-		local tpB = makeReadableButton(card, { Size = UDim2.new(0, 56, 0, 26), Position = UDim2.new(1, -64, 0.5, -13), BackgroundColor3 = COLORS.GlassDeep, Text = "TP", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, ZIndex = 17 }, COLORS.TextOutlineBright, 1.0)
+		makeReadableLabel(card, { Size = UDim2.new(1, -100, 0, 14), Position = UDim2.new(0, 38, 0, 4), BackgroundTransparency = 1, Text = p.DisplayName .. " (@" .. p.Name .. ")", FontFace = CUSTOM_FONT_BOLD, TextSize = 10.5, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 16 }, COLORS.TextOutlineBright, 0.95)
+		local status = makeReadableLabel(card, { Size = UDim2.new(1, -100, 0, 12), Position = UDim2.new(0, 38, 0, 20), BackgroundTransparency = 1, Text = "Checking...", FontFace = CUSTOM_FONT, TextSize = 9.5, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 16 }, COLORS.TextOutlineCyan, 0.85)
+		local tpB = makeReadableButton(card, { Size = UDim2.new(0, 52, 0, 22), Position = UDim2.new(1, -60, 0.5, -11), BackgroundColor3 = COLORS.GlassDeep, Text = "TP", FontFace = CUSTOM_FONT_BOLD, TextSize = 10.5, ZIndex = 17 }, COLORS.TextOutlineBright, 0.95)
 		if tpB then
-			safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, tpB)
+			safeNew("UICorner", { CornerRadius = UDim.new(0, 6) }, tpB)
 			safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.8, Transparency = 0.35 }, tpB)
 			tpB.MouseButton1Click:Connect(function()
 				runOnce("esptp_" .. p.UserId, 0.25, function()
@@ -2882,7 +2877,7 @@ do
 					if info.Stroke then info.Stroke.Color = col end
 					if info.Status then
 						info.Status.Text = (isR and "RAT" or "HUMAN") .. dist
-						styleReadableText(info.Status, isR and Color3.fromRGB(165, 102, 56) or Color3.fromRGB(195, 45, 60), 0.95)
+						styleReadableText(info.Status, isR and Color3.fromRGB(165, 102, 56) or Color3.fromRGB(195, 45, 60), 0.9)
 					end
 					local hl = c:FindFirstChild("PlayerESP") or safeNew("Highlight", { Name = "PlayerESP" }, c)
 					if hl then hl.FillColor = col; hl.OutlineColor = col; hl.FillTransparency = 0.45 end
@@ -2996,15 +2991,15 @@ do
 		end
 	end
 
-	local warnLbl = makeReadableLabel(boxesPage, { Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = Color3.fromRGB(54, 24, 32), BackgroundTransparency = 0.22, Text = "WARNING: Clicking Bread, Meat & Cheese, or Lettuce will open matching boxes!", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Center, TextWrapped = true, ZIndex = 15 }, Color3.fromRGB(210, 48, 72), 1.0)
-	if warnLbl then safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, warnLbl); safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.9, Transparency = 0.4 }, warnLbl); safeNew("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, warnLbl) end
+	local warnLbl = makeReadableLabel(boxesPage, { Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = Color3.fromRGB(54, 24, 32), BackgroundTransparency = 0.22, Text = "WARNING: Clicking Bread, Meat & Cheese, or Lettuce will open matching boxes!", FontFace = CUSTOM_FONT_BOLD, TextSize = 10.5, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Center, TextWrapped = true, ZIndex = 15 }, Color3.fromRGB(210, 48, 72), 0.95)
+	if warnLbl then safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, warnLbl); safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.85, Transparency = 0.4 }, warnLbl); safeNew("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, warnLbl) end
 
-	local confirmBox = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 56), BackgroundColor3 = Color3.fromRGB(22, 68, 122), Visible = false, ZIndex = 20 }, boxesPage)
-	if confirmBox then safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, confirmBox); safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.9, Transparency = 0.3 }, confirmBox) end
-	local confirmLbl = makeReadableLabel(confirmBox, { Size = UDim2.new(1, -16, 0, 22), Position = UDim2.new(0, 8, 0, 4), BackgroundTransparency = 1, Text = "", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, ZIndex = 21 }, COLORS.TextOutlineBright, 1.0)
-	local yesB = makeReadableButton(confirmBox, { Size = UDim2.new(0.46, 0, 0, 22), Position = UDim2.new(0.03, 0, 0, 28), BackgroundColor3 = Color3.fromRGB(36, 138, 96), Text = "Confirm Open", FontFace = CUSTOM_FONT_BOLD, TextSize = 10.5, ZIndex = 21 }, Color3.fromRGB(16, 120, 80), 0.95)
+	local confirmBox = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = Color3.fromRGB(22, 68, 122), Visible = false, ZIndex = 20 }, boxesPage)
+	if confirmBox then safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, confirmBox); safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.85, Transparency = 0.3 }, confirmBox) end
+	local confirmLbl = makeReadableLabel(confirmBox, { Size = UDim2.new(1, -16, 0, 20), Position = UDim2.new(0, 8, 0, 4), BackgroundTransparency = 1, Text = "", FontFace = CUSTOM_FONT_BOLD, TextSize = 10.5, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, ZIndex = 21 }, COLORS.TextOutlineBright, 0.95)
+	local yesB = makeReadableButton(confirmBox, { Size = UDim2.new(0.46, 0, 0, 20), Position = UDim2.new(0.03, 0, 0, 26), BackgroundColor3 = Color3.fromRGB(36, 138, 96), Text = "Confirm Open", FontFace = CUSTOM_FONT_BOLD, TextSize = 10, ZIndex = 21 }, Color3.fromRGB(16, 120, 80), 0.9)
 	if yesB then safeNew("UICorner", { CornerRadius = UDim.new(0, 6) }, yesB) end
-	local noB = makeReadableButton(confirmBox, { Size = UDim2.new(0.46, 0, 0, 22), Position = UDim2.new(0.51, 0, 0, 28), BackgroundColor3 = COLORS.CloseActive, Text = "Cancel", FontFace = CUSTOM_FONT_BOLD, TextSize = 10.5, ZIndex = 21 }, Color3.fromRGB(165, 35, 55), 0.95)
+	local noB = makeReadableButton(confirmBox, { Size = UDim2.new(0.46, 0, 0, 20), Position = UDim2.new(0.51, 0, 0, 26), BackgroundColor3 = COLORS.CloseActive, Text = "Cancel", FontFace = CUSTOM_FONT_BOLD, TextSize = 10, ZIndex = 21 }, Color3.fromRGB(165, 35, 55), 0.9)
 	if noB then safeNew("UICorner", { CornerRadius = UDim.new(0, 6) }, noB) end
 
 	if yesB then
@@ -3032,7 +3027,7 @@ do
 		end)
 	end
 
-	local row = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1, ZIndex = 15 }, boxesPage)
+	local row = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 1, ZIndex = 15 }, boxesPage)
 	if row then
 		safeNew("UIGridLayout", { CellSize = UDim2.new(0.333, -4, 1, 0), CellPadding = UDim2.new(0, 6, 0, 0) }, row)
 		for _, cat in ipairs({ "Bread", "Meat & Cheese", "Lettuce" }) do
@@ -3040,7 +3035,7 @@ do
 				HubState.pendingBoxCategory = cat
 				if confirmLbl then confirmLbl.Text = "Warning: " .. cat .. " boxes will open now. Continue?" end
 				if confirmBox then confirmBox.Visible = true end
-			end, "bun", 40)
+			end, "bun", 34)
 		end
 	end
 
@@ -3057,8 +3052,8 @@ do
 		end
 	end, "bun")
 
-	local summary = makeReadableLabel(boxesPage, { Size = UDim2.new(1, 0, 0, 44), BackgroundColor3 = COLORS.RowBg, BackgroundTransparency = 0.22, Text = "Box Tracker: Ready", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Center, TextWrapped = true, ZIndex = 15 }, COLORS.TextOutlineBright, 1.0)
-	if summary then safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, summary); safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.9, Transparency = 0.4 }, summary); safeNew("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, summary) end
+	local summary = makeReadableLabel(boxesPage, { Size = UDim2.new(1, 0, 0, 38), BackgroundColor3 = COLORS.RowBg, BackgroundTransparency = 0.22, Text = "Box Tracker: Ready", FontFace = CUSTOM_FONT_BOLD, TextSize = 10.5, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Center, TextWrapped = true, ZIndex = 15 }, COLORS.TextOutlineBright, 0.95)
+	if summary then safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, summary); safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.85, Transparency = 0.4 }, summary); safeNew("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, summary) end
 	task.spawn(function()
 		while gui and gui.Parent and task.wait(0.7) do
 			local boxes = getBoxes()
@@ -3081,11 +3076,11 @@ do
 		local hdr = safeNew("Frame", { Size = UDim2.new(1, -28, 0, 24), Position = UDim2.new(0, 14, 0, 24), BackgroundTransparency = 1, ZIndex = 57 }, win)
 		buildSnowflakeOrbIcon(hdr, 16, UDim2.new(0, 12, 0.5, 0), 58)
 		makeDraggable(win, hdr)
-		local xB = makeReadableButton(hdr, { Size = UDim2.new(0, 20, 0, 20), Position = UDim2.new(1, -22, 0.5, -10), BackgroundColor3 = COLORS.CloseActive, Text = "X", FontFace = CUSTOM_FONT_BOLD, TextSize = 10, ZIndex = 59 }, Color3.fromRGB(165, 35, 55), 0.95)
+		local xB = makeReadableButton(hdr, { Size = UDim2.new(0, 20, 0, 20), Position = UDim2.new(1, -22, 0.5, -10), BackgroundColor3 = COLORS.CloseActive, Text = "X", FontFace = CUSTOM_FONT_BOLD, TextSize = 10, ZIndex = 59 }, Color3.fromRGB(165, 35, 55), 0.9)
 		if xB then safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, xB); xB.MouseButton1Click:Connect(function() win.Visible = false end) end
-		local box = safeNew("TextBox", { Size = UDim2.new(0, 110, 0, 26), Position = UDim2.new(0, 18, 0, 56), BackgroundColor3 = COLORS.RowBg, BackgroundTransparency = 0.2, Text = "6", FontFace = CUSTOM_FONT_BOLD, TextSize = 11.5, TextColor3 = COLORS.TextWhite, ZIndex = 59 }, win)
-		if box then safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, box); safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.85, Transparency = 0.3 }, box); styleReadableText(box, COLORS.TextOutlineCyan, 0.95) end
-		local out = makeReadableLabel(win, { Size = UDim2.new(1, -36, 0, 48), Position = UDim2.new(0, 18, 0, 90), BackgroundColor3 = COLORS.RowBg, BackgroundTransparency = 0.25, Text = "", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Center, ZIndex = 58 }, COLORS.TextOutlineBright, 1.0)
+		local box = safeNew("TextBox", { Size = UDim2.new(0, 110, 0, 26), Position = UDim2.new(0, 18, 0, 56), BackgroundColor3 = COLORS.RowBg, BackgroundTransparency = 0.2, Text = "6", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextColor3 = COLORS.TextWhite, ZIndex = 59 }, win)
+		if box then safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, box); safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.85, Transparency = 0.3 }, box); styleReadableText(box, COLORS.TextOutlineCyan, 0.9) end
+		local out = makeReadableLabel(win, { Size = UDim2.new(1, -36, 0, 48), Position = UDim2.new(0, 18, 0, 90), BackgroundColor3 = COLORS.RowBg, BackgroundTransparency = 0.25, Text = "", FontFace = CUSTOM_FONT_BOLD, TextSize = 10.5, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Center, ZIndex = 58 }, COLORS.TextOutlineBright, 0.95)
 		if out then safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, out); safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.85, Transparency = 0.35 }, out); safeNew("UIPadding", { PaddingLeft = UDim.new(0, 8) }, out) end
 		local function refresh()
 			local secs = tonumber(box and box.Text) or HubState.desiredSecondsPer12
@@ -3102,7 +3097,7 @@ makeButton(serverPage, "Rejoin Same Server Instance", function()
 	TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, player)
 end, "server")
 
--- TOP REOPEN BUTTON (ICE DECAL STYLE)
+-- TOP REOPEN BUTTON
 local BASE_REOPEN_W, BASE_REOPEN_H = 128, 36
 do
 	local openBtn = makeReadableButton(gui, {
@@ -3116,7 +3111,7 @@ do
 		TextSize = 12,
 		Visible = false,
 		ZIndex = 60
-	}, COLORS.TextOutlineBright, 1.05)
+	}, COLORS.TextOutlineBright, 1.0)
 	HubState.openButton = openBtn
 
 	HubState.refreshReopenSize = function()
@@ -3162,7 +3157,7 @@ do
 	end
 end
 
--- SETTINGS ROWS (Full-width rounded rows matching screenshot layout)
+-- COMPACT SETTINGS ROWS
 do
 	local s1 = makeSlider(settingsPage, "Main UI Scale", 0.5, 1.5, ConfigState.uiScale, function(val)
 		ConfigState.uiScale = val
@@ -3172,7 +3167,7 @@ do
 
 	makeButton(settingsPage, "Config File: WinterHub_CookBurgers_Config.json", function()
 		sendNotification("Config", "Profile: WinterHub_CookBurgers_Config.json")
-	end, "sliders", 64, true)
+	end, "sliders", 34, true)
 
 	local s2 = makeSlider(settingsPage, "Buttons, Tabs & Text Size", 0.7, 1.25, ConfigState.elementScale, function(val)
 		ConfigState.elementScale = val
@@ -3201,7 +3196,7 @@ do
 		if s2 then s2.setValue(1.0) end
 		if s3 then s3.setValue(1.0) end
 		sendNotification("Settings", "Sizing reset to defaults.")
-	end, "ring", 64, true)
+	end, "ring", 34, true)
 end
 
 if HubState.applyElementSizing then
@@ -3221,6 +3216,6 @@ task.spawn(function()
 	elseif HubState.revealMainHub then
 		HubState.revealMainHub()
 	end
-	sendNotification("WinterHub V26", "Large winter layout loaded.")
-	print("[WinterHub V26] Loaded cleanly.")
+	sendNotification("WinterHub V25", "Compact layout applied.")
+	print("[WinterHub V25] Loaded cleanly.")
 end)

@@ -1,4 +1,4 @@
--- WINTERHUB: COOK BURGERS NOEL V21 (BIGGER UI + COMPACT BOXES & TEXT)
+-- WINTERHUB: COOK BURGERS NOEL V22 (BIGGER UI SCALE SEPARATE FROM COMPACT BOXES & TEXT)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,9 +19,12 @@ local ICE_GUI_PRIMARY = "rbxassetid://" .. ICE_DECAL_ID
 local ICE_GUI_THUMB = "rbxthumb://type=Asset&id=" .. ICE_DECAL_ID .. "&w=420&h=420"
 local CLICK_SOUND_ID = 72826565018765
 
+-- Separate scaling:
+-- uiScale controls the main hub window size (bigger).
+-- elementScale controls buttons, toggles, sliders, tabs, badges & text (independent).
 local ConfigState = {
-	uiScale = 1.35,
-	elementScale = 0.92,
+	uiScale = 1.45,
+	elementScale = 0.85,
 	reopenScale = 0.85
 }
 
@@ -402,8 +405,8 @@ local function buildCookBurgersBadge(parent, style, zIdx)
 	local z = zIdx or 16
 	local badge = safeNew("Frame", {
 		Name = "CookBurgersBadge",
-		Size = UDim2.new(0, 20, 0, 20),
-		Position = UDim2.new(0, 7, 0.5, 0),
+		Size = UDim2.new(0, 18, 0, 18),
+		Position = UDim2.new(0, 6, 0.5, 0),
 		AnchorPoint = Vector2.new(0, 0.5),
 		BackgroundColor3 = Color3.fromRGB(18, 58, 112),
 		BorderSizePixel = 0,
@@ -600,7 +603,7 @@ end
 
 local primaryParent, fallbackParent = getGuiParent()
 local gui = safeNew("ScreenGui", {
-	Name = "WinterHubV21",
+	Name = "WinterHubV22",
 	ResetOnSpawn = false,
 	DisplayOrder = 999,
 	IgnoreGuiInset = true
@@ -608,7 +611,7 @@ local gui = safeNew("ScreenGui", {
 
 if not gui and fallbackParent then
 	gui = safeNew("ScreenGui", {
-		Name = "WinterHubV21",
+		Name = "WinterHubV22",
 		ResetOnSpawn = false,
 		DisplayOrder = 999,
 		IgnoreGuiInset = true
@@ -628,12 +631,14 @@ local main = safeNew("Frame", {
 	ZIndex = 10
 }, gui)
 
+-- Main UI UIScale is separate from elementScale so making the UI bigger
+-- does not automatically inflate buttons, toggles, or text inside pages.
 local uiScale = safeNew("UIScale", { Scale = ConfigState.uiScale }, main)
 local function refreshScale()
 	if not uiScale then return ConfigState.uiScale end
 	local vp = camera and camera.ViewportSize or Vector2.new(1280, 720)
-	local fitW = (vp.X - 12) / BASE_W
-	local fitH = (vp.Y - 24) / BASE_H
+	local fitW = (vp.X - 8) / BASE_W
+	local fitH = (vp.Y - 16) / BASE_H
 	local computed = math.clamp(math.min(fitW, fitH, ConfigState.uiScale), 0.28, ConfigState.uiScale)
 	uiScale.Scale = computed
 	return computed
@@ -934,7 +939,7 @@ local function createPage(isGrid)
 	local layout = nil
 	if isGrid then
 		layout = safeNew("UIGridLayout", {
-			CellSize = UDim2.new(0.5, -4, 0, 34),
+			CellSize = UDim2.new(0.5, -4, 0, 32),
 			CellPadding = UDim2.new(0, 8, 0, 6),
 			SortOrder = Enum.SortOrder.LayoutOrder
 		}, page)
@@ -961,7 +966,7 @@ local function makeTab(label, targetPage)
 	safeNew("UICorner", { CornerRadius = UDim.new(0, 6) }, b)
 	local bStroke = safeNew("UIStroke", { Thickness = 0.7, Color = COLORS.GlassBorder, Transparency = 1 }, b)
 	local tabSheen = addFrostSheen(b, 7, 15)
-	local flakeIcon = buildSnowflakeOrbIcon(b, 13, UDim2.new(0, 13, 0.5, 0), 16)
+	local flakeIcon = buildSnowflakeOrbIcon(b, 12, UDim2.new(0, 13, 0.5, 0), 16)
 	if flakeIcon then flakeIcon.BackgroundTransparency = 0.25 end
 
 	local bText = makeReadableLabel(b, {
@@ -970,7 +975,7 @@ local function makeTab(label, targetPage)
 		Position = UDim2.new(0, 23, 0, 0),
 		BackgroundTransparency = 1,
 		Text = label,
-		TextSize = 10,
+		TextSize = 9.5,
 		FontFace = CUSTOM_FONT_BOLD,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
@@ -983,9 +988,9 @@ local function makeTab(label, targetPage)
 		button = b,
 		label = bText,
 		icon = flakeIcon,
-		baseHeight = 24,
-		baseTextSize = 10,
-		baseIconSize = 13
+		baseHeight = 23,
+		baseTextSize = 9.5,
+		baseIconSize = 12
 	})
 
 	b.MouseEnter:Connect(function()
@@ -1096,11 +1101,11 @@ local function makeButton(parent, text, callback, customStyle, fixedHeight)
 
 	local btnLabel = makeReadableLabel(button, {
 		Name = "ButtonLabel",
-		Size = UDim2.new(1, -34, 1, -2),
-		Position = UDim2.new(0, 31, 0, 1),
+		Size = UDim2.new(1, -32, 1, -2),
+		Position = UDim2.new(0, 29, 0, 1),
 		BackgroundTransparency = 1,
 		Text = text,
-		TextSize = 10.5,
+		TextSize = 10,
 		FontFace = CUSTOM_FONT_BOLD,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextWrapped = true,
@@ -1112,9 +1117,9 @@ local function makeButton(parent, text, callback, customStyle, fixedHeight)
 		label = btnLabel,
 		badge = leftBadge,
 		fixedHeight = fixedHeight,
-		baseHeight = fixedHeight or 34,
-		baseTextSize = 10.5,
-		baseBadgeSize = 20
+		baseHeight = fixedHeight or 32,
+		baseTextSize = 10,
+		baseBadgeSize = 18
 	})
 
 	button.MouseEnter:Connect(function()
@@ -1142,7 +1147,7 @@ end
 
 local function makeToggle(parent, text, default, callback, customStyle)
 	local toggleFrame = safeNew("Frame", {
-		Size = UDim2.new(1, 0, 0, 34),
+		Size = UDim2.new(1, 0, 0, 32),
 		BackgroundColor3 = COLORS.InnerCard,
 		BackgroundTransparency = 0.42,
 		ClipsDescendants = true,
@@ -1155,35 +1160,35 @@ local function makeToggle(parent, text, default, callback, customStyle)
 	local badge = buildCookBurgersBadge(toggleFrame, customStyle or inferCookBurgersStyle(text), 16)
 
 	local label = makeReadableLabel(toggleFrame, {
-		Size = UDim2.new(1, -78, 1, -2),
-		Position = UDim2.new(0, 31, 0, 1),
+		Size = UDim2.new(1, -74, 1, -2),
+		Position = UDim2.new(0, 29, 0, 1),
 		BackgroundTransparency = 1,
 		Text = text,
 		FontFace = CUSTOM_FONT_BOLD,
-		TextSize = 10.5,
+		TextSize = 10,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextWrapped = true,
 		ZIndex = 16
 	}, COLORS.TextOutlineCyan, 0.85)
 
 	local switch = safeNew("TextButton", {
-		Size = UDim2.new(0, 36, 0, 18),
-		Position = UDim2.new(1, -42, 0.5, -9),
+		Size = UDim2.new(0, 34, 0, 17),
+		Position = UDim2.new(1, -40, 0.5, -8.5),
 		BackgroundColor3 = default and COLORS.GlowAccent or COLORS.GlassDeep,
 		Text = "",
 		ZIndex = 16
 	}, toggleFrame)
 	if not switch then return toggleFrame end
-	safeNew("UICorner", { CornerRadius = UDim.new(0, 9) }, switch)
-	local switchIce = buildSnowflakeOrbIcon(switch, 14, default and UDim2.new(1, -9, 0.5, 0) or UDim2.new(0, 9, 0.5, 0), 17)
+	safeNew("UICorner", { CornerRadius = UDim.new(0, 8.5) }, switch)
+	local switchIce = buildSnowflakeOrbIcon(switch, 13, default and UDim2.new(1, -8.5, 0.5, 0) or UDim2.new(0, 8.5, 0.5, 0), 17)
 
 	table.insert(ElementRegistry.toggles, {
 		frame = toggleFrame,
 		label = label,
 		badge = badge,
-		baseHeight = 34,
-		baseTextSize = 10.5,
-		baseBadgeSize = 20
+		baseHeight = 32,
+		baseTextSize = 10,
+		baseBadgeSize = 18
 	})
 
 	local active = default
@@ -1204,7 +1209,7 @@ local function makeToggle(parent, text, default, callback, customStyle)
 			if label then styleReadableText(label, active and COLORS.TextOutlineBright or COLORS.TextOutlineCyan, active and 0.95 or 0.85) end
 			if switchIce then
 				TweenService:Create(switchIce, TweenInfo.new(0.28, Enum.EasingStyle.Back), {
-					Position = active and UDim2.new(1, -9, 0.5, 0) or UDim2.new(0, 9, 0.5, 0),
+					Position = active and UDim2.new(1, -8.5, 0.5, 0) or UDim2.new(0, 8.5, 0.5, 0),
 					Rotation = active and 240 or 0
 				}):Play()
 			end
@@ -1225,7 +1230,7 @@ local function makeSlider(parent, text, min, max, default, callback, customStyle
 	end
 
 	local sliderFrame = safeNew("Frame", {
-		Size = UDim2.new(1, 0, 0, 42),
+		Size = UDim2.new(1, 0, 0, 40),
 		BackgroundColor3 = COLORS.InnerCard,
 		BackgroundTransparency = 0.42,
 		ZIndex = 15
@@ -1236,19 +1241,19 @@ local function makeSlider(parent, text, min, max, default, callback, customStyle
 	local badge = buildCookBurgersBadge(sliderFrame, customStyle or inferCookBurgersStyle(text), 16)
 
 	local label = makeReadableLabel(sliderFrame, {
-		Size = UDim2.new(1, -40, 0, 16),
-		Position = UDim2.new(0, 31, 0, 4),
+		Size = UDim2.new(1, -38, 0, 15),
+		Position = UDim2.new(0, 29, 0, 4),
 		BackgroundTransparency = 1,
 		Text = text .. ": " .. fmtVal(default),
 		FontFace = CUSTOM_FONT_BOLD,
-		TextSize = 10.5,
+		TextSize = 10,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		ZIndex = 16
 	}, COLORS.TextOutlineCyan, 0.85)
 
 	local track = safeNew("Frame", {
-		Size = UDim2.new(1, -40, 0, 5),
-		Position = UDim2.new(0, 31, 0, 26),
+		Size = UDim2.new(1, -38, 0, 5),
+		Position = UDim2.new(0, 29, 0, 25),
 		BackgroundColor3 = COLORS.GlassDeep,
 		BorderSizePixel = 0,
 		ZIndex = 16
@@ -1278,9 +1283,9 @@ local function makeSlider(parent, text, min, max, default, callback, customStyle
 		label = label,
 		badge = badge,
 		track = track,
-		baseHeight = 42,
-		baseTextSize = 10.5,
-		baseBadgeSize = 20
+		baseHeight = 40,
+		baseTextSize = 10,
+		baseBadgeSize = 18
 	})
 
 	local sliding = false
@@ -1327,10 +1332,12 @@ local function makeSlider(parent, text, min, max, default, callback, customStyle
 	}
 end
 
+-- Element sizing is deliberately independent of ConfigState.uiScale so
+-- resizing the main UI never automatically stretches boxes or text.
 HubState.applyElementSizing = function()
-	local es = ConfigState.elementScale or 0.92
-	local textSz = math.clamp(math.round(10.5 * es), 8, 15)
-	local tabSz = math.clamp(math.round(10 * es), 8, 14)
+	local es = ConfigState.elementScale or 0.85
+	local textSz = math.clamp(math.round(10 * es), 8, 14)
+	local tabSz = math.clamp(math.round(9.5 * es), 8, 13)
 
 	for _, item in ipairs(ElementRegistry.tabs) do
 		if item.button then
@@ -1353,7 +1360,7 @@ HubState.applyElementSizing = function()
 			item.label.TextSize = textSz
 		end
 		if item.badge then
-			local bSz = math.clamp(math.round(item.baseBadgeSize * es), 15, 24)
+			local bSz = math.clamp(math.round(item.baseBadgeSize * es), 14, 22)
 			item.badge.Size = UDim2.new(0, bSz, 0, bSz)
 		end
 	end
@@ -1366,7 +1373,7 @@ HubState.applyElementSizing = function()
 			item.label.TextSize = textSz
 		end
 		if item.badge then
-			local bSz = math.clamp(math.round(item.baseBadgeSize * es), 15, 24)
+			local bSz = math.clamp(math.round(item.baseBadgeSize * es), 14, 22)
 			item.badge.Size = UDim2.new(0, bSz, 0, bSz)
 		end
 	end
@@ -1380,17 +1387,17 @@ HubState.applyElementSizing = function()
 			item.label.TextSize = textSz
 		end
 		if item.track then
-			item.track.Position = UDim2.new(0, 31, 0, math.max(21, h - 15))
+			item.track.Position = UDim2.new(0, 29, 0, math.max(20, h - 14))
 		end
 		if item.badge then
-			local bSz = math.clamp(math.round(item.baseBadgeSize * es), 15, 24)
+			local bSz = math.clamp(math.round(item.baseBadgeSize * es), 14, 22)
 			item.badge.Size = UDim2.new(0, bSz, 0, bSz)
 		end
 	end
 
 	for _, meta in ipairs(pagesMeta) do
 		if meta.isGrid and meta.layout then
-			meta.layout.CellSize = UDim2.new(0.5, -4, 0, math.round(34 * es))
+			meta.layout.CellSize = UDim2.new(0.5, -4, 0, math.round(32 * es))
 		end
 	end
 end
@@ -2095,7 +2102,7 @@ makeToggle(playerPage, "Enable No Clip Matrix", false, function(state)
 end, "shield")
 
 do
-	local ijBtn, ijLbl = makeButton(playerPage, "Infinite Jump Matrix: STANDBY", function() end, "boot", 34)
+	local ijBtn, ijLbl = makeButton(playerPage, "Infinite Jump Matrix: STANDBY", function() end, "boot", 32)
 	if ijBtn then
 		ijBtn.MouseButton1Click:Connect(function()
 			runOnce("inf_jump_toggle", 0.25, function()
@@ -2140,7 +2147,7 @@ do
 				local b = makeButton(listContainer, "Teleport to: " .. p.DisplayName .. " (@" .. p.Name .. ")", function()
 					local tHrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
 					if tHrp then teleport(tHrp.CFrame) end
-				end, "burger", 34)
+				end, "burger", 32)
 			end
 		end
 	end
@@ -2938,7 +2945,7 @@ do
 		end)
 	end
 
-	local row = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 1, ZIndex = 15 }, boxesPage)
+	local row = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 32), BackgroundTransparency = 1, ZIndex = 15 }, boxesPage)
 	if row then
 		safeNew("UIGridLayout", { CellSize = UDim2.new(0.333, -6, 1, 0), CellPadding = UDim2.new(0, 8, 0, 0) }, row)
 		for _, cat in ipairs({ "Bread", "Meat & Cheese", "Lettuce" }) do
@@ -2946,7 +2953,7 @@ do
 				HubState.pendingBoxCategory = cat
 				if confirmLbl then confirmLbl.Text = "Warning: " .. cat .. " boxes will open now. Continue?" end
 				if confirmBox then confirmBox.Visible = true end
-			end, "bun", 34)
+			end, "bun", 32)
 		end
 	end
 
@@ -3071,12 +3078,12 @@ end
 do
 	makeButton(settingsPage, "Config File: WinterHub_CookBurgers_Config.json", function() end, "server", 30)
 
-	makeSlider(settingsPage, "Main UI Scale", 0.5, 1.5, ConfigState.uiScale, function(val)
+	makeSlider(settingsPage, "Main UI Scale", 0.5, 1.6, ConfigState.uiScale, function(val)
 		ConfigState.uiScale = val
 		refreshScale()
 	end, "server", 2)
 
-	makeSlider(settingsPage, "Buttons, Tabs & Text Size", 0.6, 1.3, ConfigState.elementScale, function(val)
+	makeSlider(settingsPage, "Buttons, Tabs & Text Size", 0.5, 1.3, ConfigState.elementScale, function(val)
 		ConfigState.elementScale = val
 		if HubState.applyElementSizing then
 			HubState.applyElementSizing()
@@ -3091,8 +3098,8 @@ do
 	end, "server", 2)
 
 	makeButton(settingsPage, "Reset Sizing To Defaults", function()
-		ConfigState.uiScale = 1.35
-		ConfigState.elementScale = 0.92
+		ConfigState.uiScale = 1.45
+		ConfigState.elementScale = 0.85
 		ConfigState.reopenScale = 0.85
 		refreshScale()
 		if HubState.applyElementSizing then HubState.applyElementSizing() end
@@ -3118,6 +3125,6 @@ task.spawn(function()
 	elseif HubState.revealMainHub then
 		HubState.revealMainHub()
 	end
-	sendNotification("WinterHub V21", "Bigger UI + compact boxes active.")
-	print("[WinterHub V21] Loaded cleanly.")
+	sendNotification("WinterHub V22", "Bigger UI + separate element scale active.")
+	print("[WinterHub V22] Loaded cleanly.")
 end)

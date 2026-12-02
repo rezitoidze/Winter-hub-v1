@@ -1,4 +1,4 @@
--- WINTERHUB: COOK BURGERS NOEL V13 (CHUNK 1/3 - READABLE TEXT, LOADING SCREEN + SHATTER & UI CORE)
+-- WINTERHUB: COOK BURGERS NOEL V14 (CHUNK 1/3 - NEXT-LEVEL SNOW ANIMATIONS & ICE UI CORE)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -60,7 +60,8 @@ local HubState = {
 	loadingDone = false,
 	loadingPlaying = false,
 	revealMainHub = nil,
-	runInitialLoadingScreen = nil
+	runInitialLoadingScreen = nil,
+	activeTabPill = nil
 }
 
 local function getCustomFont()
@@ -164,7 +165,6 @@ local COLORS = {
 	HumanRed = Color3.fromRGB(255, 75, 85)
 }
 
--- Applies white interior + cyan outline to any TextLabel / TextButton / TextBox
 local function styleReadableText(textObj, outlineColor, thickness)
 	if not textObj then return end
 	pcall(function()
@@ -249,6 +249,46 @@ local function makeDraggable(frame, inputObjectFrame)
 			)
 		end
 	end)
+end
+
+-- Sweeping frost-light sheen across buttons and cards on hover/pulse
+local function addFrostSheen(targetFrame, cornerRadiusPx, zIdx)
+	if not targetFrame then return nil end
+	local sheenHolder = safeNew("Frame", {
+		Name = "FrostSheenHolder",
+		Size = UDim2.new(1, 0, 1, 0),
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		ZIndex = zIdx or ((targetFrame.ZIndex or 15) + 1)
+	}, targetFrame)
+	if not sheenHolder then return nil end
+	if cornerRadiusPx then
+		safeNew("UICorner", { CornerRadius = UDim.new(0, cornerRadiusPx) }, sheenHolder)
+	end
+
+	local beam = safeNew("Frame", {
+		Name = "SheenBeam",
+		Size = UDim2.new(0.32, 0, 1.8, 0),
+		Position = UDim2.new(-0.45, 0, -0.4, 0),
+		Rotation = 22,
+		BackgroundColor3 = COLORS.SnowBright,
+		BackgroundTransparency = 0.72,
+		BorderSizePixel = 0,
+		ZIndex = sheenHolder.ZIndex
+	}, sheenHolder)
+
+	local function sweep(duration)
+		if not beam or not beam.Parent then return end
+		beam.Position = UDim2.new(-0.45, 0, -0.4, 0)
+		beam.BackgroundTransparency = 0.72
+		local tw = TweenService:Create(beam, TweenInfo.new(duration or 0.55, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
+			Position = UDim2.new(1.35, 0, -0.4, 0),
+			BackgroundTransparency = 0.92
+		})
+		tw:Play()
+	end
+
+	return { Holder = sheenHolder, Sweep = sweep }
 end
 
 local function buildSnowflakeOrbIcon(parent, sizePx, posUDim2, zIdx)
@@ -475,11 +515,11 @@ local function addFrostSparkle(parent, xScale, yScale, sizePx, zIdx)
 
 	task.spawn(function()
 		local phase = math.random() * math.pi * 2
-		while spark and spark.Parent and task.wait(0.05) do
-			phase += 0.14
-			local s = 0.65 + (math.sin(phase) * 0.35)
+		while spark and spark.Parent and task.wait(0.04) do
+			phase += 0.16
+			local s = 0.55 + (math.sin(phase) * 0.45)
 			spark.Size = UDim2.new(0, (sizePx or 10) * s, 0, (sizePx or 10) * s)
-			spark.Rotation = (spark.Rotation + 1.2) % 360
+			spark.Rotation = (spark.Rotation + 2.2) % 360
 		end
 	end)
 	return spark
@@ -487,23 +527,25 @@ end
 
 local function spawnTabClickSnowBurst(buttonFrame)
 	if not buttonFrame or not buttonFrame.Parent then return end
-	for i = 1, 18 do
+	for i = 1, 24 do
 		local flake = safeNew("Frame", {
 			Name = "TabClickSnow",
-			Size = UDim2.new(0, math.random(4, 8), 0, math.random(4, 8)),
+			Size = UDim2.new(0, math.random(4, 9), 0, math.random(4, 9)),
 			Position = UDim2.new(math.random(10, 90) / 100, 0, math.random(18, 82) / 100, 0),
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			BackgroundColor3 = (i % 2 == 0) and COLORS.SnowBright or COLORS.GlowAccent,
+			Rotation = math.random(-35, 35),
+			BackgroundColor3 = (i % 3 == 0) and COLORS.GlowAccent or COLORS.SnowBright,
 			BackgroundTransparency = 0.02,
 			BorderSizePixel = 0,
 			ZIndex = (buttonFrame.ZIndex or 15) + 6
 		}, buttonFrame)
 		if flake then
-			safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, flake)
-			local driftX = flake.Position.X.Scale + (math.random(-34, 34) / 100)
-			local driftY = math.clamp(flake.Position.Y.Scale + (math.random(22, 72) / 100), 0.08, 1.3)
-			local tw = TweenService:Create(flake, TweenInfo.new(math.random(48, 92) / 100, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			safeNew("UICorner", { CornerRadius = UDim.new(i % 4 == 0 and 0.25 or 1, 0) }, flake)
+			local driftX = flake.Position.X.Scale + (math.random(-38, 38) / 100)
+			local driftY = math.clamp(flake.Position.Y.Scale + (math.random(20, 78) / 100), 0.05, 1.35)
+			local tw = TweenService:Create(flake, TweenInfo.new(math.random(45, 90) / 100, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 				Position = UDim2.new(driftX, 0, driftY, 0),
+				Rotation = flake.Rotation + math.random(-140, 140),
 				Size = UDim2.new(0, 2, 0, 2),
 				BackgroundTransparency = 1
 			})
@@ -530,14 +572,14 @@ local function attachSnowAnimation(parentFrame, flakeCount, cornerRadiusPx, zIdx
 	end
 
 	task.spawn(function()
-		for i = 1, (flakeCount or 22) do
+		for i = 1, (flakeCount or 26) do
 			if not snowLayer.Parent then break end
-			local size = math.random(3, 6)
+			local size = math.random(3, 7)
 			local flake = safeNew("Frame", {
 				Size = UDim2.new(0, size, 0, size),
 				Position = UDim2.new(math.random(), 0, math.random(-100, 100) / 100, 0),
-				BackgroundColor3 = (i % 4 == 0) and COLORS.GlowSecondary or COLORS.SnowBright,
-				BackgroundTransparency = math.random(12, 48) / 100,
+				BackgroundColor3 = (i % 3 == 0) and COLORS.GlowSecondary or COLORS.SnowBright,
+				BackgroundTransparency = math.random(10, 42) / 100,
 				BorderSizePixel = 0,
 				ZIndex = snowLayer.ZIndex
 			}, snowLayer)
@@ -545,8 +587,8 @@ local function attachSnowAnimation(parentFrame, flakeCount, cornerRadiusPx, zIdx
 				safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, flake)
 				task.spawn(function()
 					while flake.Parent do
-						local duration = math.random(4, 9)
-						local sway = math.random(-16, 16) / 100
+						local duration = math.random(32, 75) / 10
+						local sway = math.random(-22, 22) / 100
 						local targetX = math.clamp(flake.Position.X.Scale + sway, 0.02, 0.98)
 						local tw = TweenService:Create(flake, TweenInfo.new(duration, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
 							Position = UDim2.new(targetX, 0, 1.08, 0)
@@ -559,7 +601,7 @@ local function attachSnowAnimation(parentFrame, flakeCount, cornerRadiusPx, zIdx
 					end
 				end)
 			end
-			if i % 6 == 0 then task.wait(0.03) end
+			if i % 6 == 0 then task.wait(0.02) end
 		end
 	end)
 	return snowLayer
@@ -567,6 +609,7 @@ end
 
 local function addTaperedIcicle(parent, xScale, xOffset, widthPx, heightPx, zIdx)
 	local segments = 6
+	local segList = {}
 	for s = 1, segments do
 		local t0 = (s - 1) / segments
 		local t1 = s / segments
@@ -585,7 +628,25 @@ local function addTaperedIcicle(parent, xScale, xOffset, widthPx, heightPx, zIdx
 		}, parent)
 		if seg then
 			safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, seg)
+			table.insert(segList, { Frame = seg, BaseX = xScale, BaseOff = xOffset - (segW / 2), Ratio = t0 })
 		end
+	end
+
+	-- Gentle breeze sway along lower icicle segments
+	if #segList > 1 then
+		task.spawn(function()
+			local phase = math.random() * math.pi * 2
+			while parent and parent.Parent and task.wait(0.05) do
+				phase += 0.08
+				local swayPx = math.sin(phase) * 1.4
+				for idx = 2, #segList do
+					local item = segList[idx]
+					if item.Frame and item.Frame.Parent then
+						item.Frame.Position = UDim2.new(item.BaseX, item.BaseOff + (swayPx * item.Ratio), 0, item.Frame.Position.Y.Offset)
+					end
+				end
+			end
+		end)
 	end
 end
 
@@ -699,7 +760,7 @@ end
 
 local primaryParent, fallbackParent = getGuiParent()
 local gui = safeNew("ScreenGui", {
-	Name = "WinterHubV13",
+	Name = "WinterHubV14",
 	ResetOnSpawn = false,
 	DisplayOrder = 999,
 	IgnoreGuiInset = true
@@ -707,7 +768,7 @@ local gui = safeNew("ScreenGui", {
 
 if not gui and fallbackParent then
 	gui = safeNew("ScreenGui", {
-		Name = "WinterHubV13",
+		Name = "WinterHubV14",
 		ResetOnSpawn = false,
 		DisplayOrder = 999,
 		IgnoreGuiInset = true
@@ -765,8 +826,8 @@ local uiGradient = safeNew("UIGradient", {
 if uiGradient then
 	task.spawn(function()
 		local rot = 0
-		while gui and gui.Parent and task.wait(0.04) do
-			rot = (rot + 2) % 360
+		while gui and gui.Parent and task.wait(0.035) do
+			rot = (rot + 3) % 360
 			uiGradient.Rotation = rot
 		end
 	end)
@@ -804,9 +865,10 @@ if frostGloss then
 	}, frostGloss)
 end
 
-addFrostSparkle(main, 0.34, 0.24, 11, 16)
-addFrostSparkle(main, 0.78, 0.31, 13, 16)
-addFrostSparkle(main, 0.62, 0.72, 9, 16)
+addFrostSparkle(main, 0.34, 0.24, 12, 16)
+addFrostSparkle(main, 0.78, 0.31, 14, 16)
+addFrostSparkle(main, 0.62, 0.72, 10, 16)
+addFrostSparkle(main, 0.45, 0.86, 11, 16)
 
 buildSculptedSnowAndIce(main, {
 	canopyHeight = 28,
@@ -816,7 +878,7 @@ buildSculptedSnowAndIce(main, {
 	icicleScale = 1.22
 })
 makeDraggable(main, main)
-attachSnowAnimation(main, 38, 22, 12)
+attachSnowAnimation(main, 44, 22, 12)
 
 local function sendNotification(titleText, bodyText)
 	if not gui or not gui.Parent then return end
@@ -835,8 +897,10 @@ local function sendNotification(titleText, bodyText)
 		safeNew("UICorner", { CornerRadius = UDim.new(0, 14) }, notifFrame)
 		safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 1.6 }, notifFrame)
 		buildSculptedSnowAndIce(notifFrame, { canopyHeight = 14, lobeCount = 7, bottomIcicles = true, bottomIcicleCount = 4, icicleScale = 1.0 })
-		attachSnowAnimation(notifFrame, 12, 14, 51)
+		attachSnowAnimation(notifFrame, 14, 14, 51)
 		buildSnowflakeOrbIcon(notifFrame, 32, UDim2.new(0, 27, 0.5, 2), 52)
+		local nSheen = addFrostSheen(notifFrame, 14, 51)
+		if nSheen and nSheen.Sweep then task.delay(0.2, function() nSheen.Sweep(0.6) end) end
 
 		makeReadableLabel(notifFrame, {
 			Size = UDim2.new(1, -54, 0, 20),
@@ -861,7 +925,7 @@ local function sendNotification(titleText, bodyText)
 			ZIndex = 52
 		}, COLORS.TextOutlineCyan, 1.1)
 
-		TweenService:Create(notifFrame, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Position = UDim2.new(1, -272, 0, 56) }):Play()
+		TweenService:Create(notifFrame, TweenInfo.new(0.45, Enum.EasingStyle.Back), { Position = UDim2.new(1, -272, 0, 56) }):Play()
 		task.delay(4, function()
 			if not notifFrame.Parent then return end
 			local out = TweenService:Create(notifFrame, TweenInfo.new(0.3, Enum.EasingStyle.Quad), { Position = UDim2.new(1, 40, 0, 56) })
@@ -903,7 +967,8 @@ do
 		if btnIce then btnIce.BackgroundTransparency = 0.55 end
 
 		btn.MouseEnter:Connect(function()
-			TweenService:Create(btn, TweenInfo.new(0.18), { BackgroundColor3 = activeColor, Size = UDim2.new(0, 28, 0, 28) }):Play()
+			TweenService:Create(btn, TweenInfo.new(0.2, Enum.EasingStyle.Back), { BackgroundColor3 = activeColor, Size = UDim2.new(0, 29, 0, 29) }):Play()
+			if btnIce then TweenService:Create(btnIce, TweenInfo.new(0.25), { Rotation = btnIce.Rotation + 120 }):Play() end
 		end)
 		btn.MouseLeave:Connect(function()
 			TweenService:Create(btn, TweenInfo.new(0.18), { BackgroundColor3 = COLORS.InnerCard, Size = UDim2.new(0, 26, 0, 26) }):Play()
@@ -950,6 +1015,20 @@ local tabHolder = safeNew("ScrollingFrame", {
 safeNew("UIListLayout", { Padding = UDim.new(0, 5), HorizontalAlignment = Enum.HorizontalAlignment.Center }, tabHolder)
 safeNew("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 18) }, tabHolder)
 
+-- Sliding glowing frost accent bar on active tab
+local activeTabBar = safeNew("Frame", {
+	Name = "ActiveTabGlowBar",
+	Size = UDim2.new(0, 4, 0, 22),
+	Position = UDim2.new(0, 10, 0, 114),
+	BackgroundColor3 = COLORS.SnowBright,
+	BorderSizePixel = 0,
+	ZIndex = 18
+}, sidebar)
+if activeTabBar then
+	safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, activeTabBar)
+	safeNew("UIStroke", { Thickness = 1.2, Color = COLORS.GlowAccent }, activeTabBar)
+end
+
 local container = safeNew("Frame", {
 	Size = UDim2.new(1, -154, 1, 0),
 	Position = UDim2.new(0, 154, 0, 0),
@@ -967,8 +1046,12 @@ local header = safeNew("Frame", {
 local headerBadge = buildSnowflakeOrbIcon(header, 28, UDim2.new(0, 28, 0.5, 0), 15)
 if headerBadge then
 	task.spawn(function()
-		while gui and gui.Parent and task.wait(0.05) do
-			headerBadge.Rotation = (headerBadge.Rotation + 1.5) % 360
+		local phase = 0
+		while gui and gui.Parent and task.wait(0.04) do
+			phase += 0.09
+			headerBadge.Rotation = (headerBadge.Rotation + 2.2) % 360
+			local s = 27 + (math.sin(phase) * 2.5)
+			headerBadge.Size = UDim2.new(0, s, 0, s)
 		end
 	end)
 end
@@ -1001,6 +1084,14 @@ do
 	}, sidebar)
 	safeNew("UICorner", { CornerRadius = UDim.new(0, 14) }, profileCard)
 	safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 1.2 }, profileCard)
+	local pSheen = addFrostSheen(profileCard, 14, 14)
+	if pSheen and pSheen.Sweep then
+		task.spawn(function()
+			while gui and gui.Parent and task.wait(4.5) do
+				pSheen.Sweep(0.7)
+			end
+		end)
+	end
 
 	local pAvatar = safeNew("ImageLabel", {
 		Size = UDim2.new(0, 34, 0, 34),
@@ -1093,6 +1184,14 @@ local function createPage(isGrid)
 	return page
 end
 
+local function updateActiveTabIndicator(tabBtn)
+	if not activeTabBar or not tabBtn then return end
+	local relY = tabBtn.AbsolutePosition.Y - sidebar.AbsolutePosition.Y + 6
+	TweenService:Create(activeTabBar, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+		Position = UDim2.new(0, 10, 0, relY)
+	}):Play()
+end
+
 local function makeTab(label, targetPage)
 	local b = safeNew("TextButton", {
 		Size = UDim2.new(0, 138, 0, 34),
@@ -1106,6 +1205,7 @@ local function makeTab(label, targetPage)
 
 	safeNew("UICorner", { CornerRadius = UDim.new(0, 10) }, b)
 	local bStroke = safeNew("UIStroke", { Thickness = 1.2, Color = COLORS.GlassBorder, Transparency = 1 }, b)
+	local tabSheen = addFrostSheen(b, 10, 15)
 	local flakeIcon = buildSnowflakeOrbIcon(b, 18, UDim2.new(0, 17, 0.5, 0), 16)
 	if flakeIcon then flakeIcon.BackgroundTransparency = 0.25 end
 
@@ -1126,8 +1226,13 @@ local function makeTab(label, targetPage)
 
 	b.MouseEnter:Connect(function()
 		playSound(156750593, 0.3)
+		if tabSheen and tabSheen.Sweep then tabSheen.Sweep(0.45) end
 		if flakeIcon then
-			TweenService:Create(flakeIcon, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Rotation = flakeIcon.Rotation + 90, BackgroundTransparency = 0 }):Play()
+			TweenService:Create(flakeIcon, TweenInfo.new(0.28, Enum.EasingStyle.Back), {
+				Rotation = flakeIcon.Rotation + 120,
+				Size = UDim2.new(0, 21, 0, 21),
+				BackgroundTransparency = 0
+			}):Play()
 		end
 		if targetPage and not targetPage.Visible then
 			TweenService:Create(b, TweenInfo.new(0.18), { BackgroundTransparency = 0.65 }):Play()
@@ -1135,11 +1240,14 @@ local function makeTab(label, targetPage)
 	end)
 
 	b.MouseLeave:Connect(function()
+		if flakeIcon then
+			TweenService:Create(flakeIcon, TweenInfo.new(0.2), {
+				Size = UDim2.new(0, 18, 0, 18),
+				BackgroundTransparency = (targetPage and targetPage.Visible) and 0 or 0.25
+			}):Play()
+		end
 		if targetPage and not targetPage.Visible then
 			TweenService:Create(b, TweenInfo.new(0.18), { BackgroundTransparency = 1 }):Play()
-			if flakeIcon then
-				TweenService:Create(flakeIcon, TweenInfo.new(0.2), { BackgroundTransparency = 0.25 }):Play()
-			end
 		end
 	end)
 
@@ -1147,6 +1255,7 @@ local function makeTab(label, targetPage)
 		runOnce("tab_" .. label, 0.18, function()
 			playSound(CLICK_SOUND_ID, 0.45)
 			spawnTabClickSnowBurst(b)
+			if tabSheen and tabSheen.Sweep then tabSheen.Sweep(0.5) end
 			for _, p in ipairs(HubState.pages) do
 				if p then p.Visible = false end
 			end
@@ -1161,12 +1270,25 @@ local function makeTab(label, targetPage)
 					if stroke then stroke.Transparency = 1 end
 				end
 			end
-			if targetPage then targetPage.Visible = true end
-			if title then title.Text = label end
+			if targetPage then
+				targetPage.Visible = true
+				targetPage.Position = UDim2.new(0, 16, 0, 0)
+				TweenService:Create(targetPage, TweenInfo.new(0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+					Position = UDim2.new(0, 0, 0, 0)
+				}):Play()
+			end
+			if title then
+				title.Text = label
+				title.Position = UDim2.new(0, 58, 0, 0)
+				TweenService:Create(title, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+					Position = UDim2.new(0, 48, 0, 0)
+				}):Play()
+			end
+			updateActiveTabIndicator(b)
 			TweenService:Create(b, TweenInfo.new(0.2), { BackgroundTransparency = 0.36 }):Play()
 			if bText then styleReadableText(bText, COLORS.TextOutlineBright, 1.45) end
 			if flakeIcon then
-				TweenService:Create(flakeIcon, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Rotation = flakeIcon.Rotation + 180, BackgroundTransparency = 0 }):Play()
+				TweenService:Create(flakeIcon, TweenInfo.new(0.32, Enum.EasingStyle.Back), { Rotation = flakeIcon.Rotation + 180, BackgroundTransparency = 0 }):Play()
 			end
 			if bStroke then bStroke.Transparency = 0.15 end
 		end)
@@ -1215,12 +1337,14 @@ local function makeButton(parent, text, callback, customStyle)
 		BackgroundColor3 = COLORS.InnerCard,
 		BackgroundTransparency = 0.36,
 		Text = "",
+		ClipsDescendants = true,
 		ZIndex = 15
 	}, parent)
 	if not button then return nil, nil, nil end
 
 	safeNew("UICorner", { CornerRadius = UDim.new(0, 12) }, button)
 	local bStroke = safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 1.2 }, button)
+	local btnSheen = addFrostSheen(button, 12, 15)
 	local leftBadge = buildCookBurgersBadge(button, customStyle or inferCookBurgersStyle(text), 16)
 
 	local btnLabel = makeReadableLabel(button, {
@@ -1238,26 +1362,28 @@ local function makeButton(parent, text, callback, customStyle)
 
 	button.MouseEnter:Connect(function()
 		playSound(156750593, 0.35)
-		TweenService:Create(button, TweenInfo.new(0.2), { BackgroundTransparency = 0.14 }):Play()
-		if bStroke then TweenService:Create(bStroke, TweenInfo.new(0.2), { Color = COLORS.GlowSecondary }):Play() end
+		if btnSheen and btnSheen.Sweep then btnSheen.Sweep(0.45) end
+		TweenService:Create(button, TweenInfo.new(0.22, Enum.EasingStyle.Back), { BackgroundTransparency = 0.12 }):Play()
+		if bStroke then TweenService:Create(bStroke, TweenInfo.new(0.2), { Color = COLORS.GlowSecondary, Thickness = 1.6 }):Play() end
 		if btnLabel then styleReadableText(btnLabel, COLORS.TextOutlineBright, 1.5) end
-		if leftBadge then TweenService:Create(leftBadge, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Rotation = 8 }):Play() end
+		if leftBadge then TweenService:Create(leftBadge, TweenInfo.new(0.28, Enum.EasingStyle.Back), { Rotation = 10, Size = UDim2.new(0, 24, 0, 24) }):Play() end
 	end)
 	button.MouseLeave:Connect(function()
 		TweenService:Create(button, TweenInfo.new(0.2), { BackgroundTransparency = 0.36 }):Play()
-		if bStroke then TweenService:Create(bStroke, TweenInfo.new(0.2), { Color = COLORS.GlassBorder }):Play() end
+		if bStroke then TweenService:Create(bStroke, TweenInfo.new(0.2), { Color = COLORS.GlassBorder, Thickness = 1.2 }):Play() end
 		if btnLabel then styleReadableText(btnLabel, COLORS.TextOutlineCyan, 1.25) end
-		if leftBadge then TweenService:Create(leftBadge, TweenInfo.new(0.2), { Rotation = 0 }):Play() end
+		if leftBadge then TweenService:Create(leftBadge, TweenInfo.new(0.2), { Rotation = 0, Size = UDim2.new(0, 22, 0, 22) }):Play() end
 	end)
 	button.MouseButton1Click:Connect(function()
 		runOnce("btn_" .. tostring(button) .. "_" .. tostring(text), 0.3, function()
 			playSound(CLICK_SOUND_ID, 0.45)
 			spawnTabClickSnowBurst(button)
+			if btnSheen and btnSheen.Sweep then btnSheen.Sweep(0.45) end
 			if leftBadge then
-				TweenService:Create(leftBadge, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Rotation = -12 }):Play()
-				task.delay(0.15, function()
+				TweenService:Create(leftBadge, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Rotation = -16, Size = UDim2.new(0, 25, 0, 25) }):Play()
+				task.delay(0.18, function()
 					if leftBadge.Parent then
-						TweenService:Create(leftBadge, TweenInfo.new(0.2), { Rotation = 0 }):Play()
+						TweenService:Create(leftBadge, TweenInfo.new(0.22), { Rotation = 0, Size = UDim2.new(0, 22, 0, 22) }):Play()
 					end
 				end)
 			end
@@ -1272,11 +1398,13 @@ local function makeToggle(parent, text, default, callback, customStyle)
 		Size = UDim2.new(1, 0, 0, 42),
 		BackgroundColor3 = COLORS.InnerCard,
 		BackgroundTransparency = 0.36,
+		ClipsDescendants = true,
 		ZIndex = 15
 	}, parent)
 	if not toggleFrame then return nil end
 	safeNew("UICorner", { CornerRadius = UDim.new(0, 12) }, toggleFrame)
-	safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 1.1 }, toggleFrame)
+	local tStroke = safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 1.1 }, toggleFrame)
+	local tSheen = addFrostSheen(toggleFrame, 12, 15)
 	buildCookBurgersBadge(toggleFrame, customStyle or inferCookBurgersStyle(text), 16)
 
 	local label = makeReadableLabel(toggleFrame, {
@@ -1303,17 +1431,25 @@ local function makeToggle(parent, text, default, callback, customStyle)
 	local switchIce = buildSnowflakeOrbIcon(switch, 18, default and UDim2.new(1, -11, 0.5, 0) or UDim2.new(0, 11, 0.5, 0), 17)
 
 	local active = default
+	switch.MouseEnter:Connect(function()
+		if tSheen and tSheen.Sweep then tSheen.Sweep(0.45) end
+		if tStroke then TweenService:Create(tStroke, TweenInfo.new(0.2), { Color = COLORS.GlowSecondary }):Play() end
+	end)
+	switch.MouseLeave:Connect(function()
+		if tStroke then TweenService:Create(tStroke, TweenInfo.new(0.2), { Color = COLORS.GlassBorder }):Play() end
+	end)
 	switch.MouseButton1Click:Connect(function()
 		runOnce("tgl_" .. tostring(switch) .. "_" .. tostring(text), 0.25, function()
 			playSound(CLICK_SOUND_ID, 0.45)
 			spawnTabClickSnowBurst(toggleFrame)
+			if tSheen and tSheen.Sweep then tSheen.Sweep(0.45) end
 			active = not active
-			TweenService:Create(switch, TweenInfo.new(0.22), { BackgroundColor3 = active and COLORS.GlowAccent or COLORS.GlassDeep }):Play()
+			TweenService:Create(switch, TweenInfo.new(0.24, Enum.EasingStyle.Back), { BackgroundColor3 = active and COLORS.GlowAccent or COLORS.GlassDeep }):Play()
 			if label then styleReadableText(label, active and COLORS.TextOutlineBright or COLORS.TextOutlineCyan, active and 1.45 or 1.2) end
 			if switchIce then
-				TweenService:Create(switchIce, TweenInfo.new(0.25, Enum.EasingStyle.Back), {
+				TweenService:Create(switchIce, TweenInfo.new(0.28, Enum.EasingStyle.Back), {
 					Position = active and UDim2.new(1, -11, 0.5, 0) or UDim2.new(0, 11, 0.5, 0),
-					Rotation = active and 180 or 0
+					Rotation = active and 240 or 0
 				}):Play()
 			end
 			pcall(callback, active)
@@ -1374,7 +1510,9 @@ local function makeSlider(parent, text, min, max, default, callback, customStyle
 	local sliding = false
 	local function updateSlider(input)
 		local fraction = math.clamp((input.Position.X - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
-		if fill then fill.Size = UDim2.new(fraction, 0, 1, 0) end
+		if fill then
+			TweenService:Create(fill, TweenInfo.new(0.08, Enum.EasingStyle.Quad), { Size = UDim2.new(fraction, 0, 1, 0) }):Play()
+		end
 		local value = math.round(min + (fraction * (max - min)))
 		if label then label.Text = text .. ": " .. value end
 		pcall(callback, value)
@@ -1410,10 +1548,10 @@ end
 local function animateElementsStaggered()
 	for idx, tabBtn in ipairs(HubState.tabs) do
 		if tabBtn then
-			tabBtn.Position = UDim2.new(0, -14, 0, 0)
+			tabBtn.Position = UDim2.new(0, -18, 0, 0)
 			task.delay(idx * 0.02, function()
 				if not tabBtn.Parent then return end
-				TweenService:Create(tabBtn, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+				TweenService:Create(tabBtn, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 					Position = UDim2.new(0, 0, 0, 0)
 				}):Play()
 			end)
@@ -1426,20 +1564,22 @@ HubState.revealMainHub = function()
 	refreshScale()
 	local targetScale = uiScale and uiScale.Scale or 0.9
 	main.Visible = true
-	main.Position = UDim2.new(0.5, 0, 0.46, 0)
-	if uiScale then uiScale.Scale = targetScale * 0.86 end
+	main.Position = UDim2.new(0.5, 0, 0.45, 0)
+	if uiScale then uiScale.Scale = targetScale * 0.84 end
 
 	if uiScale then
-		TweenService:Create(uiScale, TweenInfo.new(0.38, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = targetScale }):Play()
+		TweenService:Create(uiScale, TweenInfo.new(0.42, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = targetScale }):Play()
 	end
-	TweenService:Create(main, TweenInfo.new(0.38, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, 0, 0.5, 0) }):Play()
+	TweenService:Create(main, TweenInfo.new(0.42, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, 0, 0.5, 0) }):Play()
+	task.delay(0.1, function()
+		if autoFarmTab then updateActiveTabIndicator(autoFarmTab) end
+	end)
 	animateElementsStaggered()
 end
 
--- FULL WINTERHUB LOADING SCREEN:
--- Dark navy winter forest & snowy mountains + falling snow + rotating ice crystal +
--- WINTERHUB icy title forming from ice + frozen glass loading bar filling with blue energy +
--- spinning snowflake above % + freeze-over at 100% -> shatter into ice particles!
+-- ULTRA-COOL WINTERHUB LOADING SCREEN:
+-- Blizzard sweeps + dark navy winter forest & snowy mountains + orbiting frost rings & crystal facets +
+-- WINTERHUB title shimmer + frozen glass bar with energy wave + spinning snowflake + freeze & shatter!
 HubState.runInitialLoadingScreen = function()
 	if HubState.loadingPlaying or HubState.loadingDone then
 		if HubState.revealMainHub then HubState.revealMainHub() end
@@ -1462,7 +1602,6 @@ HubState.runInitialLoadingScreen = function()
 		return
 	end
 
-	-- Dark navy sky gradient + distant snowy mountains + winter pine silhouettes
 	safeNew("UIGradient", {
 		Rotation = 90,
 		Color = ColorSequence.new({
@@ -1494,7 +1633,7 @@ HubState.runInitialLoadingScreen = function()
 	}, loader)
 	if mtnSnow then safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, mtnSnow) end
 
-	local forestBase = safeNew("Frame", {
+	safeNew("Frame", {
 		Name = "DarkNavyForest",
 		Size = UDim2.new(1.1, 0, 0.28, 0),
 		Position = UDim2.new(-0.05, 0, 0.74, 0),
@@ -1503,11 +1642,10 @@ HubState.runInitialLoadingScreen = function()
 		ZIndex = 122
 	}, loader)
 
-	-- Pine tree silhouettes across the forest ridge
-	for t = 1, 26 do
+	for t = 1, 28 do
 		local treeW = math.random(26, 48)
 		local treeH = math.random(44, 86)
-		local tx = (t - 1) / 25
+		local tx = (t - 1) / 27
 		local pine = safeNew("Frame", {
 			Size = UDim2.new(0, treeW, 0, treeH),
 			Position = UDim2.new(tx, -treeW / 2, 0.74, -treeH * 0.45),
@@ -1518,33 +1656,29 @@ HubState.runInitialLoadingScreen = function()
 		if pine then
 			safeNew("UICorner", { CornerRadius = UDim.new(0, 12) }, pine)
 			local snowCap = safeNew("Frame", {
-				Size = UDim2.new(0.85, 0, 0, 8),
-				Position = UDim2.new(0.075, 0, 0, 2),
+				Size = UDim2.new(0, treeW * 0.84, 0, 7),
+				Position = UDim2.new(tx, -treeW * 0.42, 0.74, -treeH * 0.42),
 				BackgroundColor3 = Color3.fromRGB(195, 235, 255),
 				BackgroundTransparency = 0.25,
 				BorderSizePixel = 0,
 				ZIndex = 123
 			}, loader)
-			if snowCap then
-				snowCap.Position = UDim2.new(tx, -treeW * 0.42, 0.74, -treeH * 0.42)
-				snowCap.Size = UDim2.new(0, treeW * 0.84, 0, 7)
-				safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, snowCap)
-			end
+			if snowCap then safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, snowCap) end
 		end
 	end
 
-	-- Continuous realistic falling snow + glowing frost particles during loading
+	-- Realistic falling snowflakes + glowing frost particles + wind gusts
 	local snowActive = true
 	task.spawn(function()
-		for i = 1, 65 do
+		for i = 1, 80 do
 			if not snowActive or not loader.Parent then break end
-			local sz = math.random(3, 7)
-			local isGlow = (i % 4 == 0)
+			local sz = math.random(3, 8)
+			local isGlow = (i % 3 == 0)
 			local flake = safeNew("Frame", {
 				Size = UDim2.new(0, sz, 0, sz),
 				Position = UDim2.new(math.random(), 0, math.random(-100, 10) / 100, 0),
 				BackgroundColor3 = isGlow and COLORS.GlowAccent or COLORS.SnowBright,
-				BackgroundTransparency = isGlow and 0.1 or math.random(15, 45) / 100,
+				BackgroundTransparency = isGlow and 0.08 or math.random(12, 42) / 100,
 				BorderSizePixel = 0,
 				ZIndex = 124
 			}, loader)
@@ -1552,8 +1686,8 @@ HubState.runInitialLoadingScreen = function()
 				safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, flake)
 				task.spawn(function()
 					while snowActive and flake.Parent do
-						local dur = math.random(24, 48) / 10
-						local targetX = math.clamp(flake.Position.X.Scale + (math.random(-18, 18) / 100), 0.02, 0.98)
+						local dur = math.random(20, 44) / 10
+						local targetX = math.clamp(flake.Position.X.Scale + (math.random(-24, 24) / 100), 0.02, 0.98)
 						local tw = TweenService:Create(flake, TweenInfo.new(dur, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
 							Position = UDim2.new(targetX, 0, 1.06, 0)
 						})
@@ -1565,34 +1699,61 @@ HubState.runInitialLoadingScreen = function()
 					end
 				end)
 			end
-			if i % 10 == 0 then task.wait(0.02) end
+			if i % 12 == 0 then task.wait(0.02) end
 		end
 	end)
 
-	-- Center large glowing ice crystal (slow rotation)
+	-- Center large glowing ice crystal + orbiting frost ring + orbiting mini crystals
 	local crystalHolder = safeNew("Frame", {
 		Name = "CenterIceCrystal",
-		Size = UDim2.new(0, 110, 0, 110),
-		Position = UDim2.new(0.5, 0, 0.31, 0),
+		Size = UDim2.new(0, 130, 0, 130),
+		Position = UDim2.new(0.5, 0, 0.30, 0),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundTransparency = 1,
 		ZIndex = 125
 	}, loader)
 
+	local orbitRing = nil
 	if crystalHolder then
+		orbitRing = safeNew("Frame", {
+			Name = "OrbitFrostRing",
+			Size = UDim2.new(0, 104, 0, 104),
+			Position = UDim2.new(0.5, 0, 0.5, 0),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			BackgroundTransparency = 1,
+			ZIndex = 124
+		}, crystalHolder)
+		if orbitRing then
+			safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, orbitRing)
+			safeNew("UIStroke", { Thickness = 1.6, Color = COLORS.GlowAccent, Transparency = 0.25 }, orbitRing)
+			for m = 1, 4 do
+				local ang = math.rad((m - 1) * 90)
+				local mini = safeNew("Frame", {
+					Size = UDim2.new(0, 10, 0, 10),
+					Position = UDim2.new(0.5 + math.cos(ang) * 0.5, 0, 0.5 + math.sin(ang) * 0.5, 0),
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Rotation = 45,
+					BackgroundColor3 = COLORS.SnowBright,
+					BorderSizePixel = 0,
+					ZIndex = 126
+				}, orbitRing)
+				if mini then safeNew("UICorner", { CornerRadius = UDim.new(0, 2) }, mini) end
+			end
+		end
+
 		local outerShard = safeNew("Frame", {
-			Size = UDim2.new(0, 68, 0, 68),
+			Size = UDim2.new(0, 72, 0, 72),
 			Position = UDim2.new(0.5, 0, 0.5, 0),
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Rotation = 45,
 			BackgroundColor3 = Color3.fromRGB(92, 214, 255),
-			BackgroundTransparency = 0.2,
+			BackgroundTransparency = 0.18,
 			BorderSizePixel = 0,
 			ZIndex = 125
 		}, crystalHolder)
 		if outerShard then
 			safeNew("UICorner", { CornerRadius = UDim.new(0, 10) }, outerShard)
-			safeNew("UIStroke", { Thickness = 2.5, Color = COLORS.SnowBright }, outerShard)
+			safeNew("UIStroke", { Thickness = 2.6, Color = COLORS.SnowBright }, outerShard)
 			safeNew("UIGradient", {
 				Rotation = 135,
 				Color = ColorSequence.new({
@@ -1604,12 +1765,12 @@ HubState.runInitialLoadingScreen = function()
 		end
 
 		local innerShard = safeNew("Frame", {
-			Size = UDim2.new(0, 42, 0, 42),
+			Size = UDim2.new(0, 44, 0, 44),
 			Position = UDim2.new(0.5, 0, 0.5, 0),
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Rotation = 45,
 			BackgroundColor3 = Color3.fromRGB(185, 246, 255),
-			BackgroundTransparency = 0.12,
+			BackgroundTransparency = 0.1,
 			BorderSizePixel = 0,
 			ZIndex = 126
 		}, crystalHolder)
@@ -1619,18 +1780,33 @@ HubState.runInitialLoadingScreen = function()
 		end
 
 		task.spawn(function()
+			local pulse = 0
 			while snowActive and crystalHolder and crystalHolder.Parent and task.wait(0.03) do
-				crystalHolder.Rotation = (crystalHolder.Rotation + 0.65) % 360
+				pulse += 0.08
+				crystalHolder.Rotation = (crystalHolder.Rotation + 0.75) % 360
+				if orbitRing and orbitRing.Parent then
+					orbitRing.Rotation = (orbitRing.Rotation - 1.6) % 360
+					local sc = 1 + (math.sin(pulse) * 0.06)
+					orbitRing.Size = UDim2.new(0, 104 * sc, 0, 104 * sc)
+				end
 			end
 		end)
 	end
 
-	-- WINTERHUB icy blue title forming from ice
-	local titleIce = makeReadableLabel(loader, {
-		Name = "WinterHubIceTitle",
-		Size = UDim2.new(0, 420, 0, 52),
+	-- WINTERHUB icy blue title forming from ice + animated frost sheen sweep
+	local titleBox = safeNew("Frame", {
+		Name = "TitleShimmerBox",
+		Size = UDim2.new(0, 430, 0, 54),
 		Position = UDim2.new(0.5, 0, 0.48, 0),
 		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		ZIndex = 127
+	}, loader)
+
+	local titleIce = makeReadableLabel(titleBox, {
+		Name = "WinterHubIceTitle",
+		Size = UDim2.new(1, 0, 1, 0),
 		BackgroundTransparency = 1,
 		Text = "WINTERHUB",
 		FontFace = CUSTOM_FONT_BOLD,
@@ -1639,10 +1815,12 @@ HubState.runInitialLoadingScreen = function()
 		ZIndex = 127
 	}, COLORS.TextOutlineBright, 2.4)
 
+	local titleSheen = addFrostSheen(titleBox, 8, 128)
+
 	-- Frozen glass loading bar filling with blue energy + freezing over as it fills
 	local barFrame = safeNew("Frame", {
 		Name = "FrozenLoadingBar",
-		Size = UDim2.new(0, 310, 0, 20),
+		Size = UDim2.new(0, 320, 0, 22),
 		Position = UDim2.new(0.5, 0, 0.64, 0),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundColor3 = Color3.fromRGB(16, 48, 86),
@@ -1683,12 +1861,16 @@ HubState.runInitialLoadingScreen = function()
 	}, barFrame)
 	if freezeOverlay then safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, freezeOverlay) end
 
-	-- Spinning snowflake above the percentage
-	local spinFlake = buildSnowflakeOrbIcon(loader, 24, UDim2.new(0.5, 0, 0.565, 0), 128)
+	-- Spinning snowflake above the percentage with energy pulse
+	local spinFlake = buildSnowflakeOrbIcon(loader, 26, UDim2.new(0.5, 0, 0.56, 0), 128)
 	if spinFlake then
 		task.spawn(function()
-			while snowActive and spinFlake and spinFlake.Parent and task.wait(0.03) do
-				spinFlake.Rotation = (spinFlake.Rotation + 5) % 360
+			local tPhase = 0
+			while snowActive and spinFlake and spinFlake.Parent and task.wait(0.025) do
+				tPhase += 0.14
+				spinFlake.Rotation = (spinFlake.Rotation + 6.5) % 360
+				local sz = 25 + (math.sin(tPhase) * 3)
+				spinFlake.Size = UDim2.new(0, sz, 0, sz)
 			end
 		end)
 	end
@@ -1708,15 +1890,18 @@ HubState.runInitialLoadingScreen = function()
 	TweenService:Create(loader, TweenInfo.new(0.45, Enum.EasingStyle.Quad), { BackgroundTransparency = 0.08 }):Play()
 	task.wait(0.35)
 
-	-- 2. WINTERHUB logo forms from ice
+	-- 2. WINTERHUB logo forms from ice + sweeps frost gleam
 	if titleIce then
-		titleIce.Size = UDim2.new(0, 520, 0, 64)
+		titleIce.Size = UDim2.new(1.18, 0, 1.18, 0)
 		TweenService:Create(titleIce, TweenInfo.new(0.55, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 			TextTransparency = 0,
-			Size = UDim2.new(0, 420, 0, 52)
+			Size = UDim2.new(1, 0, 1, 0)
 		}):Play()
+		if titleSheen and titleSheen.Sweep then
+			task.delay(0.35, function() titleSheen.Sweep(0.75) end)
+		end
 	end
-	task.wait(0.45)
+	task.wait(0.48)
 
 	-- 3. Loading bar slowly freezes as it fills to 100%
 	for p = 1, 100 do
@@ -1741,41 +1926,41 @@ HubState.runInitialLoadingScreen = function()
 		ZIndex = 135
 	}, gui)
 	if fullFreeze then
-		TweenService:Create(fullFreeze, TweenInfo.new(0.18, Enum.EasingStyle.Quad), { BackgroundTransparency = 0.32 }):Play()
+		TweenService:Create(fullFreeze, TweenInfo.new(0.18, Enum.EasingStyle.Quad), { BackgroundTransparency = 0.26 }):Play()
 	end
 	task.wait(0.24)
 
 	snowActive = false
 	if loader and loader.Parent then loader:Destroy() end
 
-	-- Reveal the main hub right behind the shattering ice shards
 	if HubState.revealMainHub then HubState.revealMainHub() end
 
-	-- Spawn shattering ice shards across the screen
-	for s = 1, 42 do
-		local shardW = math.random(14, 34)
-		local shardH = math.random(18, 42)
-		local startX = math.random(8, 92) / 100
-		local startY = math.random(8, 92) / 100
+	-- Explosive radial + falling ice shard burst
+	for s = 1, 56 do
+		local shardW = math.random(12, 36)
+		local shardH = math.random(16, 44)
+		local startX = math.random(6, 94) / 100
+		local startY = math.random(6, 94) / 100
 		local shard = safeNew("Frame", {
 			Name = "ShatterShard",
 			Size = UDim2.new(0, shardW, 0, shardH),
 			Position = UDim2.new(startX, 0, startY, 0),
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Rotation = math.random(-45, 45),
+			Rotation = math.random(-55, 55),
 			BackgroundColor3 = (s % 2 == 0) and COLORS.SnowBright or Color3.fromRGB(120, 222, 255),
-			BackgroundTransparency = 0.1,
+			BackgroundTransparency = 0.06,
 			BorderSizePixel = 0,
 			ZIndex = 140
 		}, gui)
 		if shard then
 			safeNew("UICorner", { CornerRadius = UDim.new(0, 4) }, shard)
-			safeNew("UIStroke", { Thickness = 1.2, Color = COLORS.SnowBright }, shard)
-			local vx = (startX - 0.5) * 0.65 + (math.random(-20, 20) / 100)
-			local vy = math.clamp(startY + math.random(18, 45) / 100, 0.1, 1.25)
-			local tw = TweenService:Create(shard, TweenInfo.new(math.random(45, 80) / 100, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-				Position = UDim2.new(math.clamp(startX + vx, 0, 1), 0, vy, 0),
-				Rotation = shard.Rotation + math.random(-120, 120),
+			safeNew("UIStroke", { Thickness = 1.3, Color = COLORS.SnowBright }, shard)
+			local vx = (startX - 0.5) * 0.85 + (math.random(-24, 24) / 100)
+			local vy = (startY - 0.5) * 0.45 + math.random(22, 55) / 100
+			local tw = TweenService:Create(shard, TweenInfo.new(math.random(48, 88) / 100, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+				Position = UDim2.new(math.clamp(startX + vx, -0.1, 1.1), 0, math.clamp(startY + vy, -0.1, 1.3), 0),
+				Rotation = shard.Rotation + math.random(-190, 190),
+				Size = UDim2.new(0, 2, 0, 2),
 				BackgroundTransparency = 1
 			})
 			tw:Play()
@@ -1796,7 +1981,7 @@ HubState.runInitialLoadingScreen = function()
 	HubState.loadingPlaying = false
 	HubState.loadingDone = true
 end
--- WINTERHUB: COOK BURGERS NOEL V13 (CHUNK 2/3 - MORPH TAB, AUTO SPAMMER & TELEPORTS)
+-- WINTERHUB: COOK BURGERS NOEL V14 (CHUNK 2/3 - MORPH TAB, AUTO SPAMMER & TELEPORTS)
 
 local function firePathAction(list)
 	local cur = workspace
@@ -2234,7 +2419,7 @@ workspace.DescendantRemoving:Connect(function(obj)
 	if HubState.uiButtons[obj] then HubState.uiButtons[obj]:Destroy(); HubState.uiButtons[obj] = nil end
 	HubState.trackedMoney[obj] = nil
 end)
--- WINTERHUB: COOK BURGERS NOEL V13 (CHUNK 3/3 - SHARED VAULT->MOUTH->DROP ENGINE + CLEAN REOPEN)
+-- WINTERHUB: COOK BURGERS NOEL V14 (CHUNK 3/3 - SHARED VAULT->MOUTH->DROP ENGINE + ANIMATED REOPEN)
 
 local VAULT_CF = CFrame.new(-26.6894855, 93.9886703, -155.725723)
 local REGISTER_CF = CFrame.new(
@@ -2298,7 +2483,6 @@ local function ensureRatMorphIfDeadOrNormal(shouldContinue)
 	return isPlayerRat()
 end
 
--- SHARED VAULT -> MOUTH -> DROP PIPELINE (USED BY BOTH AUTO FARM AND TP MONEY TO PLAYER)
 local function snapshotMoneyKeys()
 	local keys = {}
 	for obj, _ in pairs(HubState.trackedMoney) do
@@ -2537,7 +2721,7 @@ local function runMoneyCycle(getDropCFrame, isRunning, timerState, useRegisterRe
 	return false
 end
 
--- TP MONEY TAB (USES THE EXACT SAME VAULT -> MOUTH -> DROP FLOW, DROPPING AT TARGET PLAYER)
+-- TP MONEY TAB (VAULT -> MOUTH -> DROP AT TARGET PLAYER)
 do
 	local headerInfo = makeReadableLabel(tpMoneyPage, {
 		Size = UDim2.new(1, 0, 0, 36),
@@ -2717,6 +2901,7 @@ do
 			safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, selectBtn)
 			selectBtn.MouseButton1Click:Connect(function()
 				runOnce("tpselect_" .. p.UserId, 0.2, function()
+					spawnTabClickSnowBurst(row)
 					HubState.tpMoneyTargetPlayer = p
 					refreshTargetLabel()
 					sendNotification("Target Selected", "TP Money loop will drop cash at " .. p.Name .. ".")
@@ -2737,6 +2922,7 @@ do
 			safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, btn)
 			btn.MouseButton1Click:Connect(function()
 				runOnce("tpmoney_" .. p.UserId, 0.35, function()
+					spawnTabClickSnowBurst(row)
 					HubState.tpMoneyTargetPlayer = p
 					refreshTargetLabel()
 					local tHrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
@@ -2809,6 +2995,7 @@ do
 			safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, tpB)
 			tpB.MouseButton1Click:Connect(function()
 				runOnce("esptp_" .. p.UserId, 0.25, function()
+					spawnTabClickSnowBurst(card)
 					local tHrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
 					if tHrp then teleport(tHrp.CFrame) end
 				end)
@@ -3041,7 +3228,7 @@ do
 		safeNew("UICorner", { CornerRadius = UDim.new(0, 18) }, win)
 		safeNew("UIStroke", { Thickness = 2, Color = COLORS.GlassBorder }, win)
 		buildSculptedSnowAndIce(win, { canopyHeight = 14, lobeCount = 7, bottomIcicles = true, bottomIcicleCount = 4, icicleScale = 1.0 })
-		attachSnowAnimation(win, 12, 18, 56)
+		attachSnowAnimation(win, 14, 18, 56)
 		local hdr = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 34), Position = UDim2.new(0, 0, 0, 12), BackgroundColor3 = COLORS.SidebarBg, BackgroundTransparency = 0.3, ZIndex = 57 }, win)
 		buildSnowflakeOrbIcon(hdr, 20, UDim2.new(0, 20, 0.5, 0), 58)
 		makeDraggable(win, hdr)
@@ -3062,7 +3249,7 @@ do
 	end
 end
 
--- SERVER & REOPEN BUTTON (NO LOADING SCREEN SPAM WHEN SHOWING UI AGAIN)
+-- SERVER & ANIMATED REOPEN BUTTON (NO LOADING SCREEN SPAM WHEN SHOWING UI AGAIN)
 makeButton(serverPage, "Rejoin Same Server Instance", function()
 	TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, player)
 end, "server")
@@ -3074,9 +3261,22 @@ do
 		safeNew("UICorner", { CornerRadius = UDim.new(0, 12) }, openBtn)
 		safeNew("UIStroke", { Thickness = 1.8, Color = COLORS.GlassBorder }, openBtn)
 		buildSculptedSnowAndIce(openBtn, { canopyHeight = 11, lobeCount = 5, bottomIcicles = true, bottomIcicleCount = 3, icicleScale = 0.85 })
-		attachSnowAnimation(openBtn, 10, 12, 61)
+		attachSnowAnimation(openBtn, 12, 12, 61)
+		local openSheen = addFrostSheen(openBtn, 12, 61)
 		makeDraggable(openBtn, openBtn)
-		HubState.setToggleButtonVisible = function(v) openBtn.Visible = v end
+		HubState.setToggleButtonVisible = function(v)
+			openBtn.Visible = v
+			if v and openSheen and openSheen.Sweep then
+				openSheen.Sweep(0.6)
+			end
+		end
+		openBtn.MouseEnter:Connect(function()
+			if openSheen and openSheen.Sweep then openSheen.Sweep(0.45) end
+			TweenService:Create(openBtn, TweenInfo.new(0.2, Enum.EasingStyle.Back), { Size = UDim2.new(0, 176, 0, 41) }):Play()
+		end)
+		openBtn.MouseLeave:Connect(function()
+			TweenService:Create(openBtn, TweenInfo.new(0.18), { Size = UDim2.new(0, 168, 0, 38) }):Play()
+		end)
 		openBtn.MouseButton1Click:Connect(function()
 			runOnce("reopen_hub", 0.25, function()
 				playSound(CLICK_SOUND_ID, 0.45)
@@ -3103,6 +3303,6 @@ task.spawn(function()
 	elseif HubState.revealMainHub then
 		HubState.revealMainHub()
 	end
-	sendNotification("WinterHub V13", "Ice UI, loading shatter & readable text ready.")
-	print("[WinterHub V13] Loaded cleanly.")
+	sendNotification("WinterHub V14", "Enhanced frost animations, 100% shatter & readable text ready.")
+	print("[WinterHub V14] Loaded cleanly.")
 end)

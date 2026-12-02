@@ -627,7 +627,7 @@ local topMenuTitle = makeReadableLabel(gui, {
 	ZIndex = 20
 }, COLORS.TextOutlineBright, 1.4)
 
-local BASE_W, BASE_H = 760, 445
+local BASE_W, BASE_H = 990, 510
 local main = safeNew("Frame", {
 	Name = "MainHub",
 	Size = UDim2.new(0, BASE_W, 0, BASE_H),
@@ -670,8 +670,8 @@ makeDraggable(main, main)
 
 local innerGlass = safeNew("Frame", {
 	Name = "InnerIceGlassArea",
-	Size = UDim2.new(1, -48, 1, -78),
-	Position = UDim2.new(0, 24, 0, 42),
+	Size = UDim2.new(1, -12, 1, -66),
+	Position = UDim2.new(0, 6, 0, 34),
 	BackgroundTransparency = 1,
 	ClipsDescendants = true,
 	ZIndex = 12
@@ -681,7 +681,7 @@ attachSnowAnimation(innerGlass, 22, 14, 12)
 
 -- LEFT SIDEBAR (Tall rounded frosted blue column matching screenshot)
 local sidebar = safeNew("Frame", {
-	Size = UDim2.new(0, 174, 1, -4),
+	Size = UDim2.new(0, 244, 1, -4),
 	Position = UDim2.new(0, 0, 0, 2),
 	BackgroundColor3 = COLORS.SidebarBg,
 	BackgroundTransparency = 0.24,
@@ -767,8 +767,8 @@ do
 end
 
 local tabHolder = safeNew("ScrollingFrame", {
-	Size = UDim2.new(1, 0, 1, -66),
-	Position = UDim2.new(0, 0, 0, 64),
+	Size = UDim2.new(1, 0, 1, -90),
+	Position = UDim2.new(0, 0, 0, 86),
 	BackgroundTransparency = 1,
 	ScrollBarThickness = 2,
 	ScrollBarImageColor3 = COLORS.GlowAccent,
@@ -777,21 +777,21 @@ local tabHolder = safeNew("ScrollingFrame", {
 	ZIndex = 14
 }, sidebar)
 safeNew("UIListLayout", {
-	Padding = UDim.new(0, 4),
+	Padding = UDim.new(0, 7),
 	HorizontalAlignment = Enum.HorizontalAlignment.Center
 }, tabHolder)
 safeNew("UIPadding", {
 	PaddingTop = UDim.new(0, 2),
 	PaddingBottom = UDim.new(0, 6),
-	PaddingLeft = UDim.new(0, 8),
-	PaddingRight = UDim.new(0, 8)
+	PaddingLeft = UDim.new(0, 10),
+	PaddingRight = UDim.new(0, 10)
 }, tabHolder)
 
 -- RIGHT PANEL CONTAINER (Large rounded frosted-blue box like screenshot)
 local rightPanel = safeNew("Frame", {
 	Name = "RightContentPanel",
-	Size = UDim2.new(1, -184, 1, -4),
-	Position = UDim2.new(0, 184, 0, 2),
+	Size = UDim2.new(1, -256, 1, -4),
+	Position = UDim2.new(0, 256, 0, 2),
 	BackgroundColor3 = COLORS.SidebarBg,
 	BackgroundTransparency = 0.24,
 	BorderSizePixel = 0,
@@ -802,8 +802,8 @@ safeNew("UIStroke", { Thickness = 1.25, Color = COLORS.GlassBorder, Transparency
 
 -- Top header bar inside right panel (Title on left, circular X and - buttons on right)
 local header = safeNew("Frame", {
-	Size = UDim2.new(1, -16, 0, 34),
-	Position = UDim2.new(0, 8, 0, 6),
+	Size = UDim2.new(1, -20, 0, 42),
+	Position = UDim2.new(0, 10, 0, 8),
 	BackgroundTransparency = 1,
 	ZIndex = 14
 }, rightPanel)
@@ -885,8 +885,8 @@ do
 end
 
 local pagesContainer = safeNew("Frame", {
-	Size = UDim2.new(1, -16, 1, -46),
-	Position = UDim2.new(0, 8, 0, 42),
+	Size = UDim2.new(1, -20, 1, -58),
+	Position = UDim2.new(0, 10, 0, 52),
 	BackgroundTransparency = 1,
 	ZIndex = 13
 }, rightPanel)
@@ -924,13 +924,13 @@ local function createPage(isGrid)
 	local layout = nil
 	if isGrid then
 		layout = safeNew("UIGridLayout", {
-			CellSize = UDim2.new(0.5, -4, 0, 42),
+			CellSize = UDim2.new(0.5, -4, 0, 52),
 			CellPadding = UDim2.new(0, 8, 0, 6),
 			SortOrder = Enum.SortOrder.LayoutOrder
 		}, page)
 	else
 		layout = safeNew("UIListLayout", {
-			Padding = UDim.new(0, 6),
+			Padding = UDim.new(0, 8),
 			SortOrder = Enum.SortOrder.LayoutOrder
 		}, page)
 	end
@@ -939,7 +939,7 @@ end
 
 local function makeTab(label, targetPage)
 	local b = safeNew("TextButton", {
-		Size = UDim2.new(1, 0, 0, 24),
+		Size = UDim2.new(1, 0, 0, 32),
 		BackgroundColor3 = COLORS.RowBg,
 		BackgroundTransparency = 0.25,
 		Text = "",
@@ -955,11 +955,11 @@ local function makeTab(label, targetPage)
 
 	local bText = makeReadableLabel(b, {
 		Name = "TabLabel",
-		Size = UDim2.new(1, -28, 1, 0),
-		Position = UDim2.new(0, 25, 0, 0),
+		Size = UDim2.new(1, -36, 1, 0),
+		Position = UDim2.new(0, 34, 0, 0),
 		BackgroundTransparency = 1,
 		Text = label,
-		TextSize = 11,
+		TextSize = 13,
 		FontFace = CUSTOM_FONT_BOLD,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
@@ -972,9 +972,9 @@ local function makeTab(label, targetPage)
 		button = b,
 		label = bText,
 		icon = flakeIcon,
-		baseHeight = 24,
-		baseTextSize = 11,
-		baseIconSize = 14
+		baseHeight = 32,
+		baseTextSize = 13,
+		baseIconSize = 18
 	})
 
 	b.MouseEnter:Connect(function()
@@ -1078,7 +1078,7 @@ if settingsTab then
 end
 
 local function makeButton(parent, text, callback, customStyle, fixedHeight, isSettingsRow)
-	local baseH = fixedHeight or (isSettingsRow and 44 or 42)
+	local baseH = fixedHeight or (isSettingsRow and 58 or 56)
 	local button = safeNew("TextButton", {
 		Size = UDim2.new(1, 0, 0, baseH),
 		BackgroundColor3 = COLORS.RowBg,
@@ -1096,11 +1096,11 @@ local function makeButton(parent, text, callback, customStyle, fixedHeight, isSe
 
 	local btnLabel = makeReadableLabel(button, {
 		Name = "ButtonLabel",
-		Size = UDim2.new(1, -44, 1, 0),
-		Position = UDim2.new(0, 38, 0, 0),
+		Size = UDim2.new(1, -58, 1, 0),
+		Position = UDim2.new(0, 50, 0, 0),
 		BackgroundTransparency = 1,
 		Text = text,
-		TextSize = isSettingsRow and 12 or 11.5,
+		TextSize = isSettingsRow and 14 or 13,
 		FontFace = CUSTOM_FONT_BOLD,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Center,
@@ -1114,8 +1114,8 @@ local function makeButton(parent, text, callback, customStyle, fixedHeight, isSe
 		badge = leftBadge,
 		fixedHeight = fixedHeight or (isSettingsRow and baseH or nil),
 		baseHeight = baseH,
-		baseTextSize = isSettingsRow and 12 or 11.5,
-		baseBadgeSize = 22,
+		baseTextSize = isSettingsRow and 14 or 13,
+		baseBadgeSize = 28,
 		isSettingsRow = isSettingsRow
 	}
 	table.insert(ElementRegistry.buttons, entry)
@@ -1144,7 +1144,7 @@ end
 
 local function makeToggle(parent, text, default, callback, customStyle)
 	local toggleFrame = safeNew("Frame", {
-		Size = UDim2.new(1, 0, 0, 42),
+		Size = UDim2.new(1, 0, 0, 64),
 		BackgroundColor3 = COLORS.RowBg,
 		BackgroundTransparency = 0.22,
 		ClipsDescendants = true,
@@ -1157,12 +1157,12 @@ local function makeToggle(parent, text, default, callback, customStyle)
 	local badge = buildCookBurgersBadge(toggleFrame, customStyle or inferCookBurgersStyle(text), 16)
 
 	local label = makeReadableLabel(toggleFrame, {
-		Size = UDim2.new(1, -92, 1, 0),
-		Position = UDim2.new(0, 38, 0, 0),
+		Size = UDim2.new(1, -124, 1, 0),
+		Position = UDim2.new(0, 50, 0, 0),
 		BackgroundTransparency = 1,
 		Text = text,
 		FontFace = CUSTOM_FONT_BOLD,
-		TextSize = 11.5,
+		TextSize = 13,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Center,
 		TextTruncate = Enum.TextTruncate.AtEnd,
@@ -1170,8 +1170,8 @@ local function makeToggle(parent, text, default, callback, customStyle)
 	}, COLORS.TextOutlineCyan, 1.0)
 
 	local switch = safeNew("TextButton", {
-		Size = UDim2.new(0, 40, 0, 20),
-		Position = UDim2.new(1, -48, 0.5, -10),
+		Size = UDim2.new(0, 48, 0, 24),
+		Position = UDim2.new(1, -58, 0.5, -12),
 		BackgroundColor3 = default and COLORS.GlowAccent or COLORS.GlassDeep,
 		Text = "",
 		ZIndex = 16
@@ -1185,9 +1185,9 @@ local function makeToggle(parent, text, default, callback, customStyle)
 		frame = toggleFrame,
 		label = label,
 		badge = badge,
-		baseHeight = 42,
-		baseTextSize = 11.5,
-		baseBadgeSize = 22
+		baseHeight = 64,
+		baseTextSize = 13,
+		baseBadgeSize = 28
 	})
 
 	local active = default
@@ -1220,7 +1220,7 @@ end
 
 local function makeSlider(parent, text, min, max, default, callback, customStyle, decimals, isSettingsRow)
 	local dec = decimals or 0
-	local baseH = isSettingsRow and 54 or 50
+	local baseH = isSettingsRow and 76 or 72
 	local function fmtVal(v)
 		if dec > 0 then
 			local mult = 10 ^ dec
@@ -1241,22 +1241,22 @@ local function makeSlider(parent, text, min, max, default, callback, customStyle
 	local badge = buildCookBurgersBadge(sliderFrame, customStyle or inferCookBurgersStyle(text), 16)
 
 	local label = makeReadableLabel(sliderFrame, {
-		Size = UDim2.new(1, -50, 0, 18),
-		Position = UDim2.new(0, 38, 0, 7),
+		Size = UDim2.new(1, -66, 0, 22),
+		Position = UDim2.new(0, 52, 0, 9),
 		BackgroundTransparency = 1,
 		Text = text .. ": " .. fmtVal(default),
 		FontFace = CUSTOM_FONT_BOLD,
-		TextSize = isSettingsRow and 12 or 11.5,
+		TextSize = isSettingsRow and 14 or 13,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Center,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 16
 	}, COLORS.TextOutlineCyan, 1.0)
 
-	local trackY = isSettingsRow and 34 or 31
+	local trackY = isSettingsRow and 50 or 46
 	local track = safeNew("Frame", {
-		Size = UDim2.new(1, -52, 0, 6),
-		Position = UDim2.new(0, 38, 0, trackY),
+		Size = UDim2.new(1, -70, 0, 7),
+		Position = UDim2.new(0, 52, 0, trackY),
 		BackgroundColor3 = Color3.fromRGB(22, 62, 118),
 		BorderSizePixel = 0,
 		ZIndex = 16
@@ -1302,8 +1302,8 @@ local function makeSlider(parent, text, min, max, default, callback, customStyle
 		badge = badge,
 		track = track,
 		baseHeight = baseH,
-		baseTextSize = isSettingsRow and 12 or 11.5,
-		baseBadgeSize = 22,
+		baseTextSize = isSettingsRow and 14 or 13,
+		baseBadgeSize = 28,
 		isSettingsRow = isSettingsRow
 	}
 	table.insert(ElementRegistry.sliders, entry)
@@ -1364,8 +1364,8 @@ end
 
 HubState.applyElementSizing = function()
 	local es = ConfigState.elementScale or 1.0
-	local textSz = math.clamp(math.round(11.5 * es), 9.5, 15)
-	local tabSz = math.clamp(math.round(11 * es), 9.5, 14)
+	local textSz = math.clamp(math.round(13 * es), 11, 16)
+	local tabSz = math.clamp(math.round(13 * es), 11, 15)
 
 	for _, item in ipairs(ElementRegistry.tabs) do
 		if item.button then
@@ -1388,7 +1388,7 @@ HubState.applyElementSizing = function()
 			item.label.TextSize = textSz
 		end
 		if item.badge then
-			local bSz = math.clamp(math.round(item.baseBadgeSize * es), 18, 26)
+			local bSz = math.clamp(math.round(item.baseBadgeSize * es), 22, 32)
 			item.badge.Size = UDim2.new(0, bSz, 0, bSz)
 		end
 	end
@@ -1401,7 +1401,7 @@ HubState.applyElementSizing = function()
 			item.label.TextSize = textSz
 		end
 		if item.badge then
-			local bSz = math.clamp(math.round(item.baseBadgeSize * es), 18, 26)
+			local bSz = math.clamp(math.round(item.baseBadgeSize * es), 22, 32)
 			item.badge.Size = UDim2.new(0, bSz, 0, bSz)
 		end
 	end
@@ -1415,17 +1415,17 @@ HubState.applyElementSizing = function()
 			item.label.TextSize = textSz
 		end
 		if item.track then
-			item.track.Position = UDim2.new(0, 38, 0, math.max(22, h - 18))
+			item.track.Position = UDim2.new(0, 52, 0, math.max(30, h - 26))
 		end
 		if item.badge then
-			local bSz = math.clamp(math.round(item.baseBadgeSize * es), 18, 26)
+			local bSz = math.clamp(math.round(item.baseBadgeSize * es), 22, 32)
 			item.badge.Size = UDim2.new(0, bSz, 0, bSz)
 		end
 	end
 
 	for _, meta in ipairs(pagesMeta) do
 		if meta.isGrid and meta.layout then
-			meta.layout.CellSize = UDim2.new(0.5, -4, 0, math.round(42 * es))
+			meta.layout.CellSize = UDim2.new(0.5, -4, 0, math.round(52 * es))
 		end
 	end
 end
@@ -3172,7 +3172,7 @@ do
 
 	makeButton(settingsPage, "Config File: WinterHub_CookBurgers_Config.json", function()
 		sendNotification("Config", "Profile: WinterHub_CookBurgers_Config.json")
-	end, "sliders", 44, true)
+	end, "sliders", 60, true)
 
 	local s2 = makeSlider(settingsPage, "Buttons, Tabs & Text Size", 0.7, 1.25, ConfigState.elementScale, function(val)
 		ConfigState.elementScale = val
@@ -3201,7 +3201,7 @@ do
 		if s2 then s2.setValue(1.0) end
 		if s3 then s3.setValue(1.0) end
 		sendNotification("Settings", "Sizing reset to defaults.")
-	end, "ring", 44, true)
+	end, "ring", 60, true)
 end
 
 if HubState.applyElementSizing then
@@ -3221,6 +3221,6 @@ task.spawn(function()
 	elseif HubState.revealMainHub then
 		HubState.revealMainHub()
 	end
-	sendNotification("WinterHub V25", "Layout matched to reference UI.")
+	sendNotification("WinterHub V25", "Updated wide winter layout matching the reference UI.")
 	print("[WinterHub V25] Loaded cleanly.")
 end)

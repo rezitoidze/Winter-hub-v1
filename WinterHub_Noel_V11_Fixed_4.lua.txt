@@ -1,4 +1,4 @@
--- WINTERHUB: COOK BURGERS NOEL V26.2 (FIXED TABS, CLEAN SETTINGS ROWS, FULL V26 FEATURES)
+-- WINTERHUB: COOK BURGERS NOEL V26.3 (LOCKED 1.00 SCALE + STRICT OUTER BORDER)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -260,16 +260,13 @@ local function makeDraggable(frame, inputObjectFrame)
 	end)
 end
 
-local function attachIceDecalBackdrop(parentFrame, zIdx, extraBleedX, extraBleedTop, extraBleedBottom)
+-- Contained inside parentFrame (no outside bleed)
+local function attachIceDecalBackdrop(parentFrame, zIdx)
 	if not parentFrame then return nil end
-	local bx = extraBleedX or 0
-	local bt = extraBleedTop or 0
-	local bb = extraBleedBottom or 0
-
 	local img = safeNew("ImageLabel", {
 		Name = "RealIceGuiDecal",
-		Size = UDim2.new(1, bx * 2, 1, bt + bb),
-		Position = UDim2.new(0, -bx, 0, -bt),
+		Size = UDim2.new(1, 0, 1, 0),
+		Position = UDim2.new(0, 0, 0, 0),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		Image = ICE_GUI_PRIMARY,
@@ -613,53 +610,63 @@ if not gui and fallbackParent then
 	}, fallbackParent)
 end
 
--- Fitted height so all 14 tabs and Settings rows fit cleanly without squeezing
+-- Locked 1.00 scale + ClipsDescendants = true so nothing ever exits or interrupts the UI
 local BASE_W, BASE_H = 630, 420
 local main = safeNew("Frame", {
 	Name = "MainHub",
 	Size = UDim2.new(0, BASE_W, 0, BASE_H),
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.new(0.5, 0, 0.5, 0),
-	BackgroundTransparency = 1,
+	BackgroundColor3 = COLORS.GlassDeep,
+	BackgroundTransparency = 0.25,
 	BorderSizePixel = 0,
-	ClipsDescendants = false,
+	ClipsDescendants = true,
 	Visible = false,
 	ZIndex = 10
 }, gui)
+safeNew("UICorner", { CornerRadius = UDim.new(0, 16) }, main)
 
-local uiScale = safeNew("UIScale", { Scale = ConfigState.uiScale }, main)
+local uiScale = safeNew("UIScale", { Scale = 1.0 }, main)
 local function refreshScale()
-	if not uiScale then return ConfigState.uiScale end
-	local vp = camera and camera.ViewportSize or Vector2.new(1280, 720)
-	local fitW = (vp.X - 24) / BASE_W
-	local fitH = (vp.Y - 24) / BASE_H
-	local computed = math.clamp(math.min(fitW, fitH, ConfigState.uiScale), 0.45, 1.45)
-	uiScale.Scale = computed
-	return computed
+	ConfigState.uiScale = 1.0
+	if uiScale then
+		uiScale.Scale = 1.0
+	end
+	return 1.0
 end
 refreshScale()
-if camera then
-	camera:GetPropertyChangedSignal("ViewportSize"):Connect(refreshScale)
-end
 
-local hubDecal = attachIceDecalBackdrop(main, 10, 14, 12, 16)
-if hubDecal then
-	hubDecal.AnchorPoint = Vector2.new(0.5, 0.5)
-	hubDecal.Size = UDim2.new(1, 28, 1, 28)
-	hubDecal.Position = UDim2.new(0.5, 0, 0.5, 0)
-end
+-- Contained backdrop + crisp outer border frame that keeps everything strictly inside
+attachIceDecalBackdrop(main, 10)
+
+local outerBorderFrame = safeNew("Frame", {
+	Name = "OuterBorderFrame",
+	Size = UDim2.new(1, 0, 1, 0),
+	Position = UDim2.new(0, 0, 0, 0),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	ClipsDescendants = true,
+	ZIndex = 30
+}, main)
+safeNew("UICorner", { CornerRadius = UDim.new(0, 16) }, outerBorderFrame)
+safeNew("UIStroke", {
+	Thickness = 2.5,
+	Color = COLORS.GlassBorder,
+	Transparency = 0.05
+}, outerBorderFrame)
+
 makeDraggable(main, main)
 
 local innerGlass = safeNew("Frame", {
 	Name = "InnerIceGlassArea",
-	Size = UDim2.new(1, -24, 1, -28),
-	Position = UDim2.new(0, 12, 0, 14),
+	Size = UDim2.new(1, -20, 1, -20),
+	Position = UDim2.new(0, 10, 0, 10),
 	BackgroundTransparency = 1,
 	ClipsDescendants = true,
 	ZIndex = 12
 }, main)
 
-attachSnowAnimation(innerGlass, 20, 14, 12)
+attachSnowAnimation(innerGlass, 20, 12, 12)
 
 -- Left Sidebar
 local sidebar = safeNew("Frame", {
@@ -668,9 +675,10 @@ local sidebar = safeNew("Frame", {
 	BackgroundColor3 = COLORS.SidebarBg,
 	BackgroundTransparency = 0.24,
 	BorderSizePixel = 0,
+	ClipsDescendants = true,
 	ZIndex = 13
 }, innerGlass)
-safeNew("UICorner", { CornerRadius = UDim.new(0, 14) }, sidebar)
+safeNew("UICorner", { CornerRadius = UDim.new(0, 12) }, sidebar)
 safeNew("UIStroke", { Thickness = 1.25, Color = COLORS.GlassBorder, Transparency = 0.22 }, sidebar)
 
 do
@@ -747,7 +755,6 @@ do
 	end
 end
 
--- Positioned cleanly below profileCard so top tabs are never clipped
 local tabHolder = safeNew("ScrollingFrame", {
 	Size = UDim2.new(1, 0, 1, -72),
 	Position = UDim2.new(0, 0, 0, 70),
@@ -756,6 +763,7 @@ local tabHolder = safeNew("ScrollingFrame", {
 	ScrollBarImageColor3 = COLORS.GlowAccent,
 	CanvasSize = UDim2.new(0, 0, 0, 0),
 	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	ClipsDescendants = true,
 	ZIndex = 14
 }, sidebar)
 safeNew("UIListLayout", {
@@ -778,15 +786,17 @@ local rightPanel = safeNew("Frame", {
 	BackgroundColor3 = COLORS.SidebarBg,
 	BackgroundTransparency = 0.24,
 	BorderSizePixel = 0,
+	ClipsDescendants = true,
 	ZIndex = 13
 }, innerGlass)
-safeNew("UICorner", { CornerRadius = UDim.new(0, 14) }, rightPanel)
+safeNew("UICorner", { CornerRadius = UDim.new(0, 12) }, rightPanel)
 safeNew("UIStroke", { Thickness = 1.25, Color = COLORS.GlassBorder, Transparency = 0.22 }, rightPanel)
 
 local header = safeNew("Frame", {
 	Size = UDim2.new(1, -16, 0, 38),
 	Position = UDim2.new(0, 8, 0, 6),
 	BackgroundTransparency = 1,
+	ClipsDescendants = true,
 	ZIndex = 14
 }, rightPanel)
 
@@ -807,6 +817,7 @@ local title = makeReadableLabel(header, {
 	TextXAlignment = Enum.TextXAlignment.Left,
 	FontFace = CUSTOM_FONT_BOLD,
 	TextSize = 19,
+	TextTruncate = Enum.TextTruncate.AtEnd,
 	ZIndex = 15
 }, COLORS.TextOutlineBright, 1.15)
 
@@ -869,6 +880,7 @@ local pagesContainer = safeNew("Frame", {
 	Size = UDim2.new(1, -16, 1, -48),
 	Position = UDim2.new(0, 8, 0, 44),
 	BackgroundTransparency = 1,
+	ClipsDescendants = true,
 	ZIndex = 13
 }, rightPanel)
 
@@ -890,6 +902,7 @@ local function createPage(isGrid)
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 		BorderSizePixel = 0,
+		ClipsDescendants = true,
 		Visible = false,
 		ZIndex = 14
 	}, pagesContainer)
@@ -1216,6 +1229,7 @@ local function makeSlider(parent, text, min, max, default, callback, customStyle
 		Size = UDim2.new(1, 0, 0, baseH),
 		BackgroundColor3 = COLORS.RowBg,
 		BackgroundTransparency = 0.22,
+		ClipsDescendants = true,
 		ZIndex = 15
 	}, parent)
 	if not sliderFrame then return nil end
@@ -1423,14 +1437,11 @@ end
 
 HubState.revealMainHub = function()
 	if not gui or not gui.Parent or not main then return end
-	local targetScale = refreshScale()
+	refreshScale()
 	main.Visible = true
 	main.Position = UDim2.new(0.5, 0, 0.48, 0)
-	if uiScale then uiScale.Scale = targetScale * 0.92 end
+	if uiScale then uiScale.Scale = 1.0 end
 
-	if uiScale then
-		TweenService:Create(uiScale, TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = targetScale }):Play()
-	end
 	TweenService:Create(main, TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, 0, 0.5, 0) }):Play()
 end
 
@@ -1447,6 +1458,7 @@ HubState.runInitialLoadingScreen = function()
 		BackgroundColor3 = Color3.fromRGB(6, 15, 32),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
+		ClipsDescendants = true,
 		ZIndex = 120
 	}, gui)
 	if not loader then
@@ -1499,7 +1511,7 @@ HubState.runInitialLoadingScreen = function()
 		end
 	end)
 
-	local titleIce = makeReadableLabel(loader, {
+	makeReadableLabel(loader, {
 		Name = "WinterHubIceTitle",
 		Size = UDim2.new(0, 420, 0, 52),
 		Position = UDim2.new(0.5, 0, 0.44, 0),
@@ -1689,13 +1701,17 @@ local function sendNotification(titleText, bodyText)
 	local notifFrame = safeNew("Frame", {
 		Size = UDim2.new(0, 248, 0, 56),
 		Position = UDim2.new(1, 40, 0, 48),
-		BackgroundTransparency = 1,
-		ClipsDescendants = false,
+		BackgroundColor3 = COLORS.GlassDeep,
+		BackgroundTransparency = 0.25,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
 		ZIndex = 50
 	}, gui)
 	if not notifFrame then return end
+	safeNew("UICorner", { CornerRadius = UDim.new(0, 10) }, notifFrame)
+	safeNew("UIStroke", { Thickness = 1.2, Color = COLORS.GlassBorder }, notifFrame)
 
-	attachIceDecalBackdrop(notifFrame, 50, 5, 4, 5)
+	attachIceDecalBackdrop(notifFrame, 50)
 	buildSnowflakeOrbIcon(notifFrame, 16, UDim2.new(0, 20, 0.5, 0), 52)
 
 	makeReadableLabel(notifFrame, {
@@ -2782,17 +2798,19 @@ do
 end
 
 do
-	local win = safeNew("Frame", { Name = "IceCashCalc", Size = UDim2.new(0, 268, 0, 190), Position = UDim2.new(0.5, 30, 0.5, -95), BackgroundTransparency = 1, Visible = false, ZIndex = 55 }, gui)
+	local win = safeNew("Frame", { Name = "IceCashCalc", Size = UDim2.new(0, 268, 0, 190), Position = UDim2.new(0.5, 30, 0.5, -95), BackgroundColor3 = COLORS.GlassDeep, BackgroundTransparency = 0.25, BorderSizePixel = 0, ClipsDescendants = true, Visible = false, ZIndex = 55 }, gui)
 	if win then
-		attachIceDecalBackdrop(win, 55, 8, 6, 8)
-		local hdr = safeNew("Frame", { Size = UDim2.new(1, -28, 0, 24), Position = UDim2.new(0, 14, 0, 24), BackgroundTransparency = 1, ZIndex = 57 }, win)
+		safeNew("UICorner", { CornerRadius = UDim.new(0, 12) }, win)
+		safeNew("UIStroke", { Thickness = 1.5, Color = COLORS.GlassBorder }, win)
+		attachIceDecalBackdrop(win, 55)
+		local hdr = safeNew("Frame", { Size = UDim2.new(1, -28, 0, 24), Position = UDim2.new(0, 14, 0, 12), BackgroundTransparency = 1, ZIndex = 57 }, win)
 		buildSnowflakeOrbIcon(hdr, 16, UDim2.new(0, 12, 0.5, 0), 58)
 		makeDraggable(win, hdr)
 		local xB = makeReadableButton(hdr, { Size = UDim2.new(0, 20, 0, 20), Position = UDim2.new(1, -22, 0.5, -10), BackgroundColor3 = COLORS.CloseActive, Text = "X", FontFace = CUSTOM_FONT_BOLD, TextSize = 10, ZIndex = 59 }, Color3.fromRGB(165, 35, 55), 0.95)
 		if xB then safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, xB); xB.MouseButton1Click:Connect(function() win.Visible = false end) end
-		local box = safeNew("TextBox", { Size = UDim2.new(0, 110, 0, 26), Position = UDim2.new(0, 18, 0, 56), BackgroundColor3 = COLORS.RowBg, BackgroundTransparency = 0.2, Text = "6", FontFace = CUSTOM_FONT_BOLD, TextSize = 11.5, TextColor3 = COLORS.TextWhite, ZIndex = 59 }, win)
+		local box = safeNew("TextBox", { Size = UDim2.new(0, 110, 0, 26), Position = UDim2.new(0, 18, 0, 48), BackgroundColor3 = COLORS.RowBg, BackgroundTransparency = 0.2, Text = "6", FontFace = CUSTOM_FONT_BOLD, TextSize = 11.5, TextColor3 = COLORS.TextWhite, ZIndex = 59 }, win)
 		if box then safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, box); safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.85, Transparency = 0.3 }, box); styleReadableText(box, COLORS.TextOutlineCyan, 0.95) end
-		local out = makeReadableLabel(win, { Size = UDim2.new(1, -36, 0, 48), Position = UDim2.new(0, 18, 0, 90), BackgroundColor3 = COLORS.RowBg, BackgroundTransparency = 0.25, Text = "", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Center, ZIndex = 58 }, COLORS.TextOutlineBright, 1.0)
+		local out = makeReadableLabel(win, { Size = UDim2.new(1, -36, 0, 48), Position = UDim2.new(0, 18, 0, 84), BackgroundColor3 = COLORS.RowBg, BackgroundTransparency = 0.25, Text = "", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Center, ZIndex = 58 }, COLORS.TextOutlineBright, 1.0)
 		if out then safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, out); safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.85, Transparency = 0.35 }, out); safeNew("UIPadding", { PaddingLeft = UDim.new(0, 8) }, out) end
 		local function refresh()
 			local secs = tonumber(box and box.Text) or HubState.desiredSecondsPer12
@@ -2815,8 +2833,10 @@ do
 		Name = "WinterHubReopenBtn",
 		Size = UDim2.new(0, BASE_REOPEN_W, 0, BASE_REOPEN_H),
 		Position = UDim2.new(0.5, -64, 0, 8),
-		BackgroundTransparency = 1,
-		ClipsDescendants = false,
+		BackgroundColor3 = COLORS.GlassDeep,
+		BackgroundTransparency = 0.25,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
 		Text = "WinterHub",
 		FontFace = CUSTOM_FONT_BOLD,
 		TextSize = 12,
@@ -2836,7 +2856,9 @@ do
 	end
 
 	if openBtn then
-		attachIceDecalBackdrop(openBtn, 59, 6, 4, 6)
+		safeNew("UICorner", { CornerRadius = UDim.new(0, 10) }, openBtn)
+		safeNew("UIStroke", { Thickness = 1.4, Color = COLORS.GlassBorder }, openBtn)
+		attachIceDecalBackdrop(openBtn, 59)
 		makeDraggable(openBtn, openBtn)
 		HubState.refreshReopenSize()
 		HubState.setToggleButtonVisible = function(v)
@@ -2868,11 +2890,11 @@ do
 end
 
 do
-	local s1 = makeSlider(settingsPage, "Main UI Scale", 0.5, 1.5, ConfigState.uiScale, function(val)
-		ConfigState.uiScale = val
+	local s1 = makeSlider(settingsPage, "Main UI Scale", 1.0, 1.0, 1.0, function(val)
+		ConfigState.uiScale = 1.0
 		refreshScale()
 	end, "sliders", 2, true)
-	if s1 then s1.setValue(ConfigState.uiScale) end
+	if s1 then s1.setValue(1.0) end
 
 	makeButton(settingsPage, "Config File: WinterHub_CookBurgers_Config.json", function()
 		sendNotification("Config", "Profile: WinterHub_CookBurgers_Config.json")
@@ -2917,6 +2939,6 @@ task.spawn(function()
 	elseif HubState.revealMainHub then
 		HubState.revealMainHub()
 	end
-	sendNotification("WinterHub V26.2", "Tabs and UI spacing fixed.")
-	print("[WinterHub V26.2] Loaded cleanly.")
+	sendNotification("WinterHub V26.3", "Scale locked to 1.00 with outer border.")
+	print("[WinterHub V26.3] Loaded cleanly.")
 end)

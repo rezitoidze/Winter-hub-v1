@@ -27,7 +27,7 @@ local CLICK_SOUND_ID = 72826565018765
 -- than many phone screens, causing it to render oversized and clipped off
 -- the edges (icicles cut off at the bottom, content cut off at the sides).
 local ConfigState = {
-	uiScale = 1.0,
+	uiScale = 1.25,
 	elementScale = 1.0,
 	reopenScale = 0.85
 }
@@ -967,7 +967,7 @@ end
 
 local function makeTab(label, targetPage)
 	local b = safeNew("TextButton", {
-		Size = UDim2.new(1, -10, 0, 27),
+		Size = UDim2.new(1, -16, 0, 24),
 		BackgroundColor3 = COLORS.InnerCard,
 		BackgroundTransparency = 1,
 		Text = "",
@@ -976,7 +976,7 @@ local function makeTab(label, targetPage)
 	}, tabHolder)
 	if not b then return nil end
 
-	safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, b)
+	safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, b)
 	local bStroke = safeNew("UIStroke", { Thickness = 0.7, Color = COLORS.GlassBorder, Transparency = 1 }, b)
 	local tabSheen = addFrostSheen(b, 8, 15)
 	local flakeIcon = buildSnowflakeOrbIcon(b, 14, UDim2.new(0, 14, 0.5, 0), 16)
@@ -3111,7 +3111,7 @@ do
 	end, "server", 2)
 
 	makeButton(settingsPage, "Reset Sizing To Defaults", function()
-		ConfigState.uiScale = 1.0
+		ConfigState.uiScale = 1.25
 		ConfigState.elementScale = 1.0
 		ConfigState.reopenScale = 0.85
 		refreshScale()

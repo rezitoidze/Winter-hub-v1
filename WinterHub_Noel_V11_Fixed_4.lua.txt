@@ -1,457 +1,1045 @@
-.new(1, 18, 1, 18),
-Position = UDim2.new(0.5, 0, 0.5, 0),
-AnchorPoint = Vector2.new(0.5, 0.5),
-BackgroundColor3 = Color3.fromRGB(38, 152, 238),
-BackgroundTransparency = 0.55,
-BorderSizePixel = 0,
-ClipsDescendants = false,
-ZIndex = 10
-}, mainFrame)
-if outerGlow then
-safeNew("UICorner", { CornerRadius = UDim.new(0, 22) }, outerGlow)
-safeNew("UIStroke", {
-Thickness = 3.2,
-Color = COLORS.GlowAccent,
-Transparency = 0.12
-}, outerGlow)
-end
-​local borderHolder = safeNew("Frame", {
-Name = "OuterSnowIcicleBorder",
-Size = UDim2.new(1, 10, 1, 12),
-Position = UDim2.new(0.5, 0, 0.5, 0),
-AnchorPoint = Vector2.new(0.5, 0.5),
-BackgroundColor3 = COLORS.GlassMain,
-BackgroundTransparency = 0.16,
-BorderSizePixel = 0,
-ClipsDescendants = false,
-ZIndex = 11
-}, mainFrame)
-if not borderHolder then return end
-​safeNew("UICorner", { CornerRadius = UDim.new(0, 18) }, borderHolder)
-safeNew("UIStroke", {
-Thickness = 2.0,
-Color = COLORS.GlassBorder,
-Transparency = 0.08
-}, borderHolder)
-​local topSnow = safeNew("Frame", {
-Name = "TopSnowBank",
-Size = UDim2.new(1, 8, 0, 20),
-Position = UDim2.new(0, -4, 0, -6),
-BackgroundColor3 = COLORS.SnowBright,
-BackgroundTransparency = 0.02,
-BorderSizePixel = 0,
-ZIndex = 13
-}, borderHolder)
-if topSnow then
-safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, topSnow)
-safeNew("UIStroke", { Thickness = 1.2, Color = COLORS.GlassBorder, Transparency = 0.2 }, topSnow)
-end
-​local icicleSpecs = {
-{ x = 56, w = 14, h = 24 },
-{ x = 158, w = 12, h = 18 },
-{ x = 282, w = 16, h = 28 },
-{ x = 415, w = 13, h = 20 },
-{ x = 528, w = 15, h = 25 }
+-- WINTERHUB: COOK BURGERS NOEL V26 (LARGE FITTED WINTER UI, FULL FUNCTIONALITY PRESERVED)
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local TeleportService = game:GetService("TeleportService")
+local SoundService = game:GetService("SoundService")
+local Debris = game:GetService("Debris")
+local VirtualUser = game:GetService("VirtualUser")
+
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+local startTime = os.time()
+
+local ICE_DECAL_ID = "77176756472474"
+local ICE_GUI_PRIMARY = "rbxassetid://" .. ICE_DECAL_ID
+local ICE_GUI_THUMB = "rbxthumb://type=Asset&id=" .. ICE_DECAL_ID .. "&w=420&h=420"
+local CLICK_SOUND_ID = 72826565018765
+
+local ConfigState = {
+	uiScale = 1.0,
+	elementScale = 1.0,
+	reopenScale = 1.0
 }
-for idx, spec in ipairs(icicleSpecs) do
-local icicle = safeNew("Frame", {
-Name = "BottomIcicle_" .. idx,
-Size = UDim2.new(0, spec.w, 0, spec.h),
-Position = UDim2.new(0, spec.x, 1, -2),
-BackgroundColor3 = Color3.fromRGB(165, 238, 255),
-BackgroundTransparency = 0.08,
-BorderSizePixel = 0,
-ZIndex = 13
-}, borderHolder)
-if icicle then
-safeNew("UICorner", { CornerRadius = UDim.new(0, math.floor(spec.w / 2)) }, icicle)
-safeNew("UIStroke", { Thickness = 1.1, Color = COLORS.SnowBright, Transparency = 0.15 }, icicle)
+
+HubState = {
+	pages = {},
+	tabs = {},
+	trackedMoney = {},
+	uiButtons = {},
+	moneyCount = 0,
+	trackedEspCards = {},
+	tpMoneyCards = {},
+	openedBoxHistory = {},
+	actionDebounces = {},
+	lastTpClock = 0,
+	antiAfkEnabled = false,
+	activeMicrowaveLoop = false,
+	activeExtinguisherLoop = false,
+	activeFridgeDoorLoop = false,
+	activeFreezerDoorLoop = false,
+	activeTrashLoop = false,
+	activePlateLoop = false,
+	activeSupplyLoop = false,
+	activeMeatCheeseLoop = false,
+	activeLettuceLoop = false,
+	godMode = false,
+	godHealthConn = nil,
+	currentSpeed = 16,
+	currentJump = 50,
+	infJumpActive = false,
+	noclipActive = false,
+	autoFarmActive = false,
+	farmSessionToken = 0,
+	tpMoneyToPlayerActive = false,
+	tpMoneyTargetPlayer = nil,
+	tpMoneySessionToken = 0,
+	stayHumanMode = false,
+	kutuAc = false,
+	kutuAcConnection = nil,
+	pendingBoxCategory = nil,
+	desiredSecondsPer12 = 6,
+	openButton = nil,
+	openButtonScale = nil,
+	setToggleButtonVisible = nil,
+	applyElementSizing = nil,
+	refreshReopenSize = nil,
+	sendNotification = nil,
+	loadingDone = false,
+	loadingPlaying = false,
+	revealMainHub = nil,
+	runInitialLoadingScreen = nil
+}
+
+local function getCustomFont()
+	local ok, f = pcall(function()
+		return Font.fromEnum(Enum.Font.FredokaOne)
+	end)
+	if ok and f then return f end
+	return Font.new("rbxasset://fonts/families/FredokaOne.json")
 end
+
+local CUSTOM_FONT = getCustomFont()
+local CUSTOM_FONT_BOLD = CUSTOM_FONT
+
+if not math.round then
+	math.round = function(x)
+		return math.floor(x + 0.5)
+	end
 end
+
+local function safeNew(className, props, parent)
+	local ok, inst = pcall(function()
+		local obj = Instance.new(className)
+		if props then
+			for k, v in pairs(props) do
+				pcall(function()
+					obj[k] = v
+				end)
+			end
+		end
+		if parent then
+			obj.Parent = parent
+		end
+		return obj
+	end)
+	return ok and inst or nil
 end
-​local primaryParent, fallbackParent = getGuiParent()
+
+local function getGuiParent()
+	local pGui = player:FindFirstChildOfClass("PlayerGui") or player:FindFirstChild("PlayerGui")
+	if typeof(gethui) == "function" then
+		local ok, hui = pcall(gethui)
+		if ok and hui and typeof(hui) == "Instance" then
+			local canWrite = pcall(function()
+				local probe = Instance.new("Folder")
+				probe.Parent = hui
+				probe:Destroy()
+			end)
+			if canWrite then
+				return hui, pGui
+			end
+		end
+	end
+	local okCore, core = pcall(function() return game:GetService("CoreGui") end)
+	if okCore and core then
+		local canWrite = pcall(function()
+			local probe = Instance.new("Folder")
+			probe.Parent = core
+			probe:Destroy()
+		end)
+		if canWrite then
+			return core, pGui
+		end
+	end
+	return pGui or game:GetService("CoreGui"), nil
+end
+
+local function getCharacter()
+	return player.Character
+end
+
+local function getHumanoid()
+	local c = getCharacter()
+	return c and c:FindFirstChildOfClass("Humanoid")
+end
+
+local function getHRP()
+	local c = getCharacter()
+	return c and c:FindFirstChild("HumanoidRootPart")
+end
+
+local COLORS = {
+	GlassMain = Color3.fromRGB(36, 134, 218),
+	GlassDeep = Color3.fromRGB(16, 68, 136),
+	GlassBorder = Color3.fromRGB(190, 246, 255),
+	SidebarBg = Color3.fromRGB(24, 104, 184),
+	InnerCard = Color3.fromRGB(30, 118, 198),
+	RowBg = Color3.fromRGB(28, 112, 192),
+	RowActive = Color3.fromRGB(46, 148, 232),
+	GlowAccent = Color3.fromRGB(115, 230, 255),
+	GlowSecondary = Color3.fromRGB(195, 250, 255),
+	CloseActive = Color3.fromRGB(255, 88, 108),
+	MinActive = Color3.fromRGB(58, 168, 245),
+	TextWhite = Color3.fromRGB(255, 255, 255),
+	TextSoftWhite = Color3.fromRGB(240, 248, 255),
+	TextOutlineCyan = Color3.fromRGB(10, 74, 132),
+	TextOutlineBright = Color3.fromRGB(12, 92, 158),
+	SnowBright = Color3.fromRGB(255, 255, 255),
+	RatBrown = Color3.fromRGB(142, 88, 48),
+	HumanRed = Color3.fromRGB(255, 75, 85),
+	StatusGreen = Color3.fromRGB(72, 235, 132)
+}
+
+local function styleReadableText(textObj, outlineColor, thickness)
+	if not textObj then return end
+	pcall(function()
+		textObj.TextColor3 = COLORS.TextWhite
+		local st = textObj:FindFirstChild("CyanTextOutline")
+		if not st then
+			st = Instance.new("UIStroke")
+			st.Name = "CyanTextOutline"
+			st.Parent = textObj
+		end
+		st.Color = outlineColor or COLORS.TextOutlineCyan
+		st.Thickness = math.max(0.9, thickness or 1.05)
+		st.Transparency = 0
+		st.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+	end)
+end
+
+local function makeReadableLabel(parent, props, outlineColor, thickness)
+	props = props or {}
+	props.TextColor3 = COLORS.TextWhite
+	local lbl = safeNew("TextLabel", props, parent)
+	if lbl then styleReadableText(lbl, outlineColor, thickness) end
+	return lbl
+end
+
+local function makeReadableButton(parent, props, outlineColor, thickness)
+	props = props or {}
+	props.TextColor3 = COLORS.TextWhite
+	local btn = safeNew("TextButton", props, parent)
+	if btn then styleReadableText(btn, outlineColor, thickness) end
+	return btn
+end
+
+local function playSound(soundId, volume)
+	pcall(function()
+		local s = Instance.new("Sound")
+		s.SoundId = "rbxassetid://" .. tostring(soundId)
+		s.Volume = volume or 0.5
+		s.Parent = SoundService
+		s:Play()
+		Debris:AddItem(s, 4)
+	end)
+end
+
+local function runOnce(key, cooldown, fn)
+	key = tostring(key or "default")
+	cooldown = cooldown or 0.25
+	local now = os.clock()
+	if HubState.actionDebounces[key] and (now - HubState.actionDebounces[key]) < cooldown then
+		return
+	end
+	HubState.actionDebounces[key] = now
+	pcall(fn)
+end
+
+local function makeDraggable(frame, inputObjectFrame)
+	if not frame then return end
+	local detector = inputObjectFrame or frame
+	local dragging = false
+	local dragStart = nil
+	local startPos = nil
+
+	detector.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			dragStart = input.Position
+			startPos = frame.Position
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+				end
+			end)
+		end
+	end)
+
+	UIS.InputChanged:Connect(function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			local delta = input.Position - dragStart
+			frame.Position = UDim2.new(
+				startPos.X.Scale, startPos.X.Offset + delta.X,
+				startPos.Y.Scale, startPos.Y.Offset + delta.Y
+			)
+		end
+	end)
+end
+
+local function attachIceDecalBackdrop(parentFrame, zIdx, extraBleedX, extraBleedTop, extraBleedBottom)
+	if not parentFrame then return nil end
+	local bx = extraBleedX or 0
+	local bt = extraBleedTop or 0
+	local bb = extraBleedBottom or 0
+
+	local img = safeNew("ImageLabel", {
+		Name = "RealIceGuiDecal",
+		Size = UDim2.new(1, bx * 2, 1, bt + bb),
+		Position = UDim2.new(0, -bx, 0, -bt),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Image = ICE_GUI_PRIMARY,
+		ImageTransparency = 0,
+		ScaleType = Enum.ScaleType.Stretch,
+		ZIndex = zIdx or (parentFrame.ZIndex or 10)
+	}, parentFrame)
+
+	if img then
+		task.spawn(function()
+			task.wait(0.8)
+			if img and img.Parent and not img.IsLoaded then
+				img.Image = ICE_GUI_THUMB
+			end
+		end)
+	end
+	return img
+end
+
+local function addFrostSheen(targetFrame, cornerRadiusPx, zIdx)
+	if not targetFrame then return nil end
+	local sheenHolder = safeNew("Frame", {
+		Name = "FrostSheenHolder",
+		Size = UDim2.new(1, 0, 1, 0),
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		ZIndex = zIdx or ((targetFrame.ZIndex or 15) + 1)
+	}, targetFrame)
+	if not sheenHolder then return nil end
+	if cornerRadiusPx then
+		safeNew("UICorner", { CornerRadius = UDim.new(0, cornerRadiusPx) }, sheenHolder)
+	end
+
+	local beam = safeNew("Frame", {
+		Name = "SheenBeam",
+		Size = UDim2.new(0.32, 0, 1.8, 0),
+		Position = UDim2.new(-0.45, 0, -0.4, 0),
+		Rotation = 24,
+		BackgroundColor3 = COLORS.SnowBright,
+		BackgroundTransparency = 0.76,
+		BorderSizePixel = 0,
+		ZIndex = sheenHolder.ZIndex
+	}, sheenHolder)
+
+	local function sweep(duration)
+		if not beam or not beam.Parent then return end
+		beam.Position = UDim2.new(-0.45, 0, -0.4, 0)
+		beam.BackgroundTransparency = 0.76
+		local tw = TweenService:Create(beam, TweenInfo.new(duration or 0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
+			Position = UDim2.new(1.35, 0, -0.4, 0),
+			BackgroundTransparency = 0.94
+		})
+		tw:Play()
+	end
+
+	return { Holder = sheenHolder, Sweep = sweep }
+end
+
+local function buildSnowflakeOrbIcon(parent, sizePx, posUDim2, zIdx)
+	if not parent then return nil end
+	local orb = safeNew("Frame", {
+		Name = "SnowflakeOrbIcon",
+		Size = UDim2.new(0, sizePx, 0, sizePx),
+		Position = posUDim2 or UDim2.new(0, 0, 0, 0),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = Color3.fromRGB(115, 218, 255),
+		BorderSizePixel = 0,
+		ZIndex = zIdx or 16
+	}, parent)
+	if not orb then return nil end
+
+	safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, orb)
+	safeNew("UIGradient", {
+		Rotation = 135,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(215, 250, 255)),
+			ColorSequenceKeypoint.new(0.55, Color3.fromRGB(92, 196, 250)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(38, 124, 212))
+		})
+	}, orb)
+	safeNew("UIStroke", {
+		Thickness = 0.8,
+		Color = Color3.fromRGB(24, 120, 185)
+	}, orb)
+
+	local flakeGroup = safeNew("Frame", {
+		Name = "FlakeArms",
+		Size = UDim2.new(0.68, 0, 0.68, 0),
+		Position = UDim2.new(0.5, 0, 0.5, 0),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundTransparency = 1,
+		ZIndex = (zIdx or 16) + 1
+	}, orb)
+
+	if flakeGroup then
+		local barThick = math.max(1, math.round(sizePx * 0.08))
+		for _, angle in ipairs({ 0, 60, 120 }) do
+			local arm = safeNew("Frame", {
+				Size = UDim2.new(1, 0, 0, barThick),
+				Position = UDim2.new(0.5, 0, 0.5, 0),
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Rotation = angle,
+				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+				BorderSizePixel = 0,
+				ZIndex = (zIdx or 16) + 1
+			}, flakeGroup)
+			if arm then
+				safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, arm)
+				for _, sign in ipairs({ -1, 1 }) do
+					for _, branchRot in ipairs({ 38, -38 }) do
+						local branch = safeNew("Frame", {
+							Size = UDim2.new(0.28, 0, 0, math.max(1, barThick - 1)),
+							Position = UDim2.new(0.5 + (sign * 0.28), 0, 0.5, 0),
+							AnchorPoint = Vector2.new(0.5, 0.5),
+							Rotation = branchRot,
+							BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+							BorderSizePixel = 0,
+							ZIndex = (zIdx or 16) + 2
+						}, arm)
+						if branch then
+							safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, branch)
+						end
+					end
+				end
+			end
+		end
+	end
+	return orb
+end
+
+local function buildCookBurgersBadge(parent, style, zIdx)
+	if not parent then return nil end
+	local z = zIdx or 16
+	local badge = safeNew("Frame", {
+		Name = "CookBurgersBadge",
+		Size = UDim2.new(0, 22, 0, 22),
+		Position = UDim2.new(0, 10, 0.5, 0),
+		AnchorPoint = Vector2.new(0, 0.5),
+		BackgroundColor3 = Color3.fromRGB(36, 134, 218),
+		BorderSizePixel = 0,
+		ZIndex = z
+	}, parent)
+	if not badge then return nil end
+	safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, badge)
+	safeNew("UIStroke", { Thickness = 1.0, Color = COLORS.GlassBorder }, badge)
+
+	local function part(wScale, hScale, xScale, yScale, color, corner, rot)
+		local f = safeNew("Frame", {
+			Size = UDim2.new(wScale, 0, hScale, 0),
+			Position = UDim2.new(xScale, 0, yScale, 0),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			BackgroundColor3 = color,
+			Rotation = rot or 0,
+			BorderSizePixel = 0,
+			ZIndex = z + 1
+		}, badge)
+		if f and corner then
+			safeNew("UICorner", { CornerRadius = corner }, f)
+		end
+	end
+
+	local kind = style or "sliders"
+	if kind == "sliders" then
+		part(0.54, 0.13, 0.5, 0.36, COLORS.SnowBright, UDim.new(1, 0))
+		part(0.54, 0.13, 0.5, 0.64, COLORS.SnowBright, UDim.new(1, 0))
+	elseif kind == "ring" then
+		part(0.56, 0.56, 0.5, 0.5, COLORS.SnowBright, UDim.new(1, 0))
+		part(0.32, 0.32, 0.5, 0.5, Color3.fromRGB(36, 134, 218), UDim.new(1, 0))
+	elseif kind == "cheese" then
+		part(0.62, 0.50, 0.5, 0.52, Color3.fromRGB(255, 212, 52), UDim.new(0, 3), -8)
+	elseif kind == "bacon" then
+		part(0.64, 0.18, 0.5, 0.38, Color3.fromRGB(196, 56, 56), UDim.new(1, 0), -10)
+		part(0.64, 0.18, 0.5, 0.64, Color3.fromRGB(212, 68, 68), UDim.new(1, 0), 10)
+	elseif kind == "bun" then
+		part(0.64, 0.28, 0.5, 0.40, Color3.fromRGB(226, 156, 76), UDim.new(1, 0))
+		part(0.66, 0.18, 0.5, 0.64, Color3.fromRGB(196, 126, 56), UDim.new(0, 4))
+	elseif kind == "plate" then
+		part(0.66, 0.66, 0.5, 0.5, COLORS.SnowBright, UDim.new(1, 0))
+		part(0.38, 0.38, 0.5, 0.5, Color3.fromRGB(70, 165, 235), UDim.new(1, 0))
+	elseif kind == "freezer" then
+		part(0.54, 0.64, 0.5, 0.5, Color3.fromRGB(175, 238, 255), UDim.new(0, 3))
+	elseif kind == "door" then
+		part(0.50, 0.66, 0.5, 0.5, Color3.fromRGB(168, 112, 64), UDim.new(0, 2))
+	elseif kind == "money" then
+		part(0.66, 0.42, 0.5, 0.5, Color3.fromRGB(82, 198, 112), UDim.new(0, 3))
+	elseif kind == "vault" then
+		part(0.60, 0.60, 0.5, 0.5, Color3.fromRGB(150, 170, 195), UDim.new(1, 0))
+		part(0.26, 0.26, 0.5, 0.5, Color3.fromRGB(245, 196, 68), UDim.new(1, 0))
+	elseif kind == "rat" then
+		part(0.52, 0.38, 0.48, 0.55, Color3.fromRGB(142, 88, 48), UDim.new(1, 0))
+		part(0.22, 0.22, 0.34, 0.38, Color3.fromRGB(186, 132, 92), UDim.new(1, 0))
+	elseif kind == "cat" then
+		part(0.56, 0.48, 0.5, 0.54, Color3.fromRGB(238, 166, 86), UDim.new(1, 0))
+		part(0.20, 0.22, 0.30, 0.30, Color3.fromRGB(238, 166, 86), UDim.new(0, 3), -16)
+		part(0.20, 0.22, 0.70, 0.30, Color3.fromRGB(238, 166, 86), UDim.new(0, 3), 16)
+	elseif kind == "potion" then
+		part(0.54, 0.52, 0.5, 0.56, Color3.fromRGB(132, 245, 120), UDim.new(1, 0))
+	elseif kind == "case" then
+		part(0.64, 0.46, 0.5, 0.55, Color3.fromRGB(172, 114, 58), UDim.new(0, 3))
+	elseif kind == "hat" then
+		part(0.48, 0.36, 0.5, 0.42, Color3.fromRGB(255, 212, 64), UDim.new(0, 4))
+		part(0.70, 0.12, 0.5, 0.64, Color3.fromRGB(235, 185, 42), UDim.new(1, 0))
+	elseif kind == "shield" then
+		part(0.54, 0.64, 0.5, 0.52, COLORS.SnowBright, UDim.new(0, 6))
+	elseif kind == "boot" then
+		part(0.36, 0.60, 0.44, 0.50, COLORS.SnowBright, UDim.new(0, 3))
+		part(0.58, 0.22, 0.52, 0.70, COLORS.SnowBright, UDim.new(0, 3))
+	elseif kind == "eye" then
+		part(0.68, 0.44, 0.5, 0.5, COLORS.SnowBright, UDim.new(1, 0))
+		part(0.28, 0.28, 0.5, 0.5, Color3.fromRGB(58, 168, 245), UDim.new(1, 0))
+	elseif kind == "server" then
+		part(0.62, 0.18, 0.5, 0.34, COLORS.SnowBright, UDim.new(0, 2))
+		part(0.62, 0.18, 0.5, 0.62, COLORS.SnowBright, UDim.new(0, 2))
+	else
+		part(0.54, 0.13, 0.5, 0.36, COLORS.SnowBright, UDim.new(1, 0))
+		part(0.54, 0.13, 0.5, 0.64, COLORS.SnowBright, UDim.new(1, 0))
+	end
+	return badge
+end
+
+local function inferCookBurgersStyle(text)
+	local s = string.lower(tostring(text or ""))
+	if string.find(s, "scale") or string.find(s, "size") or string.find(s, "config") then return "sliders" end
+	if string.find(s, "reset") then return "ring" end
+	if string.find(s, "cheese") then return "cheese" end
+	if string.find(s, "bacon") or string.find(s, "meat") then return "bacon" end
+	if string.find(s, "bun") or string.find(s, "lettuce") or string.find(s, "order") or string.find(s, "bread") or string.find(s, "box") then return "bun" end
+	if string.find(s, "plate") then return "plate" end
+	if string.find(s, "freezer") or string.find(s, "fridge") then return "freezer" end
+	if string.find(s, "door") then return "door" end
+	if string.find(s, "cash") or string.find(s, "money") or string.find(s, "atm") or string.find(s, "register") then return "money" end
+	if string.find(s, "vault") or string.find(s, "bank") then return "vault" end
+	if string.find(s, "cat") then return "cat" end
+	if string.find(s, "rat") then return "rat" end
+	if string.find(s, "potion") or string.find(s, "sewer") then return "potion" end
+	if string.find(s, "briefcase") or string.find(s, "case") or string.find(s, "trash") or string.find(s, "lid") then return "case" end
+	if string.find(s, "hat") or string.find(s, "shop") then return "hat" end
+	if string.find(s, "god") or string.find(s, "afk") or string.find(s, "clip") then return "shield" end
+	if string.find(s, "speed") or string.find(s, "jump") then return "boot" end
+	if string.find(s, "esp") or string.find(s, "highlight") or string.find(s, "player") then return "eye" end
+	if string.find(s, "server") or string.find(s, "rejoin") then return "server" end
+	return "sliders"
+end
+
+local function spawnTabClickSnowBurst(buttonFrame)
+	if not buttonFrame or not buttonFrame.Parent then return end
+	for i = 1, 16 do
+		local flake = safeNew("Frame", {
+			Name = "TabClickSnow",
+			Size = UDim2.new(0, math.random(4, 6), 0, math.random(4, 6)),
+			Position = UDim2.new(math.random(12, 88) / 100, 0, math.random(20, 80) / 100, 0),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Rotation = math.random(-35, 35),
+			BackgroundColor3 = (i % 3 == 0) and COLORS.GlowAccent or COLORS.SnowBright,
+			BackgroundTransparency = 0.05,
+			BorderSizePixel = 0,
+			ZIndex = (buttonFrame.ZIndex or 15) + 6
+		}, buttonFrame)
+		if flake then
+			safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, flake)
+			local driftX = flake.Position.X.Scale + (math.random(-30, 30) / 100)
+			local driftY = math.clamp(flake.Position.Y.Scale + (math.random(15, 65) / 100), 0.05, 1.3)
+			local tw = TweenService:Create(flake, TweenInfo.new(math.random(40, 75) / 100, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Position = UDim2.new(driftX, 0, driftY, 0),
+				Rotation = flake.Rotation + math.random(-120, 120),
+				Size = UDim2.new(0, 2, 0, 2),
+				BackgroundTransparency = 1
+			})
+			tw:Play()
+			tw.Completed:Connect(function()
+				if flake.Parent then flake:Destroy() end
+			end)
+		end
+	end
+end
+
+local function attachSnowAnimation(parentFrame, flakeCount, cornerRadiusPx, zIdx)
+	if not parentFrame then return nil end
+	local snowLayer = safeNew("Frame", {
+		Name = "SnowLayer",
+		Size = UDim2.new(1, 0, 1, 0),
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		ZIndex = zIdx or ((parentFrame.ZIndex or 10) + 1)
+	}, parentFrame)
+	if not snowLayer then return nil end
+	if cornerRadiusPx then
+		safeNew("UICorner", { CornerRadius = UDim.new(0, cornerRadiusPx) }, snowLayer)
+	end
+
+	task.spawn(function()
+		for i = 1, (flakeCount or 24) do
+			if not snowLayer.Parent then break end
+			local size = math.random(3, 5)
+			local flake = safeNew("Frame", {
+				Size = UDim2.new(0, size, 0, size),
+				Position = UDim2.new(math.random(), 0, math.random(-100, 100) / 100, 0),
+				BackgroundColor3 = (i % 3 == 0) and COLORS.GlowSecondary or COLORS.SnowBright,
+				BackgroundTransparency = math.random(25, 55) / 100,
+				BorderSizePixel = 0,
+				ZIndex = snowLayer.ZIndex
+			}, snowLayer)
+			if flake then
+				safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, flake)
+				task.spawn(function()
+					while flake.Parent do
+						local duration = math.random(36, 74) / 10
+						local sway = math.random(-18, 18) / 100
+						local targetX = math.clamp(flake.Position.X.Scale + sway, 0.02, 0.98)
+						local tw = TweenService:Create(flake, TweenInfo.new(duration, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
+							Position = UDim2.new(targetX, 0, 1.08, 0)
+						})
+						tw:Play()
+						task.wait(duration)
+						if flake.Parent then
+							flake.Position = UDim2.new(math.random(), 0, -0.08, 0)
+						end
+					end
+				end)
+			end
+			if i % 6 == 0 then task.wait(0.02) end
+		end
+	end)
+	return snowLayer
+end
+
+local primaryParent, fallbackParent = getGuiParent()
 local gui = safeNew("ScreenGui", {
-Name = "WinterHubV26",
-ResetOnSpawn = false,
-DisplayOrder = 999,
-IgnoreGuiInset = true
+	Name = "WinterHubV26",
+	ResetOnSpawn = false,
+	DisplayOrder = 999,
+	IgnoreGuiInset = true
 }, primaryParent)
-​if not gui and fallbackParent then
-gui = safeNew("ScreenGui", {
-Name = "WinterHubV26",
-ResetOnSpawn = false,
-DisplayOrder = 999,
-IgnoreGuiInset = true
-}, fallbackParent)
+
+if not gui and fallbackParent then
+	gui = safeNew("ScreenGui", {
+		Name = "WinterHubV26",
+		ResetOnSpawn = false,
+		DisplayOrder = 999,
+		IgnoreGuiInset = true
+	}, fallbackParent)
 end
-​local BASE_W, BASE_H = 630, 420
+
+-- TOP "Menu" TITLE ABOVE MAIN WINDOW (LIKE SCREENSHOT)
+local topMenuTitle = makeReadableLabel(gui, {
+	Name = "TopMenuTitle",
+	Size = UDim2.new(0, 180, 0, 34),
+	Position = UDim2.new(0.5, -24, 0.03, 0),
+	AnchorPoint = Vector2.new(0.5, 0),
+	BackgroundTransparency = 1,
+	Text = "Menu",
+	FontFace = CUSTOM_FONT_BOLD,
+	TextSize = 32,
+	Visible = false,
+	ZIndex = 20
+}, COLORS.TextOutlineBright, 1.4)
+
+local BASE_W, BASE_H = 1000, 510
 local main = safeNew("Frame", {
-Name = "MainHub",
-Size = UDim2.new(0, BASE_W, 0, BASE_H),
-AnchorPoint = Vector2.new(0.5, 0.5),
-Position = UDim2.new(0.5, 0, 0.5, 0),
-BackgroundTransparency = 1,
-BorderSizePixel = 0,
-ClipsDescendants = false,
-Visible = false,
-ZIndex = 10
+	Name = "MainHub",
+	Size = UDim2.new(0, BASE_W, 0, BASE_H),
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.new(0.5, 0, 0.53, 0),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	ClipsDescendants = false,
+	Visible = false,
+	ZIndex = 10
 }, gui)
-​local uiScale = safeNew("UIScale", { Scale = ConfigState.uiScale }, main)
+
+local uiScale = safeNew("UIScale", { Scale = ConfigState.uiScale }, main)
 local function refreshScale()
-if not uiScale then return ConfigState.uiScale end
-local vp = camera and camera.ViewportSize or Vector2.new(1280, 720)
-local fitW = (vp.X - 48) / BASE_W
-local fitH = (vp.Y - 56) / BASE_H
-local computed = math.clamp(math.min(fitW, fitH, ConfigState.uiScale), 0.55, 1.5)
-uiScale.Scale = computed
-return computed
+	if not uiScale then return ConfigState.uiScale end
+	local vp = camera and camera.ViewportSize or Vector2.new(1280, 720)
+	local isMobile = vp.X < 780 or vp.Y < 500 or (UIS.TouchEnabled and not UIS.KeyboardEnabled)
+	local padX = isMobile and 44 or 80
+	-- Reserve space for the decorative ice bleed as well as the actual window.
+	local padY = isMobile and 90 or 80
+	local fitW = (vp.X - padX) / BASE_W
+	local fitH = (vp.Y - padY) / BASE_H
+	local maxScale = ConfigState.uiScale
+	local computed = math.clamp(math.min(fitW, fitH, maxScale), 0.35, 1.6)
+	uiScale.Scale = computed
+	return computed
 end
 refreshScale()
 if camera then
-camera:GetPropertyChangedSignal("ViewportSize"):Connect(refreshScale)
+	camera:GetPropertyChangedSignal("ViewportSize"):Connect(refreshScale)
 end
-​attachIceDecalBackdrop(main, 11, 8, 8, 10)
-buildOuterSnowAndIcicleBorder(main)
+
+-- Snowy / icicle frame backdrop around main window
+local hubDecal = attachIceDecalBackdrop(main, 10, 26, 22, 24)
+if hubDecal then
+	hubDecal.AnchorPoint = Vector2.new(0.5, 0.5)
+	hubDecal.Size = UDim2.new(1, 52, 1, 46)
+	hubDecal.Position = UDim2.new(0.5, 0, 0.5, 0)
+end
 makeDraggable(main, main)
-​local innerGlass = safeNew("Frame", {
-Name = "InnerIceGlassArea",
-Size = UDim2.new(1, -20, 1, -24),
-Position = UDim2.new(0, 10, 0, 12),
-BackgroundTransparency = 1,
-ClipsDescendants = true,
-ZIndex = 14
+
+local innerGlass = safeNew("Frame", {
+	Name = "InnerIceGlassArea",
+	Size = UDim2.new(1, -52, 1, -88),
+	Position = UDim2.new(0, 26, 0, 46),
+	BackgroundTransparency = 1,
+	ClipsDescendants = true,
+	ZIndex = 12
 }, main)
-​attachSnowAnimation(innerGlass, 18, 14, 14)
-​-- Left Sidebar
+
+attachSnowAnimation(innerGlass, 22, 14, 12)
+
+-- The transparent inner glass is the layout guard: all tabs and content are clipped to this area.
+-- LEFT SIDEBAR (Tall rounded frosted blue column matching screenshot)
 local sidebar = safeNew("Frame", {
-Size = UDim2.new(0, 174, 1, 0),
-Position = UDim2.new(0, 0, 0, 0),
-BackgroundColor3 = COLORS.SidebarBg,
-BackgroundTransparency = 0.24,
-BorderSizePixel = 0,
-ZIndex = 15
+	Size = UDim2.new(0, 240, 1, -4),
+	Position = UDim2.new(0, 0, 0, 2),
+	BackgroundColor3 = COLORS.SidebarBg,
+	BackgroundTransparency = 0.24,
+	BorderSizePixel = 0,
+	ZIndex = 13
 }, innerGlass)
 safeNew("UICorner", { CornerRadius = UDim.new(0, 14) }, sidebar)
-safeNew("UIStroke", { Thickness = 1.25, Color = COLORS.GlassBorder, Transparency = 0.2 }, sidebar)
-​do
-local profileCard = safeNew("Frame", {
-Size = UDim2.new(1, -12, 0, 62),
-Position = UDim2.new(0, 6, 0, 6),
-BackgroundTransparency = 1,
-ZIndex = 16
-}, sidebar)
-​local pAvatar = safeNew("ImageLabel", {
-Size = UDim2.new(0, 44, 0, 44),
-Position = UDim2.new(0, 2, 0, 3),
-BackgroundColor3 = Color3.fromRGB(24, 34, 48),
-ZIndex = 17
-}, profileCard)
-if pAvatar then
-safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, pAvatar)
-safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 1.2, Transparency = 0.1 }, pAvatar)
-pcall(function() pAvatar.Image = "rbxthumb://type=AvatarHeadShot&id=" .. player.UserId .. "&w=150&h=150" end)
+safeNew("UIStroke", { Thickness = 1.25, Color = COLORS.GlassBorder, Transparency = 0.22 }, sidebar)
+
+-- Profile header inside top of sidebar
+do
+	local profileCard = safeNew("Frame", {
+		Size = UDim2.new(1, -16, 0, 76),
+		Position = UDim2.new(0, 8, 0, 8),
+		BackgroundTransparency = 1,
+		ZIndex = 14
+	}, sidebar)
+
+	local pAvatar = safeNew("ImageLabel", {
+		Size = UDim2.new(0, 54, 0, 54),
+		Position = UDim2.new(0, 2, 0, 2),
+		BackgroundColor3 = Color3.fromRGB(24, 34, 48),
+		ZIndex = 15
+	}, profileCard)
+	if pAvatar then
+		safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, pAvatar)
+		safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 1.2, Transparency = 0.1 }, pAvatar)
+		pcall(function() pAvatar.Image = "rbxthumb://type=AvatarHeadShot&id=" .. player.UserId .. "&w=150&h=150" end)
+	end
+
+	makeReadableLabel(profileCard, {
+		Size = UDim2.new(1, -66, 0, 20),
+		Position = UDim2.new(0, 64, 0, 2),
+		BackgroundTransparency = 1,
+		Text = player.DisplayName,
+		FontFace = CUSTOM_FONT_BOLD,
+		TextSize = 16,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 15
+	}, COLORS.TextOutlineBright, 1.05)
+
+	makeReadableLabel(profileCard, {
+		Size = UDim2.new(1, -66, 0, 17),
+		Position = UDim2.new(0, 64, 0, 24),
+		BackgroundTransparency = 1,
+		Text = "@" .. player.Name,
+		FontFace = CUSTOM_FONT,
+		TextSize = 12.5,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 15
+	}, COLORS.TextOutlineCyan, 0.9)
+
+	local dot = safeNew("Frame", {
+		Size = UDim2.new(0, 8, 0, 8),
+		Position = UDim2.new(0, 64, 0, 51),
+		BackgroundColor3 = COLORS.StatusGreen,
+		BorderSizePixel = 0,
+		ZIndex = 16
+	}, profileCard)
+	if dot then safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, dot) end
+
+	local pTimer = makeReadableLabel(profileCard, {
+		Size = UDim2.new(1, -76, 0, 17),
+		Position = UDim2.new(0, 76, 0, 47),
+		BackgroundTransparency = 1,
+		Text = "Active: 00h 00m 00s",
+		FontFace = CUSTOM_FONT_BOLD,
+		TextSize = 12.5,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 15
+	}, COLORS.TextOutlineCyan, 0.9)
+
+	if pTimer then
+		task.spawn(function()
+			while gui and gui.Parent and task.wait(1) do
+				local elapsed = os.time() - startTime
+				pTimer.Text = string.format("Active: %02dh %02dm %02ds", math.floor(elapsed / 3600), math.floor((elapsed % 3600) / 60), elapsed % 60)
+			end
+		end)
+	end
 end
-​makeReadableLabel(profileCard, {
-Size = UDim2.new(1, -52, 0, 16),
-Position = UDim2.new(0, 50, 0, 2),
-BackgroundTransparency = 1,
-Text = player.DisplayName,
-FontFace = CUSTOM_FONT_BOLD,
-TextSize = 12.5,
-TextXAlignment = Enum.TextXAlignment.Left,
-TextTruncate = Enum.TextTruncate.AtEnd,
-ZIndex = 17
-}, COLORS.TextOutlineBright, 1.1)
-​makeReadableLabel(profileCard, {
-Size = UDim2.new(1, -52, 0, 14),
-Position = UDim2.new(0, 50, 0, 18),
-BackgroundTransparency = 1,
-Text = "@" .. player.Name,
-FontFace = CUSTOM_FONT,
-TextSize = 10,
-TextXAlignment = Enum.TextXAlignment.Left,
-TextTruncate = Enum.TextTruncate.AtEnd,
-ZIndex = 17
-}, COLORS.TextOutlineCyan, 1.0)
-​local dot = safeNew("Frame", {
-Size = UDim2.new(0, 7, 0, 7),
-Position = UDim2.new(0, 50, 0, 38),
-BackgroundColor3 = COLORS.StatusGreen,
-BorderSizePixel = 0,
-ZIndex = 18
-}, profileCard)
-if dot then safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, dot) end
-​local pTimer = makeReadableLabel(profileCard, {
-Size = UDim2.new(1, -60, 0, 14),
-Position = UDim2.new(0, 60, 0, 34),
-BackgroundTransparency = 1,
-Text = "Active: 00h 00m 00s",
-FontFace = CUSTOM_FONT_BOLD,
-TextSize = 10,
-TextXAlignment = Enum.TextXAlignment.Left,
-ZIndex = 17
-}, COLORS.TextOutlineCyan, 1.0)
-​if pTimer then
-task.spawn(function()
-while gui and gui.Parent and task.wait(1) do
-local elapsed = os.time() - startTime
-pTimer.Text = string.format("Active: %02dh %02dm %02ds", math.floor(elapsed / 3600), math.floor((elapsed % 3600) / 60), elapsed % 60)
-end
-end)
-end
-end
-​local tabHolder = safeNew("ScrollingFrame", {
-Size = UDim2.new(1, 0, 1, -72),
-Position = UDim2.new(0, 0, 0, 70),
-BackgroundTransparency = 1,
-ScrollBarThickness = 2,
-ScrollBarImageColor3 = COLORS.GlowAccent,
-CanvasSize = UDim2.new(0, 0, 0, 0),
-AutomaticCanvasSize = Enum.AutomaticSize.Y,
-ZIndex = 16
+
+local tabHolder = safeNew("ScrollingFrame", {
+	Size = UDim2.new(1, 0, 1, -92),
+	Position = UDim2.new(0, 0, 0, 88),
+	BackgroundTransparency = 1,
+	ScrollBarThickness = 2,
+	ScrollBarImageColor3 = COLORS.GlowAccent,
+	CanvasSize = UDim2.new(0, 0, 0, 0),
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	ZIndex = 14
 }, sidebar)
 safeNew("UIListLayout", {
-Padding = UDim.new(0, 4),
-HorizontalAlignment = Enum.HorizontalAlignment.Center,
-SortOrder = Enum.SortOrder.LayoutOrder
+	Padding = UDim.new(0, 7),
+	HorizontalAlignment = Enum.HorizontalAlignment.Center
 }, tabHolder)
 safeNew("UIPadding", {
-PaddingTop = UDim.new(0, 2),
-PaddingBottom = UDim.new(0, 6),
-PaddingLeft = UDim.new(0, 8),
-PaddingRight = UDim.new(0, 8)
+	PaddingTop = UDim.new(0, 4),
+	PaddingBottom = UDim.new(0, 8),
+	PaddingLeft = UDim.new(0, 10),
+	PaddingRight = UDim.new(0, 10)
 }, tabHolder)
-​-- Right Panel Container
+
+-- RIGHT PANEL CONTAINER (Large rounded frosted-blue box like screenshot)
 local rightPanel = safeNew("Frame", {
-Name = "RightContentPanel",
-Size = UDim2.new(1, -182, 1, 0),
-Position = UDim2.new(0, 182, 0, 0),
-BackgroundColor3 = COLORS.SidebarBg,
-BackgroundTransparency = 0.24,
-BorderSizePixel = 0,
-ZIndex = 15
+	Name = "RightContentPanel",
+	Size = UDim2.new(1, -252, 1, -4),
+	Position = UDim2.new(0, 252, 0, 2),
+	BackgroundColor3 = COLORS.SidebarBg,
+	BackgroundTransparency = 0.24,
+	BorderSizePixel = 0,
+	ZIndex = 13
 }, innerGlass)
 safeNew("UICorner", { CornerRadius = UDim.new(0, 14) }, rightPanel)
-safeNew("UIStroke", { Thickness = 1.25, Color = COLORS.GlassBorder, Transparency = 0.2 }, rightPanel)
-​local header = safeNew("Frame", {
-Size = UDim2.new(1, -16, 0, 38),
-Position = UDim2.new(0, 8, 0, 6),
-BackgroundTransparency = 1,
-ZIndex = 16
+safeNew("UIStroke", { Thickness = 1.25, Color = COLORS.GlassBorder, Transparency = 0.22 }, rightPanel)
+
+-- Top header bar inside right panel (Title on left, circular X and - buttons on right)
+local header = safeNew("Frame", {
+	Size = UDim2.new(1, -20, 0, 48),
+	Position = UDim2.new(0, 10, 0, 8),
+	BackgroundTransparency = 1,
+	ZIndex = 14
 }, rightPanel)
-​local headerBadge = buildSnowflakeOrbIcon(header, 24, UDim2.new(0, 15, 0.5, 0), 17)
+
+local headerBadge = buildSnowflakeOrbIcon(header, 32, UDim2.new(0, 20, 0.5, 0), 15)
 if headerBadge then
-task.spawn(function()
-while gui and gui.Parent and task.wait(0.04) do
-headerBadge.Rotation = (headerBadge.Rotation + 1.5) % 360
+	task.spawn(function()
+		while gui and gui.Parent and task.wait(0.04) do
+			headerBadge.Rotation = (headerBadge.Rotation + 1.5) % 360
+		end
+	end)
 end
-end)
+
+local title = makeReadableLabel(header, {
+	Size = UDim2.new(1, -120, 1, 0),
+	Position = UDim2.new(0, 44, 0, 0),
+	BackgroundTransparency = 1,
+	Text = "Settings",
+	TextXAlignment = Enum.TextXAlignment.Left,
+	FontFace = CUSTOM_FONT_BOLD,
+	TextSize = 28,
+	ZIndex = 15
+}, COLORS.TextOutlineBright, 1.25)
+
+do
+	local windowControls = safeNew("Frame", {
+		Size = UDim2.new(0, 82, 0, 38),
+		Position = UDim2.new(1, -84, 0.5, -19),
+		BackgroundTransparency = 1,
+		ZIndex = 25
+	}, header)
+	safeNew("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		HorizontalAlignment = Enum.HorizontalAlignment.Right,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		Padding = UDim.new(0, 8)
+	}, windowControls)
+
+	local function createControlBtn(text, activeColor, callback)
+		local btn = makeReadableButton(windowControls, {
+			Size = UDim2.new(0, 34, 0, 34),
+			BackgroundColor3 = activeColor,
+			BackgroundTransparency = 0.08,
+			Text = text,
+			FontFace = CUSTOM_FONT_BOLD,
+			TextSize = 18,
+			ZIndex = 26
+		}, COLORS.TextOutlineBright, 1.0)
+		if not btn then return end
+		safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, btn)
+		safeNew("UIStroke", { Thickness = 1.0, Color = COLORS.GlassBorder }, btn)
+
+		btn.MouseEnter:Connect(function()
+			TweenService:Create(btn, TweenInfo.new(0.18, Enum.EasingStyle.Back), { Size = UDim2.new(0, 36, 0, 36) }):Play()
+		end)
+		btn.MouseLeave:Connect(function()
+			TweenService:Create(btn, TweenInfo.new(0.18), { Size = UDim2.new(0, 34, 0, 34) }):Play()
+		end)
+		btn.MouseButton1Click:Connect(function()
+			runOnce("ctrl_" .. text, 0.25, function()
+				playSound(CLICK_SOUND_ID, 0.5)
+				callback()
+			end)
+		end)
+	end
+
+	createControlBtn("X", COLORS.CloseActive, function()
+		if gui then gui:Destroy() end
+	end)
+	createControlBtn("-", COLORS.MinActive, function()
+		if main then main.Visible = false end
+		if topMenuTitle then topMenuTitle.Visible = false end
+		if HubState.setToggleButtonVisible then
+			HubState.setToggleButtonVisible(true)
+		elseif HubState.openButton then
+			HubState.openButton.Visible = true
+		end
+	end)
 end
-​local title = makeReadableLabel(header, {
-Size = UDim2.new(1, -108, 1, 0),
-Position = UDim2.new(0, 33, 0, 0),
-BackgroundTransparency = 1,
-Text = "Settings",
-TextXAlignment = Enum.TextXAlignment.Left,
-FontFace = CUSTOM_FONT_BOLD,
-TextSize = 20,
-ZIndex = 17
-}, COLORS.TextOutlineBright, 1.3)
-​do
-local windowControls = safeNew("Frame", {
-Size = UDim2.new(0, 72, 0, 34),
-Position = UDim2.new(1, -74, 0.5, -17),
-BackgroundTransparency = 1,
-ZIndex = 26
-}, header)
-safeNew("UIListLayout", {
-FillDirection = Enum.FillDirection.Horizontal,
-HorizontalAlignment = Enum.HorizontalAlignment.Right,
-VerticalAlignment = Enum.VerticalAlignment.Center,
-Padding = UDim.new(0, 6)
-}, windowControls)
-​local function createControlBtn(text, activeColor, callback)
-local btn = makeReadableButton(windowControls, {
-Size = UDim2.new(0, 30, 0, 30),
-BackgroundColor3 = activeColor,
-BackgroundTransparency = 0.04,
-Text = text,
-FontFace = CUSTOM_FONT_BOLD,
-TextSize = 15,
-ZIndex = 27
-}, COLORS.TextOutlineBright, 1.2)
-if not btn then return end
-safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, btn)
-safeNew("UIStroke", { Thickness = 1.2, Color = COLORS.GlassBorder }, btn)
-​btn.MouseEnter:Connect(function()
-TweenService:Create(btn, TweenInfo.new(0.18, Enum.EasingStyle.Back), { Size = UDim2.new(0, 32, 0, 32) }):Play()
-end)
-btn.MouseLeave:Connect(function()
-TweenService:Create(btn, TweenInfo.new(0.18), { Size = UDim2.new(0, 30, 0, 30) }):Play()
-end)
-btn.MouseButton1Click:Connect(function()
-runOnce("ctrl_" .. text, 0.25, function()
-playSound(CLICK_SOUND_ID, 0.5)
-callback()
-end)
-end)
-end
-​createControlBtn("X", COLORS.CloseActive, function()
-if gui then gui:Destroy() end
-end)
-createControlBtn("-", COLORS.MinActive, function()
-if main then main.Visible = false end
-if HubState.setToggleButtonVisible then
-HubState.setToggleButtonVisible(true)
-elseif HubState.openButton then
-HubState.openButton.Visible = true
-end
-end)
-end
-​local pagesContainer = safeNew("Frame", {
-Size = UDim2.new(1, -16, 1, -48),
-Position = UDim2.new(0, 8, 0, 44),
-BackgroundTransparency = 1,
-ZIndex = 15
+
+local pagesContainer = safeNew("Frame", {
+	Size = UDim2.new(1, -20, 1, -64),
+	Position = UDim2.new(0, 10, 0, 56),
+	BackgroundTransparency = 1,
+	ZIndex = 13
 }, rightPanel)
-​local ElementRegistry = {
-tabs = {},
-buttons = {},
-toggles = {},
-sliders = {},
-settingsRows = {}
+
+local ElementRegistry = {
+	tabs = {},
+	buttons = {},
+	toggles = {},
+	sliders = {},
+	settingsRows = {}
 }
-​local function createPage(isGrid)
-local page = safeNew("ScrollingFrame", {
-Size = UDim2.new(1, 0, 1, 0),
-BackgroundTransparency = 1,
-ScrollBarThickness = 3,
-ScrollBarImageColor3 = COLORS.GlowAccent,
-CanvasSize = UDim2.new(0, 0, 0, 0),
-AutomaticCanvasSize = Enum.AutomaticSize.Y,
-ScrollingDirection = Enum.ScrollingDirection.Y,
-BorderSizePixel = 0,
-Visible = false,
-ZIndex = 16
-}, pagesContainer)
-if not page then return nil end
-​safeNew("UIPadding", {
-PaddingTop = UDim.new(0, 3),
-PaddingBottom = UDim.new(0, 8),
-PaddingLeft = UDim.new(0, 4),
-PaddingRight = UDim.new(0, 6)
-}, page)
-​local layout = nil
-if isGrid then
-layout = safeNew("UIGridLayout", {
-CellSize = UDim2.new(0.5, -5, 0, 46),
-CellPadding = UDim2.new(0, 8, 0, 7),
-SortOrder = Enum.SortOrder.LayoutOrder
-}, page)
-else
-layout = safeNew("UIListLayout", {
-Padding = UDim.new(0, 7),
-SortOrder = Enum.SortOrder.LayoutOrder
-}, page)
+
+local function createPage(isGrid)
+	local page = safeNew("ScrollingFrame", {
+		Size = UDim2.new(1, 0, 1, 0),
+		BackgroundTransparency = 1,
+		ScrollBarThickness = 3,
+		ScrollBarImageColor3 = COLORS.GlowAccent,
+		CanvasSize = UDim2.new(0, 0, 0, 0),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		BorderSizePixel = 0,
+		Visible = false,
+		ZIndex = 14
+	}, pagesContainer)
+	if not page then return nil end
+
+	safeNew("UIPadding", {
+		PaddingTop = UDim.new(0, 4),
+		PaddingBottom = UDim.new(0, 8),
+		PaddingLeft = UDim.new(0, 4),
+		PaddingRight = UDim.new(0, 8)
+	}, page)
+
+	local layout = nil
+	if isGrid then
+		layout = safeNew("UIGridLayout", {
+			CellSize = UDim2.new(0.5, -6, 0, 58),
+			CellPadding = UDim2.new(0, 10, 0, 8),
+			SortOrder = Enum.SortOrder.LayoutOrder
+		}, page)
+	else
+		layout = safeNew("UIListLayout", {
+			Padding = UDim.new(0, 8),
+			SortOrder = Enum.SortOrder.LayoutOrder
+		}, page)
+	end
+	return page, layout, isGrid
 end
-return page, layout, isGrid
-end
-​local tabOrderCounter = 0
+
 local function makeTab(label, targetPage)
-tabOrderCounter += 1
-local b = safeNew("TextButton", {
-LayoutOrder = tabOrderCounter,
-Size = UDim2.new(1, 0, 0, 27),
-BackgroundColor3 = COLORS.RowBg,
-BackgroundTransparency = 0.24,
-Text = "",
-ClipsDescendants = true,
-ZIndex = 17
-}, tabHolder)
-if not b then return nil end
-​safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, b)
-local bStroke = safeNew("UIStroke", { Thickness = 0.95, Color = COLORS.GlassBorder, Transparency = 0.42 }, b)
-local tabSheen = addFrostSheen(b, 7, 17)
-local flakeIcon = buildSnowflakeOrbIcon(b, 16, UDim2.new(0, 13, 0.5, 0), 18)
-​local bText = makeReadableLabel(b, {
-Name = "TabLabel",
-Size = UDim2.new(1, -28, 1, 0),
-Position = UDim2.new(0, 25, 0, 0),
-BackgroundTransparency = 1,
-Text = label,
-TextSize = 11.5,
-FontFace = CUSTOM_FONT_BOLD,
-TextXAlignment = Enum.TextXAlignment.Left,
-TextTruncate = Enum.TextTruncate.AtEnd,
-ZIndex = 18
-}, COLORS.TextOutlineCyan, 1.05)
-​table.insert(HubState.pages, targetPage)
-table.insert(HubState.tabs, b)
-table.insert(ElementRegistry.tabs, {
-button = b,
-label = bText,
-icon = flakeIcon,
-baseHeight = 27,
-baseTextSize = 11.5,
-baseIconSize = 16
-})
-​b.MouseEnter:Connect(function()
-playSound(156750593, 0.3)
-if tabSheen and tabSheen.Sweep then tabSheen.Sweep(0.45) end
-if targetPage and not targetPage.Visible then
-TweenService:Create(b, TweenInfo.new(0.16), { BackgroundTransparency = 0.12 }):Play()
+	local b = safeNew("TextButton", {
+		Size = UDim2.new(1, 0, 0, 40),
+		BackgroundColor3 = COLORS.RowBg,
+		BackgroundTransparency = 0.25,
+		Text = "",
+		ClipsDescendants = true,
+		ZIndex = 15
+	}, tabHolder)
+	if not b then return nil end
+
+	safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, b)
+	local bStroke = safeNew("UIStroke", { Thickness = 0.9, Color = COLORS.GlassBorder, Transparency = 0.45 }, b)
+	local tabSheen = addFrostSheen(b, 7, 15)
+	local flakeIcon = buildSnowflakeOrbIcon(b, 22, UDim2.new(0, 18, 0.5, 0), 16)
+
+	local bText = makeReadableLabel(b, {
+		Name = "TabLabel",
+		Size = UDim2.new(1, -52, 1, 0),
+		Position = UDim2.new(0, 44, 0, 0),
+		BackgroundTransparency = 1,
+		Text = label,
+		TextSize = 16,
+		FontFace = CUSTOM_FONT_BOLD,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 16
+	}, COLORS.TextOutlineCyan, 0.95)
+
+	table.insert(HubState.pages, targetPage)
+	table.insert(HubState.tabs, b)
+	table.insert(ElementRegistry.tabs, {
+		button = b,
+		label = bText,
+		icon = flakeIcon,
+		baseHeight = 40,
+		baseTextSize = 16,
+		baseIconSize = 22
+	})
+
+	b.MouseEnter:Connect(function()
+		playSound(156750593, 0.3)
+		if tabSheen and tabSheen.Sweep then tabSheen.Sweep(0.45) end
+		if targetPage and not targetPage.Visible then
+			TweenService:Create(b, TweenInfo.new(0.16), { BackgroundTransparency = 0.12 }):Play()
+		end
+	end)
+
+	b.MouseLeave:Connect(function()
+		if targetPage and not targetPage.Visible then
+			TweenService:Create(b, TweenInfo.new(0.16), { BackgroundTransparency = 0.25 }):Play()
+		end
+	end)
+
+	b.MouseButton1Click:Connect(function()
+		runOnce("tab_" .. label, 0.18, function()
+			playSound(CLICK_SOUND_ID, 0.45)
+			spawnTabClickSnowBurst(b)
+			if tabSheen and tabSheen.Sweep then tabSheen.Sweep(0.45) end
+			for _, p in ipairs(HubState.pages) do
+				if p then p.Visible = false end
+			end
+			for _, t in ipairs(HubState.tabs) do
+				if t then
+					TweenService:Create(t, TweenInfo.new(0.18), {
+						BackgroundColor3 = COLORS.RowBg,
+						BackgroundTransparency = 0.25
+					}):Play()
+					local lbl = t:FindFirstChild("TabLabel")
+					if lbl then styleReadableText(lbl, COLORS.TextOutlineCyan, 0.95) end
+					local stroke = t:FindFirstChildOfClass("UIStroke")
+					if stroke then stroke.Transparency = 0.45 end
+				end
+			end
+			if targetPage then
+				targetPage.Visible = true
+				targetPage.Position = UDim2.new(0, 8, 0, 0)
+				TweenService:Create(targetPage, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+					Position = UDim2.new(0, 0, 0, 0)
+				}):Play()
+			end
+			if title then title.Text = label end
+			TweenService:Create(b, TweenInfo.new(0.18), {
+				BackgroundColor3 = COLORS.RowActive,
+				BackgroundTransparency = 0.08
+			}):Play()
+			if bText then styleReadableText(bText, COLORS.TextOutlineBright, 1.05) end
+			if bStroke then bStroke.Transparency = 0.15 end
+		end)
+	end)
+	return b
 end
-end)
-​b.MouseLeave:Connect(function()
-if targetPage and not targetPage.Visible then
-TweenService:Create(b, TweenInfo.new(0.16), { BackgroundTransparency = 0.24 }):Play()
-end
-end)
-​b.MouseButton1Click:Connect(function()
-runOnce("tab_" .. label, 0.18, function()
-playSound(CLICK_SOUND_ID, 0.45)
-spawnTabClickSnowBurst(b)
-if tabSheen and tabSheen.Sweep then tabSheen.Sweep(0.45) end
-for _, p in ipairs(HubState.pages) do
-if p then p.Visible = false end
-end
-for _, t in ipairs(HubState.tabs) do
-if t then
-TweenService:Create(t, TweenInfo.new(0.18), {
-BackgroundColor3 = COLORS.RowBg,
-BackgroundTransparency = 0.24
-}):Play()
-local lbl = t:FindFirstChild("TabLabel")
-if lbl then styleReadableText(lbl, COLORS.TextOutlineCyan, 1.05) end
-local stroke = t:FindFirstChildOfClass("UIStroke")
-if stroke then stroke.Transparency = 0.42 end
-end
-end
-if targetPage then
-targetPage.Visible = true
-targetPage.Position = UDim2.new(0, 6, 0, 0)
-TweenService:Create(targetPage, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-Position = UDim2.new(0, 0, 0, 0)
-}):Play()
-end
-if title then title.Text = label end
-TweenService:Create(b, TweenInfo.new(0.18), {
-BackgroundColor3 = COLORS.RowActive,
-BackgroundTransparency = 0.08
-}):Play()
-if bText then styleReadableText(bText, COLORS.TextOutlineBright, 1.15) end
-if bStroke then bStroke.Transparency = 0.12 end
-end)
-end)
-return b
-end
-​local pagesMeta = {}
+
+local pagesMeta = {}
 local function makeTrackedPage(isGrid)
-local p, layout, gridFlag = createPage(isGrid)
-table.insert(pagesMeta, { page = p, layout = layout, isGrid = gridFlag })
-return p
+	local p, layout, gridFlag = createPage(isGrid)
+	table.insert(pagesMeta, { page = p, layout = layout, isGrid = gridFlag })
+	return p
 end
-​local autoFarmPage = makeTrackedPage(true)
+
+local autoFarmPage = makeTrackedPage(true)
 local moneyPage = makeTrackedPage(true)
 local tpMoneyPage = makeTrackedPage(false)
 local tpPage = makeTrackedPage(true)
@@ -465,7 +1053,8 @@ local boxesPage = makeTrackedPage(false)
 local safetyPage = makeTrackedPage(false)
 local serverPage = makeTrackedPage(true)
 local settingsPage = makeTrackedPage(false)
-​makeTab("Automation", autoFarmPage)
+
+makeTab("Automation", autoFarmPage)
 makeTab("Money Ops", moneyPage)
 makeTab("TP Money ❄️", tpMoneyPage)
 makeTab("Teleports", tpPage)
@@ -479,637 +1068,906 @@ makeTab("Boxes", boxesPage)
 makeTab("Safety Matrix", safetyPage)
 makeTab("Server", serverPage)
 local settingsTab = makeTab("Settings", settingsPage)
-​if settingsPage then settingsPage.Visible = true end
+
+-- Default to Settings so it matches the screenshot on load
+if settingsPage then settingsPage.Visible = true end
 if title then title.Text = "Settings" end
 if settingsTab then
-settingsTab.BackgroundColor3 = COLORS.RowActive
-settingsTab.BackgroundTransparency = 0.08
-if settingsTab:FindFirstChild("TabLabel") then styleReadableText(settingsTab:FindFirstChild("TabLabel"), COLORS.TextOutlineBright, 1.15) end
-if settingsTab:FindFirstChildOfClass("UIStroke") then settingsTab:FindFirstChildOfClass("UIStroke").Transparency = 0.12 end
+	settingsTab.BackgroundColor3 = COLORS.RowActive
+	settingsTab.BackgroundTransparency = 0.08
+	if settingsTab:FindFirstChild("TabLabel") then styleReadableText(settingsTab:FindFirstChild("TabLabel"), COLORS.TextOutlineBright, 1.05) end
+	if settingsTab:FindFirstChildOfClass("UIStroke") then settingsTab:FindFirstChildOfClass("UIStroke").Transparency = 0.15 end
 end
-​local function makeButton(parent, text, callback, customStyle, fixedHeight, isSettingsRow)
-local baseH = fixedHeight or (isSettingsRow and 48 or 46)
-local button = safeNew("TextButton", {
-Size = UDim2.new(1, 0, 0, baseH),
-BackgroundColor3 = COLORS.RowBg,
-BackgroundTransparency = 0.22,
-Text = "",
-ClipsDescendants = true,
-ZIndex = 17
-}, parent)
-if not button then return nil, nil, nil end
-​safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, button)
-local bStroke = safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 1.0, Transparency = 0.35 }, button)
-local btnSheen = addFrostSheen(button, 8, 17)
-local leftBadge = buildCookBurgersBadge(button, customStyle or inferCookBurgersStyle(text), 18)
-​local btnLabel = makeReadableLabel(button, {
-Name = "ButtonLabel",
-Size = UDim2.new(1, -46, 1, 0),
-Position = UDim2.new(0, 42, 0, 0),
-BackgroundTransparency = 1,
-Text = text,
-TextSize = isSettingsRow and 12.5 or 11,
-FontFace = CUSTOM_FONT_BOLD,
-TextXAlignment = Enum.TextXAlignment.Left,
-TextYAlignment = Enum.TextYAlignment.Center,
-TextTruncate = Enum.TextTruncate.AtEnd,
-ZIndex = 18
-}, COLORS.TextOutlineCyan, 1.1)
-​local entry = {
-button = button,
-label = btnLabel,
-badge = leftBadge,
-fixedHeight = fixedHeight or (isSettingsRow and baseH or nil),
-baseHeight = baseH,
-baseTextSize = isSettingsRow and 12.5 or 11,
-baseBadgeSize = 26,
-isSettingsRow = isSettingsRow
-}
-table.insert(ElementRegistry.buttons, entry)
-if isSettingsRow then table.insert(ElementRegistry.settingsRows, entry) end
-​button.MouseEnter:Connect(function()
-playSound(156750593, 0.35)
-if btnSheen and btnSheen.Sweep then btnSheen.Sweep(0.45) end
-TweenService:Create(button, TweenInfo.new(0.18), { BackgroundColor3 = COLORS.RowActive, BackgroundTransparency = 0.1 }):Play()
-if bStroke then TweenService:Create(bStroke, TweenInfo.new(0.18), { Color = COLORS.GlowSecondary, Transparency = 0.1 }):Play() end
+
+local function makeButton(parent, text, callback, customStyle, fixedHeight, isSettingsRow)
+	local baseH = fixedHeight or (isSettingsRow and 64 or 58)
+	local button = safeNew("TextButton", {
+		Size = UDim2.new(1, 0, 0, baseH),
+		BackgroundColor3 = COLORS.RowBg,
+		BackgroundTransparency = 0.22,
+		Text = "",
+		ClipsDescendants = true,
+		ZIndex = 15
+	}, parent)
+	if not button then return nil, nil, nil end
+
+	safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, button)
+	local bStroke = safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.9, Transparency = 0.4 }, button)
+	local btnSheen = addFrostSheen(button, 8, 15)
+	local leftBadge = buildCookBurgersBadge(button, customStyle or inferCookBurgersStyle(text), 16)
+
+	local btnLabel = makeReadableLabel(button, {
+		Name = "ButtonLabel",
+		Size = UDim2.new(1, -62, 1, 0),
+		Position = UDim2.new(0, 52, 0, 0),
+		BackgroundTransparency = 1,
+		Text = text,
+		TextSize = isSettingsRow and 16 or 15.5,
+		FontFace = CUSTOM_FONT_BOLD,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Center,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 16
+	}, COLORS.TextOutlineCyan, 1.0)
+
+	local entry = {
+		button = button,
+		label = btnLabel,
+		badge = leftBadge,
+		fixedHeight = fixedHeight or (isSettingsRow and baseH or nil),
+		baseHeight = baseH,
+		baseTextSize = isSettingsRow and 16 or 15.5,
+		baseBadgeSize = 28,
+		isSettingsRow = isSettingsRow
+	}
+	table.insert(ElementRegistry.buttons, entry)
+	if isSettingsRow then table.insert(ElementRegistry.settingsRows, entry) end
+
+	button.MouseEnter:Connect(function()
+		playSound(156750593, 0.35)
+		if btnSheen and btnSheen.Sweep then btnSheen.Sweep(0.45) end
+		TweenService:Create(button, TweenInfo.new(0.18), { BackgroundColor3 = COLORS.RowActive, BackgroundTransparency = 0.1 }):Play()
+		if bStroke then TweenService:Create(bStroke, TweenInfo.new(0.18), { Color = COLORS.GlowSecondary, Transparency = 0.1 }):Play() end
+	end)
+	button.MouseLeave:Connect(function()
+		TweenService:Create(button, TweenInfo.new(0.18), { BackgroundColor3 = COLORS.RowBg, BackgroundTransparency = 0.22 }):Play()
+		if bStroke then TweenService:Create(bStroke, TweenInfo.new(0.18), { Color = COLORS.GlassBorder, Transparency = 0.4 }):Play() end
+	end)
+	button.MouseButton1Click:Connect(function()
+		runOnce("btn_" .. tostring(button) .. "_" .. tostring(text), 0.3, function()
+			playSound(CLICK_SOUND_ID, 0.45)
+			spawnTabClickSnowBurst(button)
+			if btnSheen and btnSheen.Sweep then btnSheen.Sweep(0.45) end
+			pcall(callback)
+		end)
+	end)
+	return button, btnLabel, leftBadge
+end
+
+local function makeToggle(parent, text, default, callback, customStyle)
+	local toggleFrame = safeNew("Frame", {
+		Size = UDim2.new(1, 0, 0, 58),
+		BackgroundColor3 = COLORS.RowBg,
+		BackgroundTransparency = 0.22,
+		ClipsDescendants = true,
+		ZIndex = 15
+	}, parent)
+	if not toggleFrame then return nil end
+	safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, toggleFrame)
+	local tStroke = safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.9, Transparency = 0.4 }, toggleFrame)
+	local tSheen = addFrostSheen(toggleFrame, 8, 15)
+	local badge = buildCookBurgersBadge(toggleFrame, customStyle or inferCookBurgersStyle(text), 16)
+
+	local label = makeReadableLabel(toggleFrame, {
+		Size = UDim2.new(1, -124, 1, 0),
+		Position = UDim2.new(0, 52, 0, 0),
+		BackgroundTransparency = 1,
+		Text = text,
+		FontFace = CUSTOM_FONT_BOLD,
+		TextSize = 15.5,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Center,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 16
+	}, COLORS.TextOutlineCyan, 1.0)
+
+	local switch = safeNew("TextButton", {
+		Size = UDim2.new(0, 54, 0, 28),
+		Position = UDim2.new(1, -62, 0.5, -14),
+		BackgroundColor3 = default and COLORS.GlowAccent or COLORS.GlassDeep,
+		Text = "",
+		ZIndex = 16
+	}, toggleFrame)
+	if not switch then return toggleFrame end
+	safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, switch)
+	safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.8, Transparency = 0.35 }, switch)
+	local switchIce = buildSnowflakeOrbIcon(switch, 18, default and UDim2.new(1, -13, 0.5, 0) or UDim2.new(0, 13, 0.5, 0), 17)
+
+	table.insert(ElementRegistry.toggles, {
+		frame = toggleFrame,
+		label = label,
+		badge = badge,
+		baseHeight = 58,
+		baseTextSize = 15.5,
+		baseBadgeSize = 28
+	})
+
+	local active = default
+	switch.MouseEnter:Connect(function()
+		if tSheen and tSheen.Sweep then tSheen.Sweep(0.45) end
+		if tStroke then TweenService:Create(tStroke, TweenInfo.new(0.18), { Transparency = 0.1 }):Play() end
+	end)
+	switch.MouseLeave:Connect(function()
+		if tStroke then TweenService:Create(tStroke, TweenInfo.new(0.18), { Transparency = 0.4 }):Play() end
+	end)
+	switch.MouseButton1Click:Connect(function()
+		runOnce("tgl_" .. tostring(switch) .. "_" .. tostring(text), 0.25, function()
+			playSound(CLICK_SOUND_ID, 0.45)
+			spawnTabClickSnowBurst(toggleFrame)
+			if tSheen and tSheen.Sweep then tSheen.Sweep(0.45) end
+			active = not active
+			TweenService:Create(switch, TweenInfo.new(0.22, Enum.EasingStyle.Back), { BackgroundColor3 = active and COLORS.GlowAccent or COLORS.GlassDeep }):Play()
+			if label then styleReadableText(label, active and COLORS.TextOutlineBright or COLORS.TextOutlineCyan, active and 1.05 or 1.0) end
+			if switchIce then
+				TweenService:Create(switchIce, TweenInfo.new(0.24, Enum.EasingStyle.Back), {
+					Position = active and UDim2.new(1, -13, 0.5, 0) or UDim2.new(0, 13, 0.5, 0),
+					Rotation = active and 240 or 0
+				}):Play()
+			end
+			pcall(callback, active)
+		end)
+	end)
+	return toggleFrame
+end
+
+local function makeSlider(parent, text, min, max, default, callback, customStyle, decimals, isSettingsRow)
+	local dec = decimals or 0
+	local baseH = isSettingsRow and 72 or 66
+	local function fmtVal(v)
+		if dec > 0 then
+			local mult = 10 ^ dec
+			return string.format("%." .. tostring(dec) .. "f", math.round(v * mult) / mult)
+		end
+		return tostring(math.round(v))
+	end
+
+	local sliderFrame = safeNew("Frame", {
+		Size = UDim2.new(1, 0, 0, baseH),
+		BackgroundColor3 = COLORS.RowBg,
+		BackgroundTransparency = 0.22,
+		ZIndex = 15
+	}, parent)
+	if not sliderFrame then return nil end
+	safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, sliderFrame)
+	safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.9, Transparency = 0.4 }, sliderFrame)
+	local badge = buildCookBurgersBadge(sliderFrame, customStyle or inferCookBurgersStyle(text), 16)
+
+	local label = makeReadableLabel(sliderFrame, {
+		Size = UDim2.new(1, -64, 0, 24),
+		Position = UDim2.new(0, 52, 0, 8),
+		BackgroundTransparency = 1,
+		Text = text .. ": " .. fmtVal(default),
+		FontFace = CUSTOM_FONT_BOLD,
+		TextSize = isSettingsRow and 16 or 15.5,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Center,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 16
+	}, COLORS.TextOutlineCyan, 1.0)
+
+	local trackY = isSettingsRow and 48 or 42
+	local track = safeNew("Frame", {
+		Size = UDim2.new(1, -66, 0, 8),
+		Position = UDim2.new(0, 52, 0, trackY),
+		BackgroundColor3 = Color3.fromRGB(22, 62, 118),
+		BorderSizePixel = 0,
+		ZIndex = 16
+	}, sliderFrame)
+	if not track then return nil end
+	safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, track)
+
+	local initFrac = math.clamp((default - min) / (max - min), 0, 1)
+	local fill = safeNew("Frame", {
+		Size = UDim2.new(initFrac, 0, 1, 0),
+		BackgroundColor3 = COLORS.GlowAccent,
+		BorderSizePixel = 0,
+		ZIndex = 16
+	}, track)
+	if fill then safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, fill) end
+
+	local knob = safeNew("Frame", {
+		Size = UDim2.new(0, 18, 0, 18),
+		Position = UDim2.new(initFrac, 0, 0.5, 0),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = COLORS.SnowBright,
+		BorderSizePixel = 0,
+		ZIndex = 17
+	}, track)
+	if knob then
+		safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, knob)
+		safeNew("UIStroke", { Thickness = 1.0, Color = COLORS.TextOutlineCyan }, knob)
+	end
+
+	local trigger = safeNew("TextButton", {
+		Size = UDim2.new(1, 10, 1, 14),
+		Position = UDim2.new(0, -5, 0.5, 0),
+		AnchorPoint = Vector2.new(0, 0.5),
+		BackgroundTransparency = 1,
+		Text = "",
+		ZIndex = 18
+	}, track)
+	if not trigger then return nil end
+
+	local entry = {
+		frame = sliderFrame,
+		label = label,
+		badge = badge,
+		track = track,
+		baseHeight = baseH,
+		baseTextSize = isSettingsRow and 16 or 15.5,
+		baseBadgeSize = 28,
+		isSettingsRow = isSettingsRow
+	}
+	table.insert(ElementRegistry.sliders, entry)
+	if isSettingsRow then table.insert(ElementRegistry.settingsRows, entry) end
+
+	local sliding = false
+	local function setFrac(fraction)
+		fraction = math.clamp(fraction, 0, 1)
+		if fill then
+			TweenService:Create(fill, TweenInfo.new(0.06, Enum.EasingStyle.Quad), { Size = UDim2.new(fraction, 0, 1, 0) }):Play()
+		end
+		if knob then
+			TweenService:Create(knob, TweenInfo.new(0.06, Enum.EasingStyle.Quad), { Position = UDim2.new(fraction, 0, 0.5, 0) }):Play()
+		end
+	end
+
+	local function updateSlider(input)
+		local fraction = math.clamp((input.Position.X - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
+		setFrac(fraction)
+		local raw = min + (fraction * (max - min))
+		local value = raw
+		if dec > 0 then
+			local mult = 10 ^ dec
+			value = math.round(raw * mult) / mult
+		else
+			value = math.round(raw)
+		end
+		if label then label.Text = text .. ": " .. fmtVal(value) end
+		pcall(callback, value)
+	end
+
+	trigger.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			sliding = true
+			updateSlider(input)
+		end
+	end)
+	UIS.InputChanged:Connect(function(input)
+		if sliding and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			updateSlider(input)
+		end
+	end)
+	UIS.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			sliding = false
+		end
+	end)
+
+	return {
+		setValue = function(v)
+			local f = math.clamp((v - min) / (max - min), 0, 1)
+			if fill then fill.Size = UDim2.new(f, 0, 1, 0) end
+			if knob then knob.Position = UDim2.new(f, 0, 0.5, 0) end
+			if label then label.Text = text .. ": " .. fmtVal(v) end
+		end
+	}
+end
+
+HubState.applyElementSizing = function()
+	local es = ConfigState.elementScale or 1.0
+	local textSz = math.clamp(math.round(15.5 * es), 13, 20)
+	local tabSz = math.clamp(math.round(16 * es), 13, 20)
+
+	for _, item in ipairs(ElementRegistry.tabs) do
+		if item.button then
+			item.button.Size = UDim2.new(1, 0, 0, math.round(item.baseHeight * es))
+		end
+		if item.label then
+			item.label.TextSize = tabSz
+		end
+		if item.icon then
+			local ic = math.round(item.baseIconSize * es)
+			item.icon.Size = UDim2.new(0, ic, 0, ic)
+		end
+	end
+
+	for _, item in ipairs(ElementRegistry.buttons) do
+		if item.fixedHeight then
+			item.button.Size = UDim2.new(1, 0, 0, math.round(item.fixedHeight * es))
+		end
+		if item.label then
+			item.label.TextSize = textSz
+		end
+		if item.badge then
+			local bSz = math.clamp(math.round(item.baseBadgeSize * es), 22, 34)
+			item.badge.Size = UDim2.new(0, bSz, 0, bSz)
+		end
+	end
+
+	for _, item in ipairs(ElementRegistry.toggles) do
+		if item.frame then
+			item.frame.Size = UDim2.new(1, 0, 0, math.round(item.baseHeight * es))
+		end
+		if item.label then
+			item.label.TextSize = textSz
+		end
+		if item.badge then
+			local bSz = math.clamp(math.round(item.baseBadgeSize * es), 22, 34)
+			item.badge.Size = UDim2.new(0, bSz, 0, bSz)
+		end
+	end
+
+	for _, item in ipairs(ElementRegistry.sliders) do
+		local h = math.round(item.baseHeight * es)
+		if item.frame then
+			item.frame.Size = UDim2.new(1, 0, 0, h)
+		end
+		if item.label then
+			item.label.TextSize = textSz
+		end
+		if item.track then
+			item.track.Position = UDim2.new(0, 52, 0, math.max(34, h - 24))
+		end
+		if item.badge then
+			local bSz = math.clamp(math.round(item.baseBadgeSize * es), 22, 34)
+			item.badge.Size = UDim2.new(0, bSz, 0, bSz)
+		end
+	end
+
+	for _, meta in ipairs(pagesMeta) do
+		if meta.isGrid and meta.layout then
+			meta.layout.CellSize = UDim2.new(0.5, -6, 0, math.round(58 * es))
+		end
+	end
+end
+
+local function teleport(cf, bypassCooldown)
+	local now = os.clock()
+	if not bypassCooldown and (now - HubState.lastTpClock) < 0.04 then return end
+	HubState.lastTpClock = now
+	local hrp = getHRP()
+	if hrp then hrp.CFrame = cf end
+end
+
+HubState.revealMainHub = function()
+	if not gui or not gui.Parent or not main then return end
+	local targetScale = refreshScale()
+	main.Visible = true
+	if topMenuTitle then topMenuTitle.Visible = true end
+	main.Position = UDim2.new(0.5, 0, 0.50, 0)
+	if uiScale then uiScale.Scale = targetScale * 0.9 end
+
+	if uiScale then
+		TweenService:Create(uiScale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = targetScale }):Play()
+	end
+	TweenService:Create(main, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, 0, 0.53, 0) }):Play()
+end
+
+HubState.runInitialLoadingScreen = function()
+	if HubState.loadingPlaying or HubState.loadingDone then
+		if HubState.revealMainHub then HubState.revealMainHub() end
+		return
+	end
+	HubState.loadingPlaying = true
+
+	local loader = safeNew("Frame", {
+		Name = "WinterHubLoadingScreen",
+		Size = UDim2.new(1, 0, 1, 0),
+		BackgroundColor3 = Color3.fromRGB(6, 15, 32),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 120
+	}, gui)
+	if not loader then
+		HubState.loadingPlaying = false
+		HubState.loadingDone = true
+		if HubState.revealMainHub then HubState.revealMainHub() end
+		return
+	end
+
+	safeNew("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(4, 11, 24)),
+			ColorSequenceKeypoint.new(0.55, Color3.fromRGB(10, 26, 50)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(16, 40, 70))
+		})
+	}, loader)
+
+	local mtnBack = safeNew("Frame", {
+		Name = "SnowyMountains",
+		Size = UDim2.new(1.1, 0, 0.34, 0),
+		Position = UDim2.new(-0.05, 0, 0.54, 0),
+		BackgroundColor3 = Color3.fromRGB(22, 48, 82),
+		BackgroundTransparency = 0.25,
+		BorderSizePixel = 0,
+		ZIndex = 121
+	}, loader)
+	if mtnBack then safeNew("UICorner", { CornerRadius = UDim.new(0, 60) }, mtnBack) end
+
+	safeNew("Frame", {
+		Name = "DarkNavyForest",
+		Size = UDim2.new(1.1, 0, 0.28, 0),
+		Position = UDim2.new(-0.05, 0, 0.74, 0),
+		BackgroundColor3 = Color3.fromRGB(7, 17, 34),
+		BorderSizePixel = 0,
+		ZIndex = 122
+	}, loader)
+
+	for t = 1, 28 do
+		local treeW = math.random(26, 48)
+		local treeH = math.random(44, 86)
+		local tx = (t - 1) / 27
+		local pine = safeNew("Frame", {
+			Size = UDim2.new(0, treeW, 0, treeH),
+			Position = UDim2.new(tx, -treeW / 2, 0.74, -treeH * 0.45),
+			BackgroundColor3 = Color3.fromRGB(8, 20, 38),
+			BorderSizePixel = 0,
+			ZIndex = 122
+		}, loader)
+		if pine then safeNew("UICorner", { CornerRadius = UDim.new(0, 12) }, pine) end
+	end
+
+	local snowActive = true
+	local windClock = 0
+	task.spawn(function()
+		while snowActive and loader and loader.Parent and task.wait(0.05) do
+			windClock += 0.06
+		end
+	end)
+
+	task.spawn(function()
+		for i = 1, 86 do
+			if not snowActive or not loader.Parent then break end
+			local depthTier = (i % 3) + 1
+			local sz = (depthTier == 1) and math.random(2, 4) or ((depthTier == 2) and math.random(4, 6) or math.random(6, 9))
+			local flake = safeNew("Frame", {
+				Size = UDim2.new(0, sz, 0, sz),
+				Position = UDim2.new(math.random(), 0, math.random(-100, 10) / 100, 0),
+				BackgroundColor3 = (i % 5 == 0) and COLORS.GlowAccent or COLORS.SnowBright,
+				BackgroundTransparency = (depthTier == 1) and 0.55 or ((depthTier == 2) and 0.28 or 0.08),
+				BorderSizePixel = 0,
+				ZIndex = 123 + depthTier
+			}, loader)
+			if flake then
+				safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, flake)
+				task.spawn(function()
+					while snowActive and flake.Parent do
+						local dur = (depthTier == 1) and (math.random(48, 78) / 10) or ((depthTier == 2) and (math.random(30, 52) / 10) or (math.random(19, 34) / 10))
+						local gust = math.sin(windClock) * (0.06 * depthTier)
+						local targetX = math.clamp(flake.Position.X.Scale + gust + (math.random(-14, 14) / 100), -0.04, 1.04)
+						local tw = TweenService:Create(flake, TweenInfo.new(dur, Enum.EasingStyle.Linear), {
+							Position = UDim2.new(targetX, 0, 1.07, 0)
+						})
+						tw:Play()
+						task.wait(dur)
+						if flake.Parent then
+							flake.Position = UDim2.new(math.clamp(math.random() - (gust * 0.6), 0, 1), 0, -0.07, 0)
+						end
+					end
+				end)
+			end
+			if i % 14 == 0 then task.wait(0.02) end
+		end
+	end)
+
+	local crystalHolder = safeNew("Frame", {
+		Name = "CenterIceCrystal",
+		Size = UDim2.new(0, 130, 0, 130),
+		Position = UDim2.new(0.5, 0, 0.30, 0),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundTransparency = 1,
+		ZIndex = 125
+	}, loader)
+
+	if crystalHolder then
+		local outerShard = safeNew("Frame", {
+			Size = UDim2.new(0, 72, 0, 72),
+			Position = UDim2.new(0.5, 0, 0.5, 0),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Rotation = 45,
+			BackgroundColor3 = Color3.fromRGB(92, 214, 255),
+			BackgroundTransparency = 0.18,
+			BorderSizePixel = 0,
+			ZIndex = 125
+		}, crystalHolder)
+		if outerShard then
+			safeNew("UICorner", { CornerRadius = UDim.new(0, 10) }, outerShard)
+			safeNew("UIStroke", { Thickness = 1.6, Color = COLORS.SnowBright }, outerShard)
+		end
+
+		local innerShard = safeNew("Frame", {
+			Size = UDim2.new(0, 44, 0, 44),
+			Position = UDim2.new(0.5, 0, 0.5, 0),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Rotation = 45,
+			BackgroundColor3 = Color3.fromRGB(185, 246, 255),
+			BackgroundTransparency = 0.1,
+			BorderSizePixel = 0,
+			ZIndex = 126
+		}, crystalHolder)
+		if innerShard then
+			safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, innerShard)
+			safeNew("UIStroke", { Thickness = 1.1, Color = COLORS.SnowBright }, innerShard)
+		end
+
+		task.spawn(function()
+			local pulse = 0
+			while snowActive and crystalHolder and crystalHolder.Parent and task.wait(0.03) do
+				pulse += 0.065
+				crystalHolder.Rotation = (crystalHolder.Rotation + 0.6) % 360
+				crystalHolder.Position = UDim2.new(0.5, 0, 0.30 + (math.sin(pulse) * 0.008), 0)
+			end
+		end)
+	end
+
+	local titleBox = safeNew("Frame", {
+		Name = "TitleShimmerBox",
+		Size = UDim2.new(0, 430, 0, 54),
+		Position = UDim2.new(0.5, 0, 0.48, 0),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		ZIndex = 127
+	}, loader)
+
+	local titleIce = makeReadableLabel(titleBox, {
+		Name = "WinterHubIceTitle",
+		Size = UDim2.new(1, 0, 1, 0),
+		BackgroundTransparency = 1,
+		Text = "WINTERHUB",
+		FontFace = CUSTOM_FONT_BOLD,
+		TextSize = 36,
+		TextTransparency = 1,
+		ZIndex = 127
+	}, COLORS.TextOutlineBright, 1.6)
+
+	local titleSheen = addFrostSheen(titleBox, 8, 128)
+
+	local barFrame = safeNew("Frame", {
+		Name = "FrozenLoadingBar",
+		Size = UDim2.new(0, 320, 0, 22),
+		Position = UDim2.new(0.5, 0, 0.64, 0),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = Color3.fromRGB(16, 48, 86),
+		BackgroundTransparency = 0.25,
+		ClipsDescendants = true,
+		ZIndex = 126
+	}, loader)
+	if barFrame then
+		safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, barFrame)
+		safeNew("UIStroke", { Thickness = 1.2, Color = COLORS.GlassBorder }, barFrame)
+	end
+
+	local barFill = safeNew("Frame", {
+		Name = "BlueEnergyFill",
+		Size = UDim2.new(0, 0, 1, 0),
+		BackgroundColor3 = Color3.fromRGB(78, 212, 255),
+		BorderSizePixel = 0,
+		ZIndex = 127
+	}, barFrame)
+	if barFill then safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, barFill) end
+
+	local freezeOverlay = safeNew("Frame", {
+		Name = "BarFreezeOverlay",
+		Size = UDim2.new(0, 0, 1, 0),
+		BackgroundColor3 = COLORS.SnowBright,
+		BackgroundTransparency = 0.52,
+		BorderSizePixel = 0,
+		ZIndex = 128
+	}, barFrame)
+	if freezeOverlay then safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, freezeOverlay) end
+
+	local spinFlake = buildSnowflakeOrbIcon(loader, 26, UDim2.new(0.5, 0, 0.56, 0), 128)
+	if spinFlake then
+		task.spawn(function()
+			while snowActive and spinFlake and spinFlake.Parent and task.wait(0.025) do
+				spinFlake.Rotation = (spinFlake.Rotation + 6) % 360
+			end
+		end)
+	end
+
+	local pctLabel = makeReadableLabel(loader, {
+		Size = UDim2.new(0, 160, 0, 24),
+		Position = UDim2.new(0.5, 0, 0.72, 0),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundTransparency = 1,
+		Text = "0%",
+		FontFace = CUSTOM_FONT_BOLD,
+		TextSize = 15,
+		ZIndex = 128
+	}, COLORS.TextOutlineBright, 1.1)
+
+	TweenService:Create(loader, TweenInfo.new(0.45, Enum.EasingStyle.Quad), { BackgroundTransparency = 0.08 }):Play()
+	task.wait(0.35)
+
+	if titleIce then
+		titleIce.Size = UDim2.new(1.16, 0, 1.16, 0)
+		TweenService:Create(titleIce, TweenInfo.new(0.55, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			TextTransparency = 0,
+			Size = UDim2.new(1, 0, 1, 0)
+		}):Play()
+		if titleSheen and titleSheen.Sweep then
+			task.delay(0.35, function() titleSheen.Sweep(0.75) end)
+		end
+	end
+	task.wait(0.45)
+
+	for p = 1, 100 do
+		if not loader.Parent then break end
+		local frac = p / 100
+		if barFill then barFill.Size = UDim2.new(frac, 0, 1, 0) end
+		if freezeOverlay then
+			freezeOverlay.Size = UDim2.new(math.max(0, (p - 25) / 75), 0, 1, 0)
+			freezeOverlay.BackgroundTransparency = math.clamp(0.75 - (frac * 0.45), 0.25, 0.75)
+		end
+		if pctLabel then pctLabel.Text = tostring(p) .. "%" end
+		local pace = (p < 20 or p > 88) and 0.022 or 0.014
+		task.wait(pace)
+	end
+
+	local fullFreeze = safeNew("Frame", {
+		Name = "FullScreenFreezeOver",
+		Size = UDim2.new(1, 0, 1, 0),
+		BackgroundColor3 = Color3.fromRGB(190, 242, 255),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 135
+	}, gui)
+	if fullFreeze then
+		TweenService:Create(fullFreeze, TweenInfo.new(0.18, Enum.EasingStyle.Quad), { BackgroundTransparency = 0.26 }):Play()
+	end
+	task.wait(0.24)
+
+	snowActive = false
+	if loader and loader.Parent then loader:Destroy() end
+
+	if HubState.revealMainHub then HubState.revealMainHub() end
+
+	for s = 1, 56 do
+		local shardW = math.random(12, 36)
+		local shardH = math.random(16, 44)
+		local startX = math.random(6, 94) / 100
+		local startY = math.random(6, 94) / 100
+		local shard = safeNew("Frame", {
+			Name = "ShatterShard",
+			Size = UDim2.new(0, shardW, 0, shardH),
+			Position = UDim2.new(startX, 0, startY, 0),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Rotation = math.random(-55, 55),
+			BackgroundColor3 = (s % 2 == 0) and COLORS.SnowBright or Color3.fromRGB(120, 222, 255),
+			BackgroundTransparency = 0.06,
+			BorderSizePixel = 0,
+			ZIndex = 140
+		}, gui)
+		if shard then
+			safeNew("UICorner", { CornerRadius = UDim.new(0, 4) }, shard)
+			safeNew("UIStroke", { Thickness = 0.85, Color = COLORS.SnowBright }, shard)
+			local vx = (startX - 0.5) * 0.85 + (math.random(-24, 24) / 100)
+			local vy = (startY - 0.5) * 0.45 + math.random(22, 55) / 100
+			local tw = TweenService:Create(shard, TweenInfo.new(math.random(48, 88) / 100, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+				Position = UDim2.new(math.clamp(startX + vx, -0.1, 1.1), 0, math.clamp(startY + vy, -0.1, 1.3), 0),
+				Rotation = shard.Rotation + math.random(-190, 190),
+				Size = UDim2.new(0, 2, 0, 2),
+				BackgroundTransparency = 1
+			})
+			tw:Play()
+			tw.Completed:Connect(function()
+				if shard.Parent then shard:Destroy() end
+			end)
+		end
+	end
+
+	if fullFreeze then
+		local fOut = TweenService:Create(fullFreeze, TweenInfo.new(0.32, Enum.EasingStyle.Quad), { BackgroundTransparency = 1 })
+		fOut:Play()
+		fOut.Completed:Connect(function()
+			if fullFreeze.Parent then fullFreeze:Destroy() end
+		end)
+	end
+
+	HubState.loadingPlaying = false
+	HubState.loadingDone = true
+end
+
+local function firePathAction(list)
+	local cur = workspace
+	for _, name in ipairs(list) do
+		cur = cur and cur:FindFirstChild(name)
+		if not cur then return false end
+	end
+	pcall(function()
+		if cur:IsA("RemoteEvent") then
+			cur:FireServer()
+		elseif cur:IsA("RemoteFunction") then
+			cur:InvokeServer()
+		end
+	end)
+	return true
+end
+
+local function getItemsFolder()
+	local entities = workspace:FindFirstChild("Entities")
+	return entities and entities:FindFirstChild("Items")
+end
+
+local function triggerRatMorphRemote()
+	local items = getItemsFolder()
+	local potion = items and items:FindFirstChild("Potion")
+	local potionRemote = potion and potion:FindFirstChild("ContextAction")
+	if potionRemote and potionRemote:IsA("RemoteEvent") then
+		pcall(function()
+			potionRemote:FireServer()
+		end)
+		return true
+	end
+	return firePathAction({ "Entities", "Items", "Potion", "ContextAction" })
+end
+
+local function triggerCatMorphRemote()
+	local items = getItemsFolder()
+	local catPotion = items and items:FindFirstChild("CatPotion")
+	local remote = catPotion and catPotion:FindFirstChild("ContextAction")
+	if remote and remote:IsA("RemoteEvent") then
+		pcall(function()
+			remote:FireServer()
+		end)
+		return true
+	end
+	return firePathAction({ "Entities", "Items", "CatPotion", "ContextAction" })
+end
+
+local function revertToHumanNow(keepHumanOnReset)
+	if keepHumanOnReset ~= nil then
+		HubState.stayHumanMode = keepHumanOnReset
+	end
+	if HubState.stayHumanMode then
+		HubState.autoFarmActive = false
+		HubState.farmSessionToken += 1
+		HubState.tpMoneyToPlayerActive = false
+		HubState.tpMoneySessionToken += 1
+	end
+
+	pcall(function()
+		local c = getCharacter()
+		if c then
+			for _, d in ipairs(c:GetDescendants()) do
+				if d:IsA("Accessory") or d:IsA("Model") or d:IsA("SpecialMesh") then
+					local lname = string.lower(d.Name)
+					if string.find(lname, "rat") or string.find(lname, "rodent") or string.find(lname, "mouse") or string.find(lname, "cat") or string.find(lname, "feline") or string.find(lname, "tail") or string.find(lname, "ear") then
+						d:Destroy()
+					end
+				end
+			end
+		end
+		local bp = player:FindFirstChild("Backpack")
+		if bp then
+			for _, tool in ipairs(bp:GetChildren()) do
+				local lname = string.lower(tool.Name)
+				if string.find(lname, "rat") or string.find(lname, "cat") or string.find(lname, "potion") then
+					tool:Destroy()
+				end
+			end
+		end
+	end)
+
+	local hum = getHumanoid()
+	if hum then
+		hum.Health = 0
+	end
+	sendNotification("Human Morph", HubState.stayHumanMode and "Reverting to human & staying human on reset." or "Reverting to human character.")
+end
+
+player.CharacterAdded:Connect(function(newChar)
+	if HubState.stayHumanMode then
+		task.spawn(function()
+			task.wait(0.2)
+			pcall(function()
+				if newChar and newChar.Parent then
+					for _, d in ipairs(newChar:GetDescendants()) do
+						if d:IsA("Accessory") or d:IsA("Model") then
+							local lname = string.lower(d.Name)
+							if string.find(lname, "rat") or string.find(lname, "rodent") or string.find(lname, "mouse") or string.find(lname, "cat") or string.find(lname, "feline") or string.find(lname, "tail") or string.find(lname, "ear") then
+								d:Destroy()
+							end
+						end
+					end
+				end
+			end)
+		end)
+	end
 end)
-button.MouseLeave:Connect(function()
-TweenService:Create(button, TweenInfo.new(0.18), { BackgroundColor3 = COLORS.RowBg, BackgroundTransparency = 0.22 }):Play()
-if bStroke then TweenService:Create(bStroke, TweenInfo.new(0.18), { Color = COLORS.GlassBorder, Transparency = 0.35 }):Play() end
+
+player.Idled:Connect(function()
+	if HubState.antiAfkEnabled and camera then
+		pcall(function()
+			VirtualUser:CaptureController()
+			VirtualUser:ClickButton2(Vector2.new(0, 0), camera.CFrame)
+		end)
+	end
 end)
-button.MouseButton1Click:Connect(function()
-runOnce("btn_" .. tostring(button) .. "_" .. tostring(text), 0.3, function()
-playSound(CLICK_SOUND_ID, 0.45)
-spawnTabClickSnowBurst(button)
-if btnSheen and btnSheen.Sweep then btnSheen.Sweep(0.45) end
-pcall(callback)
-end)
-end)
-return button, btnLabel, leftBadge
-end
-​local function makeToggle(parent, text, default, callback, customStyle)
-local toggleFrame = safeNew("Frame", {
-Size = UDim2.new(1, 0, 0, 46),
-BackgroundColor3 = COLORS.RowBg,
-BackgroundTransparency = 0.22,
-ClipsDescendants = true,
-ZIndex = 17
-}, parent)
-if not toggleFrame then return nil end
-safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, toggleFrame)
-local tStroke = safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 1.0, Transparency = 0.35 }, toggleFrame)
-local tSheen = addFrostSheen(toggleFrame, 8, 17)
-local badge = buildCookBurgersBadge(toggleFrame, customStyle or inferCookBurgersStyle(text), 18)
-​local label = makeReadableLabel(toggleFrame, {
-Size = UDim2.new(1, -96, 1, 0),
-Position = UDim2.new(0, 42, 0, 0),
-BackgroundTransparency = 1,
-Text = text,
-FontFace = CUSTOM_FONT_BOLD,
-TextSize = 11,
-TextXAlignment = Enum.TextXAlignment.Left,
-TextYAlignment = Enum.TextYAlignment.Center,
-TextTruncate = Enum.TextTruncate.AtEnd,
-ZIndex = 18
-}, COLORS.TextOutlineCyan, 1.1)
-​local switch = safeNew("TextButton", {
-Size = UDim2.new(0, 44, 0, 22),
-Position = UDim2.new(1, -50, 0.5, -11),
-BackgroundColor3 = default and COLORS.GlowAccent or COLORS.GlassDeep,
-Text = "",
-ZIndex = 18
-}, toggleFrame)
-if not switch then return toggleFrame end
-safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, switch)
-safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.85, Transparency = 0.35 }, switch)
-local switchIce = buildSnowflakeOrbIcon(switch, 15, default and UDim2.new(1, -11, 0.5, 0) or UDim2.new(0, 11, 0.5, 0), 19)
-​table.insert(ElementRegistry.toggles, {
-frame = toggleFrame,
-label = label,
-badge = badge,
-baseHeight = 46,
-baseTextSize = 11,
-baseBadgeSize = 26
-})
-​local active = default
-switch.MouseEnter:Connect(function()
-if tSheen and tSheen.Sweep then tSheen.Sweep(0.45) end
-if tStroke then TweenService:Create(tStroke, TweenInfo.new(0.18), { Transparency = 0.1 }):Play() end
-end)
-switch.MouseLeave:Connect(function()
-if tStroke then TweenService:Create(tStroke, TweenInfo.new(0.18), { Transparency = 0.35 }):Play() end
-end)
-switch.MouseButton1Click:Connect(function()
-runOnce("tgl_" .. tostring(switch) .. "_" .. tostring(text), 0.25, function()
-playSound(CLICK_SOUND_ID, 0.45)
-spawnTabClickSnowBurst(toggleFrame)
-if tSheen and tSheen.Sweep then tSheen.Sweep(0.45) end
-active = not active
-TweenService:Create(switch, TweenInfo.new(0.22, Enum.EasingStyle.Back), { BackgroundColor3 = active and COLORS.GlowAccent or COLORS.GlassDeep }):Play()
-if label then styleReadableText(label, active and COLORS.TextOutlineBright or COLORS.TextOutlineCyan, active and 1.15 or 1.1) end
-if switchIce then
-TweenService:Create(switchIce, TweenInfo.new(0.24, Enum.EasingStyle.Back), {
-Position = active and UDim2.new(1, -11, 0.5, 0) or UDim2.new(0, 11, 0.5, 0),
-Rotation = active and 240 or 0
-}):Play()
-end
-pcall(callback, active)
-end)
-end)
-return toggleFrame
-end
-​local function makeSlider(parent, text, min, max, default, callback, customStyle, decimals, isSettingsRow)
-local dec = decimals or 0
-local baseH = isSettingsRow and 56 or 52
-local function fmtVal(v)
-if dec > 0 then
-local mult = 10 ^ dec
-return string.format("%." .. tostring(dec) .. "f", math.round(v * mult) / mult)
-end
-return tostring(math.round(v))
-end
-​local sliderFrame = safeNew("Frame", {
-Size = UDim2.new(1, 0, 0, baseH),
-BackgroundColor3 = COLORS.RowBg,
-BackgroundTransparency = 0.22,
-ZIndex = 17
-}, parent)
-if not sliderFrame then return nil end
-safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, sliderFrame)
-safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 1.0, Transparency = 0.35 }, sliderFrame)
-local badge = buildCookBurgersBadge(sliderFrame, customStyle or inferCookBurgersStyle(text), 18)
-​local label = makeReadableLabel(sliderFrame, {
-Size = UDim2.new(1, -54, 0, 20),
-Position = UDim2.new(0, 42, 0, 6),
-BackgroundTransparency = 1,
-Text = text .. ": " .. fmtVal(default),
-FontFace = CUSTOM_FONT_BOLD,
-TextSize = isSettingsRow and 12.5 or 11.5,
-TextXAlignment = Enum.TextXAlignment.Left,
-TextYAlignment = Enum.TextYAlignment.Center,
-TextTruncate = Enum.TextTruncate.AtEnd,
-ZIndex = 18
-}, COLORS.TextOutlineCyan, 1.1)
-​local trackY = isSettingsRow and 37 or 32
-local track = safeNew("Frame", {
-Size = UDim2.new(1, -56, 0, 7),
-Position = UDim2.new(0, 42, 0, trackY),
-BackgroundColor3 = Color3.fromRGB(22, 62, 118),
-BorderSizePixel = 0,
-ZIndex = 18
-}, sliderFrame)
-if not track then return nil end
-safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, track)
-​local initFrac = math.clamp((default - min) / (max - min), 0, 1)
-local fill = safeNew("Frame", {
-Size = UDim2.new(initFrac, 0, 1, 0),
-BackgroundColor3 = COLORS.GlowAccent,
-BorderSizePixel = 0,
-ZIndex = 18
-}, track)
-if fill then safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, fill) end
-​local knob = safeNew("Frame", {
-Size = UDim2.new(0, 16, 0, 16),
-Position = UDim2.new(initFrac, 0, 0.5, 0),
-AnchorPoint = Vector2.new(0.5, 0.5),
-BackgroundColor3 = COLORS.SnowBright,
-BorderSizePixel = 0,
-ZIndex = 19
-}, track)
-if knob then
-safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, knob)
-safeNew("UIStroke", { Thickness = 1.1, Color = COLORS.TextOutlineCyan }, knob)
-end
-​local trigger = safeNew("TextButton", {
-Size = UDim2.new(1, 10, 1, 14),
-Position = UDim2.new(0, -5, 0.5, 0),
-AnchorPoint = Vector2.new(0, 0.5),
-BackgroundTransparency = 1,
-Text = "",
-ZIndex = 20
-}, track)
-if not trigger then return nil end
-​local entry = {
-frame = sliderFrame,
-label = label,
-badge = badge,
-track = track,
-baseHeight = baseH,
-baseTextSize = isSettingsRow and 12.5 or 11.5,
-baseBadgeSize = 26,
-isSettingsRow = isSettingsRow
-}
-table.insert(ElementRegistry.sliders, entry)
-if isSettingsRow then table.insert(ElementRegistry.settingsRows, entry) end
-​local sliding = false
-local function setFrac(fraction)
-fraction = math.clamp(fraction, 0, 1)
-if fill then
-TweenService:Create(fill, TweenInfo.new(0.06, Enum.EasingStyle.Quad), { Size = UDim2.new(fraction, 0, 1, 0) }):Play()
-end
-if knob then
-TweenService:Create(knob, TweenInfo.new(0.06, Enum.EasingStyle.Quad), { Position = UDim2.new(fraction, 0, 0.5, 0) }):Play()
-end
-end
-​local function updateSlider(input)
-local fraction = math.clamp((input.Position.X - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
-setFrac(fraction)
-local raw = min + (fraction * (max - min))
-local value = raw
-if dec > 0 then
-local mult = 10 ^ dec
-value = math.round(raw * mult) / mult
-else
-value = math.round(raw)
-end
-if label then label.Text = text .. ": " .. fmtVal(value) end
-pcall(callback, value)
-end
-​trigger.InputBegan:Connect(function(input)
-if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-sliding = true
-updateSlider(input)
-end
-end)
-UIS.InputChanged:Connect(function(input)
-if sliding and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-updateSlider(input)
-end
-end)
-UIS.InputEnded:Connect(function(input)
-if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-sliding = false
-end
-end)
-​return {
-setValue = function(v)
-local f = math.clamp((v - min) / (max - min), 0, 1)
-if fill then fill.Size = UDim2.new(f, 0, 1, 0) end
-if knob then knob.Position = UDim2.new(f, 0, 0.5, 0) end
-if label then label.Text = text .. ": " .. fmtVal(v) end
-end
-}
-end
-​HubState.applyElementSizing = function()
-local es = ConfigState.elementScale or 1.0
-local textSz = math.clamp(math.round(11 * es), 10, 14)
-local tabSz = math.clamp(math.round(11.5 * es), 10, 14)
-​for _, item in ipairs(ElementRegistry.tabs) do
-if item.button then
-item.button.Size = UDim2.new(1, 0, 0, math.round(item.baseHeight * es))
-end
-if item.label then
-item.label.TextSize = tabSz
-end
-if item.icon then
-local ic = math.round(item.baseIconSize * es)
-item.icon.Size = UDim2.new(0, ic, 0, ic)
-end
-end
-​for _, item in ipairs(ElementRegistry.buttons) do
-if item.fixedHeight then
-item.button.Size = UDim2.new(1, 0, 0, math.round(item.fixedHeight * es))
-end
-if item.label then
-item.label.TextSize = textSz
-end
-if item.badge then
-local bSz = math.clamp(math.round(item.baseBadgeSize * es), 20, 30)
-item.badge.Size = UDim2.new(0, bSz, 0, bSz)
-end
-end
-​for _, item in ipairs(ElementRegistry.toggles) do
-if item.frame then
-item.frame.Size = UDim2.new(1, 0, 0, math.round(item.baseHeight * es))
-end
-if item.label then
-item.label.TextSize = textSz
-end
-if item.badge then
-local bSz = math.clamp(math.round(item.baseBadgeSize * es), 20, 30)
-item.badge.Size = UDim2.new(0, bSz, 0, bSz)
-end
-end
-​for _, item in ipairs(ElementRegistry.sliders) do
-local h = math.round(item.baseHeight * es)
-if item.frame then
-item.frame.Size = UDim2.new(1, 0, 0, h)
-end
-if item.label then
-item.label.TextSize = textSz
-end
-if item.track then
-item.track.Position = UDim2.new(0, 42, 0, math.max(27, h - 19))
-end
-if item.badge then
-local bSz = math.clamp(math.round(item.baseBadgeSize * es), 20, 30)
-item.badge.Size = UDim2.new(0, bSz, 0, bSz)
-end
-end
-​for _, meta in ipairs(pagesMeta) do
-if meta.isGrid and meta.layout then
-meta.layout.CellSize = UDim2.new(0.5, -5, 0, math.round(46 * es))
-end
-end
-end
-​local function teleport(cf, bypassCooldown)
-local now = os.clock()
-if not bypassCooldown and (now - HubState.lastTpClock) < 0.04 then return end
-HubState.lastTpClock = now
-local hrp = getHRP()
-if hrp then hrp.CFrame = cf end
-end
-​HubState.revealMainHub = function()
-if not gui or not gui.Parent or not main then return end
-local targetScale = refreshScale()
-main.Visible = true
-main.Position = UDim2.new(0.5, 0, 0.48, 0)
-if uiScale then uiScale.Scale = targetScale * 0.92 end
-​if uiScale then
-TweenService:Create(uiScale, TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = targetScale }):Play()
-end
-TweenService:Create(main, TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, 0, 0.5, 0) }):Play()
-end
-​HubState.runInitialLoadingScreen = function()
-if HubState.loadingPlaying or HubState.loadingDone then
-if HubState.revealMainHub then HubState.revealMainHub() end
-return
-end
-HubState.loadingPlaying = true
-​local loader = safeNew("Frame", {
-Name = "WinterHubLoadingScreen",
-Size = UDim2.new(1, 0, 1, 0),
-BackgroundColor3 = Color3.fromRGB(6, 15, 32),
-BackgroundTransparency = 1,
-BorderSizePixel = 0,
-ZIndex = 120
-}, gui)
-if not loader then
-HubState.loadingPlaying = false
-HubState.loadingDone = true
-if HubState.revealMainHub then HubState.revealMainHub() end
-return
-end
-​safeNew("UIGradient", {
-Rotation = 90,
-Color = ColorSequence.new({
-ColorSequenceKeypoint.new(0, Color3.fromRGB(4, 11, 24)),
-ColorSequenceKeypoint.new(0.55, Color3.fromRGB(10, 26, 50)),
-ColorSequenceKeypoint.new(1, Color3.fromRGB(16, 40, 70))
-})
-}, loader)
-​local snowActive = true
+
 task.spawn(function()
-for i = 1, 70 do
-if not snowActive or not loader.Parent then break end
-local sz = math.random(3, 7)
-local flake = safeNew("Frame", {
-Size = UDim2.new(0, sz, 0, sz),
-Position = UDim2.new(math.random(), 0, math.random(-100, 10) / 100, 0),
-BackgroundColor3 = (i % 4 == 0) and COLORS.GlowAccent or COLORS.SnowBright,
-BackgroundTransparency = math.random(10, 45) / 100,
-BorderSizePixel = 0,
-ZIndex = 124
-}, loader)
-if flake then
-safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, flake)
-task.spawn(function()
-while snowActive and flake.Parent do
-local dur = math.random(22, 54) / 10
-local targetX = math.clamp(flake.Position.X.Scale + (math.random(-16, 16) / 100), -0.04, 1.04)
-local tw = TweenService:Create(flake, TweenInfo.new(dur, Enum.EasingStyle.Linear), {
-Position = UDim2.new(targetX, 0, 1.07, 0)
-})
-tw:Play()
-task.wait(dur)
-if flake.Parent then
-flake.Position = UDim2.new(math.random(), 0, -0.07, 0)
-end
-end
+	while gui and gui.Parent and task.wait(60) do
+		if HubState.antiAfkEnabled and camera then
+			pcall(function()
+				VirtualUser:CaptureController()
+				VirtualUser:ClickButton2(Vector2.new(0, 0), camera.CFrame)
+			end)
+		end
+	end
 end)
-end
-if i % 14 == 0 then task.wait(0.02) end
-end
-end)
-​makeReadableLabel(loader, {
-Name = "WinterHubIceTitle",
-Size = UDim2.new(0, 420, 0, 52),
-Position = UDim2.new(0.5, 0, 0.44, 0),
-AnchorPoint = Vector2.new(0.5, 0.5),
-BackgroundTransparency = 1,
-Text = "WINTERHUB",
-FontFace = CUSTOM_FONT_BOLD,
-TextSize = 36,
-ZIndex = 127
-}, COLORS.TextOutlineBright, 1.6)
-​local barFrame = safeNew("Frame", {
-Name = "FrozenLoadingBar",
-Size = UDim2.new(0, 300, 0, 20),
-Position = UDim2.new(0.5, 0, 0.58, 0),
-AnchorPoint = Vector2.new(0.5, 0.5),
-BackgroundColor3 = Color3.fromRGB(16, 48, 86),
-BackgroundTransparency = 0.25,
-ClipsDescendants = true,
-ZIndex = 126
-}, loader)
-if barFrame then
-safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, barFrame)
-safeNew("UIStroke", { Thickness = 1.2, Color = COLORS.GlassBorder }, barFrame)
-end
-​local barFill = safeNew("Frame", {
-Name = "BlueEnergyFill",
-Size = UDim2.new(0, 0, 1, 0),
-BackgroundColor3 = Color3.fromRGB(78, 212, 255),
-BorderSizePixel = 0,
-ZIndex = 127
-}, barFrame)
-if barFill then safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, barFill) end
-​local pctLabel = makeReadableLabel(loader, {
-Size = UDim2.new(0, 140, 0, 22),
-Position = UDim2.new(0.5, 0, 0.66, 0),
-AnchorPoint = Vector2.new(0.5, 0.5),
-BackgroundTransparency = 1,
-Text = "0%",
-FontFace = CUSTOM_FONT_BOLD,
-TextSize = 14,
-ZIndex = 128
-}, COLORS.TextOutlineBright, 1.1)
-​TweenService:Create(loader, TweenInfo.new(0.3, Enum.EasingStyle.Quad), { BackgroundTransparency = 0.08 }):Play()
-for p = 1, 100 do
-if not loader.Parent then break end
-if barFill then barFill.Size = UDim2.new(p / 100, 0, 1, 0) end
-if pctLabel then pctLabel.Text = tostring(p) .. "%" end
-task.wait(0.012)
-end
-​snowActive = false
-if loader and loader.Parent then loader:Destroy() end
-if HubState.revealMainHub then HubState.revealMainHub() end
-HubState.loadingPlaying = false
-HubState.loadingDone = true
-end
-​local function firePathAction(list)
-local cur = workspace
-for _, name in ipairs(list) do
-cur = cur and cur:FindFirstChild(name)
-if not cur then return false end
-end
-pcall(function()
-if cur:IsA("RemoteEvent") then
-cur:FireServer()
-elseif cur:IsA("RemoteFunction") then
-cur:InvokeServer()
-end
-end)
-return true
-end
-​local function getItemsFolder()
-local entities = workspace:FindFirstChild("Entities")
-return entities and entities:FindFirstChild("Items")
-end
-​local function triggerRatMorphRemote()
-local items = getItemsFolder()
-local potion = items and items:FindFirstChild("Potion")
-local potionRemote = potion and potion:FindFirstChild("ContextAction")
-if potionRemote and potionRemote:IsA("RemoteEvent") then
-pcall(function() potionRemote:FireServer() end)
-return true
-end
-return firePathAction({ "Entities", "Items", "Potion", "ContextAction" })
-end
-​local function triggerCatMorphRemote()
-local items = getItemsFolder()
-local catPotion = items and items:FindFirstChild("CatPotion")
-local remote = catPotion and catPotion:FindFirstChild("ContextAction")
-if remote and remote:IsA("RemoteEvent") then
-pcall(function() remote:FireServer() end)
-return true
-end
-return firePathAction({ "Entities", "Items", "CatPotion", "ContextAction" })
-end
-​local function revertToHumanNow(keepHumanOnReset)
-if keepHumanOnReset ~= nil then
-HubState.stayHumanMode = keepHumanOnReset
-end
-if HubState.stayHumanMode then
-HubState.autoFarmActive = false
-HubState.farmSessionToken += 1
-HubState.tpMoneyToPlayerActive = false
-HubState.tpMoneySessionToken += 1
-end
-​pcall(function()
-local c = getCharacter()
-if c then
-for _, d in ipairs(c:GetDescendants()) do
-if d:IsA("Accessory") or d:IsA("Model") or d:IsA("SpecialMesh") then
-local lname = string.lower(d.Name)
-if string.find(lname, "rat") or string.find(lname, "rodent") or string.find(lname, "mouse") or string.find(lname, "cat") or string.find(lname, "feline") or string.find(lname, "tail") or string.find(lname, "ear") then
-d:Destroy()
-end
-end
-end
-end
-local bp = player:FindFirstChild("Backpack")
-if bp then
-for _, tool in ipairs(bp:GetChildren()) do
-local lname = string.lower(tool.Name)
-if string.find(lname, "rat") or string.find(lname, "cat") or string.find(lname, "potion") then
-tool:Destroy()
-end
-end
-end
-end)
-​local hum = getHumanoid()
-if hum then hum.Health = 0 end
-sendNotification("Human Morph", HubState.stayHumanMode and "Reverting to human & staying human on reset." or "Reverting to human character.")
-end
-​player.CharacterAdded:Connect(function(newChar)
-if HubState.stayHumanMode then
-task.spawn(function()
-task.wait(0.2)
-pcall(function()
-if newChar and newChar.Parent then
-for _, d in ipairs(newChar:GetDescendants()) do
-if d:IsA("Accessory") or d:IsA("Model") then
-local lname = string.lower(d.Name)
-if string.find(lname, "rat") or string.find(lname, "rodent") or string.find(lname, "mouse") or string.find(lname, "cat") or string.find(lname, "feline") or string.find(lname, "tail") or string.find(lname, "ear") then
-d:Destroy()
-end
-end
-end
-end
-end)
-end)
-end
-end)
-​player.Idled:Connect(function()
-if HubState.antiAfkEnabled and camera then
-pcall(function()
-VirtualUser:CaptureController()
-VirtualUser:ClickButton2(Vector2.new(0, 0), camera.CFrame)
-end)
-end
-end)
-​task.spawn(function()
-while gui and gui.Parent and task.wait(60) do
-if HubState.antiAfkEnabled and camera then
-pcall(function()
-VirtualUser:CaptureController()
-VirtualUser:ClickButton2(Vector2.new(0, 0), camera.CFrame)
-end)
-end
-end
-end)
-​local function sendNotification(titleText, bodyText)
-if not gui or not gui.Parent then return end
-playSound(6026984224, 0.4)
-local notifFrame = safeNew("Frame", {
-Size = UDim2.new(0, 248, 0, 56),
-Position = UDim2.new(1, 40, 0, 48),
-BackgroundTransparency = 1,
-ClipsDescendants = false,
-ZIndex = 50
-}, gui)
-if not notifFrame then return end
-​attachIceDecalBackdrop(notifFrame, 50, 5, 4, 5)
-buildSnowflakeOrbIcon(notifFrame, 16, UDim2.new(0, 20, 0.5, 0), 52)
-​makeReadableLabel(notifFrame, {
-Size = UDim2.new(1, -44, 0, 15),
-Position = UDim2.new(0, 34, 0, 7),
-BackgroundTransparency = 1,
-Text = titleText,
-FontFace = CUSTOM_FONT_BOLD,
-TextSize = 11,
-TextXAlignment = Enum.TextXAlignment.Left,
-TextTruncate = Enum.TextTruncate.AtEnd,
-ZIndex = 52
-}, COLORS.TextOutlineBright, 1.0)
-​makeReadableLabel(notifFrame, {
-Size = UDim2.new(1, -44, 0, 26),
-Position = UDim2.new(0, 34, 0, 22),
-BackgroundTransparency = 1,
-Text = bodyText,
-FontFace = CUSTOM_FONT,
-TextSize = 9.5,
-TextWrapped = true,
-TextXAlignment = Enum.TextXAlignment.Left,
-ZIndex = 52
-}, COLORS.TextOutlineCyan, 0.9)
-​TweenService:Create(notifFrame, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Position = UDim2.new(1, -260, 0, 48) }):Play()
-task.delay(3.5, function()
-if not notifFrame.Parent then return end
-local out = TweenService:Create(notifFrame, TweenInfo.new(0.25, Enum.EasingStyle.Quad), { Position = UDim2.new(1, 40, 0, 48) })
-out:Play()
-out.Completed:Connect(function()
-if notifFrame.Parent then notifFrame:Destroy() end
-end)
-end)
+
+local function sendNotification(titleText, bodyText)
+	if not gui or not gui.Parent then return end
+	playSound(6026984224, 0.4)
+	do
+		local notifFrame = safeNew("Frame", {
+			Size = UDim2.new(0, 256, 0, 62),
+			Position = UDim2.new(1, 40, 0, 48),
+			BackgroundTransparency = 1,
+			ClipsDescendants = false,
+			ZIndex = 50
+		}, gui)
+		if not notifFrame then return end
+
+		attachIceDecalBackdrop(notifFrame, 50, 5, 4, 5)
+		buildSnowflakeOrbIcon(notifFrame, 18, UDim2.new(0, 22, 0.5, 0), 52)
+
+		makeReadableLabel(notifFrame, {
+			Size = UDim2.new(1, -50, 0, 15),
+			Position = UDim2.new(0, 36, 0, 8),
+			BackgroundTransparency = 1,
+			Text = titleText,
+			FontFace = CUSTOM_FONT_BOLD,
+			TextSize = 11,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			ZIndex = 52
+		}, COLORS.TextOutlineBright, 1.0)
+
+		makeReadableLabel(notifFrame, {
+			Size = UDim2.new(1, -50, 0, 28),
+			Position = UDim2.new(0, 36, 0, 23),
+			BackgroundTransparency = 1,
+			Text = bodyText,
+			FontFace = CUSTOM_FONT,
+			TextSize = 9.5,
+			TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			ZIndex = 52
+		}, COLORS.TextOutlineCyan, 0.9)
+
+		TweenService:Create(notifFrame, TweenInfo.new(0.45, Enum.EasingStyle.Back), { Position = UDim2.new(1, -268, 0, 48) }):Play()
+		task.delay(4, function()
+			if not notifFrame.Parent then return end
+			local out = TweenService:Create(notifFrame, TweenInfo.new(0.3, Enum.EasingStyle.Quad), { Position = UDim2.new(1, 40, 0, 48) })
+			out:Play()
+			out.Completed:Connect(function()
+				if notifFrame.Parent then notifFrame:Destroy() end
+			end)
+		end)
+	end
 end
 HubState.sendNotification = sendNotification
-​makeToggle(autoFarmPage, "Anti-AFK Protection", false, function(state)
-HubState.antiAfkEnabled = state
-sendNotification("Anti-AFK", state and "Enabled: Idle kick prevention is active." or "Disabled: Anti-AFK turned off.")
+
+makeToggle(autoFarmPage, "Anti-AFK Protection", false, function(state)
+	HubState.antiAfkEnabled = state
+	sendNotification("Anti-AFK", state and "Enabled: Idle kick prevention is active." or "Disabled: Anti-AFK turned off.")
 end)
-​makeButton(tpPage, "Freezer Room", function() teleport(CFrame.new(15.6269455, 87.1812515, -395.880341)) end, "freezer")
+
+makeButton(tpPage, "Freezer Room", function() teleport(CFrame.new(15.6269455, 87.1812515, -395.880341)) end, "freezer")
 makeButton(tpPage, "Secret Place (Abobus)", function() teleport(CFrame.new(-141.378876, 116.954353, -475.663361)) end, "potion")
 makeButton(tpPage, "Hardware Store", function() teleport(CFrame.new(-164.028275, 87.5612793, -398.208527)) end, "bun")
 makeButton(tpPage, "Main Spawn Point", function() teleport(CFrame.new(-26.3080769, 86.8427734, -269.435303)) end, "burger")
@@ -1124,1069 +1982,1247 @@ makeButton(tpPage, "Sewer Potion Lab", function() teleport(CFrame.new(-53.213340
 makeButton(tpPage, "Museum Entrance", function() teleport(CFrame.new(-188.736862, 85.3386993, -196.805359)) end, "hat")
 makeButton(tpPage, "Bank Exterior", function() teleport(CFrame.new(-56.8941879, 85.3386993, -206.242035)) end, "vault")
 makeButton(tpPage, "Super Market", function() teleport(CFrame.new(114.734055, 85.3386993, -205.729584)) end, "bacon")
-​do
-local caseCoords = {
-CFrame.new(61.7869911, 111.547432, -1132.56702), CFrame.new(70.7233429, 103.906769, -503.268219),
-CFrame.new(-93.4523697, 73.0886993, -201.313156), CFrame.new(-233.611496, 134.338699, -356.997955),
-CFrame.new(-64.9348068, 86.8386688, -555.351196), CFrame.new(109.499039, 85.3386993, -362.65918)
-}
-for i = 1, #caseCoords do
-makeButton(ratQuestPage, "Briefcase Node " .. i, function() teleport(caseCoords[i]) end, "case")
+
+do
+	local caseCoords = {
+		CFrame.new(61.7869911, 111.547432, -1132.56702), CFrame.new(70.7233429, 103.906769, -503.268219),
+		CFrame.new(-93.4523697, 73.0886993, -201.313156), CFrame.new(-233.611496, 134.338699, -356.997955),
+		CFrame.new(-64.9348068, 86.8386688, -555.351196), CFrame.new(109.499039, 85.3386993, -362.65918)
+	}
+	for i = 1, #caseCoords do
+		makeButton(ratQuestPage, "Briefcase Node " .. i, function() teleport(caseCoords[i]) end, "case")
+	end
 end
-end
-​makeButton(morphPage, "Morph Rat", function()
-HubState.stayHumanMode = false
-if triggerRatMorphRemote() then
-sendNotification("Morph Rat", "Triggered rat transformation.")
-else
-sendNotification("Missing Item", "Potion not found.")
-end
+
+makeButton(morphPage, "Morph Rat", function()
+	HubState.stayHumanMode = false
+	if triggerRatMorphRemote() then
+		sendNotification("Morph Rat", "Triggered rat transformation.")
+	else
+		sendNotification("Missing Item", "Potion not found.")
+	end
 end, "rat")
-​makeButton(morphPage, "Morph Cat", function()
-HubState.stayHumanMode = false
-if triggerCatMorphRemote() then
-sendNotification("Morph Cat", "Triggered cat transformation.")
-else
-sendNotification("Missing Item", "CatPotion not found.")
-end
+
+makeButton(morphPage, "Morph Cat", function()
+	HubState.stayHumanMode = false
+	if triggerCatMorphRemote() then
+		sendNotification("Morph Cat", "Triggered cat transformation.")
+	else
+		sendNotification("Missing Item", "CatPotion not found.")
+	end
 end, "cat")
-​makeButton(morphPage, "Human Morph", function()
-revertToHumanNow(true)
+
+makeButton(morphPage, "Human Morph", function()
+	revertToHumanNow(true)
 end, "burger")
-​makeToggle(morphPage, "Stay Human (Even On Reset)", false, function(state)
-HubState.stayHumanMode = state
-if state then
-HubState.autoFarmActive = false
-HubState.farmSessionToken += 1
-HubState.tpMoneyToPlayerActive = false
-HubState.tpMoneySessionToken += 1
-sendNotification("Stay Human ON", "Morph loops paused; you will stay human on reset.")
-else
-sendNotification("Stay Human OFF", "Animal morphs allowed again.")
-end
+
+makeToggle(morphPage, "Stay Human (Even On Reset)", false, function(state)
+	HubState.stayHumanMode = state
+	if state then
+		HubState.autoFarmActive = false
+		HubState.farmSessionToken += 1
+		HubState.tpMoneyToPlayerActive = false
+		HubState.tpMoneySessionToken += 1
+		sendNotification("Stay Human ON", "Morph loops paused; you will stay human on reset.")
+	else
+		sendNotification("Stay Human OFF", "Animal morphs allowed again.")
+	end
 end, "burger")
-​makeToggle(spammerPage, "Auto-Spam Microwave", false, function(state)
-HubState.activeMicrowaveLoop = state
-task.spawn(function()
-while HubState.activeMicrowaveLoop do
-firePathAction({ "Entities", "Items", "Microwave", "Body", "ContextAction" })
-task.wait(0.2)
-end
-end)
+
+makeToggle(spammerPage, "Auto-Spam Microwave", false, function(state)
+	HubState.activeMicrowaveLoop = state
+	task.spawn(function()
+		while HubState.activeMicrowaveLoop do
+			firePathAction({ "Entities", "Items", "Microwave", "Body", "ContextAction" })
+			task.wait(0.2)
+		end
+	end)
 end, "plate")
-​makeToggle(spammerPage, "Auto-Spam Fire Extinguisher", false, function(state)
-HubState.activeExtinguisherLoop = state
-task.spawn(function()
-while HubState.activeExtinguisherLoop do
-firePathAction({ "Entities", "Items", "Extinguisher", "Extinguisher", "ContextAction" })
-task.wait(0.2)
-end
-end)
+
+makeToggle(spammerPage, "Auto-Spam Fire Extinguisher", false, function(state)
+	HubState.activeExtinguisherLoop = state
+	task.spawn(function()
+		while HubState.activeExtinguisherLoop do
+			firePathAction({ "Entities", "Items", "Extinguisher", "Extinguisher", "ContextAction" })
+			task.wait(0.2)
+		end
+	end)
 end, "shield")
-​makeToggle(spammerPage, "Auto-Spam FridgeDoor (Door 1)", false, function(state)
-HubState.activeFridgeDoorLoop = state
-task.spawn(function()
-while HubState.activeFridgeDoorLoop do
-firePathAction({ "Restaurant", "Fridge", "Door", "FridgeDoor", "ContextAction" })
-task.wait(0.2)
-end
-end)
+
+makeToggle(spammerPage, "Auto-Spam FridgeDoor (Door 1)", false, function(state)
+	HubState.activeFridgeDoorLoop = state
+	task.spawn(function()
+		while HubState.activeFridgeDoorLoop do
+			firePathAction({ "Restaurant", "Fridge", "Door", "FridgeDoor", "ContextAction" })
+			task.wait(0.2)
+		end
+	end)
 end, "freezer")
-​makeToggle(spammerPage, "Auto-Spam FreezerDoor (Door 2)", false, function(state)
-HubState.activeFreezerDoorLoop = state
-task.spawn(function()
-while HubState.activeFreezerDoorLoop do
-firePathAction({ "Restaurant", "Freezer", "Door", "FreezerDoor", "ContextAction" })
-task.wait(0.2)
-end
-end)
+
+makeToggle(spammerPage, "Auto-Spam FreezerDoor (Door 2)", false, function(state)
+	HubState.activeFreezerDoorLoop = state
+	task.spawn(function()
+		while HubState.activeFreezerDoorLoop do
+			firePathAction({ "Restaurant", "Freezer", "Door", "FreezerDoor", "ContextAction" })
+			task.wait(0.2)
+		end
+	end)
 end, "door")
-​makeToggle(spammerPage, "Auto-Spam Trash / Lid", false, function(state)
-HubState.activeTrashLoop = state
-task.spawn(function()
-while HubState.activeTrashLoop do
-firePathAction({ "Restaurant", "Container", "Door", "Lid", "ContextAction" })
-task.wait(0.2)
-end
-end)
+
+makeToggle(spammerPage, "Auto-Spam Trash / Lid", false, function(state)
+	HubState.activeTrashLoop = state
+	task.spawn(function()
+		while HubState.activeTrashLoop do
+			firePathAction({ "Restaurant", "Container", "Door", "Lid", "ContextAction" })
+			task.wait(0.2)
+		end
+	end)
 end, "case")
-​makeToggle(spammerPage, "Auto-Spam Plates", false, function(state)
-HubState.activePlateLoop = state
-task.spawn(function()
-while HubState.activePlateLoop do
-firePathAction({ "Restaurant", "PlateDispenser", "DispenserButton", "ContextAction" })
-task.wait(0.2)
-end
-end)
+
+makeToggle(spammerPage, "Auto-Spam Plates", false, function(state)
+	HubState.activePlateLoop = state
+	task.spawn(function()
+		while HubState.activePlateLoop do
+			firePathAction({ "Restaurant", "PlateDispenser", "DispenserButton", "ContextAction" })
+			task.wait(0.2)
+		end
+	end)
 end, "plate")
-​local function fireOrderButton(buttonName)
-pcall(function()
-local orderBtn = workspace.Restaurant.IngredientsOrderScreens.MainScreen:FindFirstChild(buttonName)
-if orderBtn then
-if orderBtn:FindFirstChild("ContextAction") then orderBtn.ContextAction:FireServer() end
-local ev = ReplicatedStorage:FindFirstChild("Libs")
-and ReplicatedStorage.Libs:FindFirstChild("Events")
-and ReplicatedStorage.Libs.Events:FindFirstChild("RemoteEvent")
-if ev then ev:FireServer("interaction", { ["Object"] = orderBtn }) end
+
+local function fireOrderButton(buttonName)
+	pcall(function()
+		local orderBtn = workspace.Restaurant.IngredientsOrderScreens.MainScreen:FindFirstChild(buttonName)
+		if orderBtn then
+			if orderBtn:FindFirstChild("ContextAction") then orderBtn.ContextAction:FireServer() end
+			local ev = ReplicatedStorage:FindFirstChild("Libs")
+				and ReplicatedStorage.Libs:FindFirstChild("Events")
+				and ReplicatedStorage.Libs.Events:FindFirstChild("RemoteEvent")
+			if ev then ev:FireServer("interaction", { ["Object"] = orderBtn }) end
+		end
+	end)
 end
-end)
-end
-​makeToggle(spammerPage, "Auto-Order Burger Buns", false, function(state)
-HubState.activeSupplyLoop = state
-task.spawn(function()
-while HubState.activeSupplyLoop do
-fireOrderButton("OrderButton1")
-task.wait(0.25)
-end
-end)
+
+makeToggle(spammerPage, "Auto-Order Burger Buns", false, function(state)
+	HubState.activeSupplyLoop = state
+	task.spawn(function()
+		while HubState.activeSupplyLoop do
+			fireOrderButton("OrderButton1")
+			task.wait(0.25)
+		end
+	end)
 end, "bun")
-​makeToggle(spammerPage, "Auto-Spam Meat & Cheese", false, function(state)
-HubState.activeMeatCheeseLoop = state
-task.spawn(function()
-while HubState.activeMeatCheeseLoop do
-fireOrderButton("OrderButton2")
-fireOrderButton("OrderButton3")
-task.wait(0.25)
-end
-end)
+
+makeToggle(spammerPage, "Auto-Spam Meat & Cheese", false, function(state)
+	HubState.activeMeatCheeseLoop = state
+	task.spawn(function()
+		while HubState.activeMeatCheeseLoop do
+			fireOrderButton("OrderButton2")
+			fireOrderButton("OrderButton3")
+			task.wait(0.25)
+		end
+	end)
 end, "cheese")
-​makeToggle(spammerPage, "Auto-Spam Lettuce Crates", false, function(state)
-HubState.activeLettuceLoop = state
-task.spawn(function()
-while HubState.activeLettuceLoop do
-fireOrderButton("OrderButton4")
-task.wait(0.25)
-end
-end)
+
+makeToggle(spammerPage, "Auto-Spam Lettuce Crates", false, function(state)
+	HubState.activeLettuceLoop = state
+	task.spawn(function()
+		while HubState.activeLettuceLoop do
+			fireOrderButton("OrderButton4")
+			task.wait(0.25)
+		end
+	end)
 end, "bacon")
-​local function applyGodModeToHumanoid(hum)
-if not hum then return end
-if HubState.godMode then
-pcall(function() hum.MaxHealth = math.huge; hum.Health = math.huge end)
-if HubState.godHealthConn then HubState.godHealthConn:Disconnect() end
-HubState.godHealthConn = hum.HealthChanged:Connect(function()
-if HubState.godMode and hum.Parent then
-pcall(function() hum.MaxHealth = math.huge; hum.Health = math.huge end)
+
+local function applyGodModeToHumanoid(hum)
+	if not hum then return end
+	if HubState.godMode then
+		pcall(function() hum.MaxHealth = math.huge; hum.Health = math.huge end)
+		if HubState.godHealthConn then HubState.godHealthConn:Disconnect() end
+		HubState.godHealthConn = hum.HealthChanged:Connect(function()
+			if HubState.godMode and hum.Parent then
+				pcall(function() hum.MaxHealth = math.huge; hum.Health = math.huge end)
+			end
+		end)
+	elseif HubState.godHealthConn then
+		HubState.godHealthConn:Disconnect()
+		HubState.godHealthConn = nil
+	end
 end
+
+RunService.Heartbeat:Connect(function()
+	if not HubState.godMode then return end
+	local hum = getHumanoid()
+	if hum and hum.Parent then
+		pcall(function() hum.MaxHealth = math.huge; hum.Health = math.huge end)
+	end
 end)
-elseif HubState.godHealthConn then
-HubState.godHealthConn:Disconnect()
-HubState.godHealthConn = nil
-end
-end
-​RunService.Heartbeat:Connect(function()
-if not HubState.godMode then return end
-local hum = getHumanoid()
-if hum and hum.Parent then
-pcall(function() hum.MaxHealth = math.huge; hum.Health = math.huge end)
-end
-end)
-​makeToggle(safetyPage, "God Mode Protection Matrix", false, function(state)
-HubState.godMode = state
-applyGodModeToHumanoid(getHumanoid())
-sendNotification("God Mode", state and "Enabled." or "Disabled.")
+
+makeToggle(safetyPage, "God Mode Protection Matrix", false, function(state)
+	HubState.godMode = state
+	applyGodModeToHumanoid(getHumanoid())
+	sendNotification("God Mode", state and "Enabled." or "Disabled.")
 end, "shield")
-​player.CharacterAdded:Connect(function()
-task.wait(0.1)
-if HubState.godMode then applyGodModeToHumanoid(getHumanoid()) end
+
+player.CharacterAdded:Connect(function()
+	task.wait(0.1)
+	if HubState.godMode then applyGodModeToHumanoid(getHumanoid()) end
 end)
-​makeSlider(playerPage, "Walk Speed Motor", 1, 300, 16, function(val)
-HubState.currentSpeed = val
-local hum = getHumanoid()
-if hum then hum.WalkSpeed = val end
+
+makeSlider(playerPage, "Walk Speed Motor", 1, 300, 16, function(val)
+	HubState.currentSpeed = val
+	local hum = getHumanoid()
+	if hum then hum.WalkSpeed = val end
 end, "boot")
-​makeSlider(playerPage, "Jump Boost Motor", 1, 300, 50, function(val)
-HubState.currentJump = val
-local hum = getHumanoid()
-if hum then hum.JumpPower = val; hum.UseJumpPower = true end
+
+makeSlider(playerPage, "Jump Boost Motor", 1, 300, 50, function(val)
+	HubState.currentJump = val
+	local hum = getHumanoid()
+	if hum then hum.JumpPower = val; hum.UseJumpPower = true end
 end, "boot")
-​makeToggle(playerPage, "Enable No Clip Matrix", false, function(state)
-HubState.noclipActive = state
-sendNotification("Collision Changed", state and "Noclip active." or "Noclip off.")
+
+makeToggle(playerPage, "Enable No Clip Matrix", false, function(state)
+	HubState.noclipActive = state
+	sendNotification("Collision Changed", state and "Noclip active." or "Noclip off.")
 end, "shield")
-​do
-local ijBtn, ijLbl = makeButton(playerPage, "Infinite Jump Matrix: STANDBY", function() end, "boot", 40)
-if ijBtn then
-ijBtn.MouseButton1Click:Connect(function()
-runOnce("inf_jump_toggle", 0.25, function()
-HubState.infJumpActive = not HubState.infJumpActive
-if ijLbl then
-ijLbl.Text = HubState.infJumpActive and "Infinite Jump Matrix: ACTIVATED" or "Infinite Jump Matrix: STANDBY"
+
+do
+	local ijBtn, ijLbl = makeButton(playerPage, "Infinite Jump Matrix: STANDBY", function() end, "boot", 42)
+	if ijBtn then
+		ijBtn.MouseButton1Click:Connect(function()
+			runOnce("inf_jump_toggle", 0.25, function()
+				HubState.infJumpActive = not HubState.infJumpActive
+				if ijLbl then
+					ijLbl.Text = HubState.infJumpActive and "Infinite Jump Matrix: ACTIVATED" or "Infinite Jump Matrix: STANDBY"
+				end
+			end)
+		end)
+	end
 end
+
+UIS.JumpRequest:Connect(function()
+	local hum = getHumanoid()
+	if HubState.infJumpActive and hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
 end)
+
+RunService.Stepped:Connect(function()
+	local c = getCharacter()
+	if HubState.noclipActive and c then
+		for _, child in ipairs(c:GetDescendants()) do
+			if child:IsA("BasePart") then child.CanCollide = false end
+		end
+	end
 end)
-end
-end
-​UIS.JumpRequest:Connect(function()
-local hum = getHumanoid()
-if HubState.infJumpActive and hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+
+RunService.PostSimulation:Connect(function()
+	local hum = getHumanoid()
+	if hum then hum.WalkSpeed = HubState.currentSpeed; hum.JumpPower = HubState.currentJump end
 end)
-​RunService.Stepped:Connect(function()
-local c = getCharacter()
-if HubState.noclipActive and c then
-for _, child in ipairs(c:GetDescendants()) do
-if child:IsA("BasePart") then child.CanCollide = false end
+
+do
+	local listContainer = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, ZIndex = 15 }, playerTpPage)
+	if listContainer then safeNew("UIListLayout", { Padding = UDim.new(0, 6) }, listContainer) end
+	local function refreshList()
+		if not listContainer then return end
+		for _, child in ipairs(listContainer:GetChildren()) do
+			if child:IsA("TextButton") then child:Destroy() end
+		end
+		for _, p in ipairs(Players:GetPlayers()) do
+			if p ~= player then
+				makeButton(listContainer, "Teleport to: " .. p.DisplayName .. " (@" .. p.Name .. ")", function()
+					local tHrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+					if tHrp then teleport(tHrp.CFrame) end
+				end, "burger", 42)
+			end
+		end
+	end
+	refreshList()
+	Players.PlayerAdded:Connect(refreshList)
+	Players.PlayerRemoving:Connect(refreshList)
 end
+
+local function addMoneyUI(obj, isNew)
+	if HubState.uiButtons[obj] then return end
+	HubState.moneyCount += 1
+	local tag = isNew and "[NEW]" or "[OLD]"
+	HubState.uiButtons[obj] = makeButton(moneyPage, tag .. " Cash Node #" .. HubState.moneyCount, function()
+		if obj and obj.Parent and obj:IsA("BasePart") then
+			teleport(obj.CFrame + Vector3.new(0, 5, 0))
+		end
+	end, "money")
 end
-end)
-​RunService.PostSimulation:Connect(function()
-local hum = getHumanoid()
-if hum then hum.WalkSpeed = HubState.currentSpeed; hum.JumpPower = HubState.currentJump end
-end)
-​do
-local listContainer = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, ZIndex = 17 }, playerTpPage)
-if listContainer then safeNew("UIListLayout", { Padding = UDim.new(0, 6) }, listContainer) end
-local function refreshList()
-if not listContainer then return end
-for _, child in ipairs(listContainer:GetChildren()) do
-if child:IsA("TextButton") then child:Destroy() end
-end
-for _, p in ipairs(Players:GetPlayers()) do
-if p ~= player then
-makeButton(listContainer, "Teleport to: " .. p.DisplayName .. " (@" .. p.Name .. ")", function()
-local tHrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-if tHrp then teleport(tHrp.CFrame) end
-end, "burger", 40)
-end
-end
-end
-refreshList()
-Players.PlayerAdded:Connect(refreshList)
-Players.PlayerRemoving:Connect(refreshList)
-end
-​local function addMoneyUI(obj, isNew)
-if HubState.uiButtons[obj] then return end
-HubState.moneyCount += 1
-local tag = isNew and "[NEW]" or "[OLD]"
-HubState.uiButtons[obj] = makeButton(moneyPage, tag .. " Cash Node #" .. HubState.moneyCount, function()
-if obj and obj.Parent and obj:IsA("BasePart") then
-teleport(obj.CFrame + Vector3.new(0, 5, 0))
-end
-end, "money")
-end
-​for _, obj in ipairs(workspace:GetDescendants()) do
-if obj:IsA("BasePart") and obj.Name == "Money" then
-HubState.trackedMoney[obj] = true
-addMoneyUI(obj, false)
-end
+
+for _, obj in ipairs(workspace:GetDescendants()) do
+	if obj:IsA("BasePart") and obj.Name == "Money" then
+		HubState.trackedMoney[obj] = true
+		addMoneyUI(obj, false)
+	end
 end
 workspace.DescendantAdded:Connect(function(obj)
-if obj:IsA("BasePart") and obj.Name == "Money" then
-HubState.trackedMoney[obj] = true
-addMoneyUI(obj, true)
-end
+	if obj:IsA("BasePart") and obj.Name == "Money" then
+		HubState.trackedMoney[obj] = true
+		addMoneyUI(obj, true)
+	end
 end)
 workspace.DescendantRemoving:Connect(function(obj)
-if HubState.uiButtons[obj] then HubState.uiButtons[obj]:Destroy(); HubState.uiButtons[obj] = nil end
-HubState.trackedMoney[obj] = nil
+	if HubState.uiButtons[obj] then HubState.uiButtons[obj]:Destroy(); HubState.uiButtons[obj] = nil end
+	HubState.trackedMoney[obj] = nil
 end)
-​local VAULT_CF = CFrame.new(-26.6894855, 93.9886703, -155.725723)
+
+local VAULT_CF = CFrame.new(-26.6894855, 93.9886703, -155.725723)
 local REGISTER_CF = CFrame.new(
--61.6970634, 86.6000061, -337.484375,
-0.996508956, -3.42162281e-08, -0.0834859312,
-3.25087974e-08, 1, -2.18110667e-08,
-0.0834859312, 0, 0.996508956
+	-61.6970634, 86.6000061, -337.484375,
+	0.996508956, -3.42162281e-08, -0.0834859312,
+	3.25087974e-08, 1, -2.18110667e-08,
+	0.0834859312, 0, 0.996508956
 )
-​local VAULT_REENTRY_SECONDS = 7.4
+
+local VAULT_REENTRY_SECONDS = 7.4
 local RAT_HITBOX_THRESHOLD_XY = 2.5
-​local function isCharacterRat(char)
-if not char or not char.Parent then return false end
-local lname = string.lower(char.Name)
-if string.find(lname, "rat") or string.find(lname, "rodent") or string.find(lname, "mouse") then return true end
-local hrp = char:FindFirstChild("HumanoidRootPart")
-if not hrp then return false end
-local ok, _, modelSize = pcall(function() return char:GetBoundingBox() end)
-local sz = (ok and modelSize) and modelSize or hrp.Size
-return sz.X < RAT_HITBOX_THRESHOLD_XY and sz.Y < RAT_HITBOX_THRESHOLD_XY
-end
-​local function isPlayerRat()
-return isCharacterRat(getCharacter())
-end
-​local function ensureRatMorphIfDeadOrNormal(shouldContinue)
-if HubState.stayHumanMode then return false end
-local char = getCharacter()
-local hum = getHumanoid()
-if not char or not hum or hum.Health <= 0 then
-local deadline = os.clock() + 6
-while (not shouldContinue or shouldContinue()) and not HubState.stayHumanMode and os.clock() < deadline do
-char = getCharacter()
-hum = getHumanoid()
-if char and char.Parent and hum and hum.Health > 0 then break end
-task.wait(0.15)
-end
-task.wait(0.25)
-end
-if HubState.stayHumanMode then return false end
-if not isPlayerRat() then
-for _ = 1, 3 do
-if HubState.stayHumanMode then break end
-if shouldContinue and not shouldContinue() then break end
-triggerRatMorphRemote()
-task.wait(0.25)
-if isPlayerRat() then break end
-end
-end
-return isPlayerRat()
-end
-​local function snapshotMoneyKeys()
-local keys = {}
-for obj, _ in pairs(HubState.trackedMoney) do keys[obj] = true end
-return keys
-end
-​local function safeClick(x, y)
-pcall(function()
-local vim = game:GetService("VirtualInputManager")
-if vim then
-vim:SendMouseButtonEvent(x, y, 0, true, game, 0)
-task.wait(0.02)
-vim:SendMouseButtonEvent(x, y, 0, false, game, 0)
-end
-end)
-end
-​local function findActionButton(keywords)
-local roots = { player:FindFirstChild("PlayerGui"), primaryParent, fallbackParent }
-for _, root in ipairs(roots) do
-if root then
-for _, d in ipairs(root:GetDescendants()) do
-if d ~= gui and d:IsA("GuiButton") and d.Visible and d.Active then
-local txt = d:IsA("TextButton") and string.lower(d.Text or "") or ""
-for _, kw in ipairs(keywords) do
-if string.find(txt, kw) then return d end
-end
-if #keywords == 0 and d:IsA("ImageButton") then return d end
-end
-end
-end
-end
-return nil
-end
-​local function findGrabButton()
-return findActionButton({ "grab", "take", "pickup", "pick up" }) or findActionButton({})
-end
-​local function findDropButton()
-return findActionButton({ "drop", "place", "put", "deposit", "release" })
-end
-​local function isCashInMouth(moneyPart)
-if not moneyPart or not moneyPart.Parent then return false end
-local c = getCharacter()
-if not c then return false end
-if moneyPart:IsDescendantOf(c) then return true end
-for _, desc in ipairs(c:GetDescendants()) do
-if desc:IsA("WeldConstraint") or desc:IsA("Weld") or desc:IsA("ManualWeld") or desc:IsA("Motor6D") then
-if desc.Part0 == moneyPart or desc.Part1 == moneyPart then return true end
-end
-end
-for _, desc in ipairs(moneyPart:GetDescendants()) do
-if desc:IsA("WeldConstraint") or desc:IsA("Weld") or desc:IsA("ManualWeld") then
-if (desc.Part0 and desc.Part0:IsDescendantOf(c)) or (desc.Part1 and desc.Part1:IsDescendantOf(c)) then return true end
-end
-end
-return false
-end
-​local function createVaultTimerState()
-return { lastEntry = 0 }
-end
-​local function shouldForceVaultReentry(timerState)
-if not timerState or timerState.lastEntry == 0 then return true end
-return (os.clock() - timerState.lastEntry) >= VAULT_REENTRY_SECONDS
-end
-​local function enterVault(isRunning, timerState)
-if HubState.stayHumanMode then return end
-if timerState then timerState.lastEntry = os.clock() end
-ensureRatMorphIfDeadOrNormal(isRunning)
-teleport(VAULT_CF)
-end
-​local function waitForNewMoney(before, isRunning, timerState)
-while isRunning() and not HubState.stayHumanMode do
-if shouldForceVaultReentry(timerState) then
-enterVault(isRunning, timerState)
-before = snapshotMoneyKeys()
-end
-for obj, _ in pairs(HubState.trackedMoney) do
-if not before[obj] and obj and obj.Parent then return obj end
-end
-task.wait(0.1)
-end
-return nil
-end
-​local function vaultAndTakeInMouth(beforeSnapshot, isRunning, timerState)
-if HubState.stayHumanMode then return false end
-enterVault(isRunning, timerState)
-local moneyPart = waitForNewMoney(beforeSnapshot, isRunning, timerState)
-if not moneyPart or not isRunning() or HubState.stayHumanMode then return false end
-​ensureRatMorphIfDeadOrNormal(isRunning)
-teleport(moneyPart.CFrame + Vector3.new(0, 1.2, 0))
-task.wait(0.3)
-​local attempts = 0
-while isRunning() and not HubState.stayHumanMode and moneyPart.Parent and not isCashInMouth(moneyPart) do
-attempts += 1
-if attempts > 60 then return false end
-ensureRatMorphIfDeadOrNormal(isRunning)
-if shouldForceVaultReentry(timerState) then enterVault(isRunning, timerState) end
-teleport(moneyPart.CFrame + Vector3.new(0, 1.2, 0))
-task.wait(0.1)
-​local grab = findGrabButton()
-if grab then
-local pos = grab.AbsolutePosition
-local size = grab.AbsoluteSize
-safeClick(pos.X + size.X / 2, pos.Y + size.Y / 2)
-end
-​pcall(function()
-local context = moneyPart:FindFirstChild("ContextAction") or (moneyPart.Parent and moneyPart.Parent:FindFirstChild("ContextAction"))
-if context then context:FireServer() end
-end)
-​pcall(function()
-local prompt = moneyPart:FindFirstChildOfClass("ProximityPrompt") or (moneyPart.Parent and moneyPart.Parent:FindFirstChildOfClass("ProximityPrompt"))
-if prompt and prompt.Enabled then
-if typeof(fireproximityprompt) == "function" then
-fireproximityprompt(prompt)
-else
-prompt:InputHoldBegin()
-task.wait(0.1)
-prompt:InputHoldEnd()
-end
-end
-end)
-​task.wait(0.2)
-end
-​if isRunning() and not HubState.stayHumanMode and isCashInMouth(moneyPart) then
-task.wait(0.35)
-return true
-end
-return false
-end
-​local function triggerDropAction(dropCf, useRegisterRemote)
-local dropBtn = findDropButton()
-if dropBtn then
-local pos = dropBtn.AbsolutePosition
-local size = dropBtn.AbsoluteSize
-safeClick(pos.X + size.X / 2, pos.Y + size.Y / 2)
-return true
-end
-​local fired = false
-if useRegisterRemote then
-pcall(function()
-if workspace:FindFirstChild("Restaurant") and workspace.Restaurant:FindFirstChild("ATM") then
-local ctx = workspace.Restaurant.ATM:FindFirstChild("ContextAction")
-if ctx then ctx:FireServer(); fired = true end
-end
-end)
-if not fired then
-pcall(function()
-for _, d in ipairs(workspace:GetDescendants()) do
-if d:IsA("BasePart") and d:FindFirstChild("ContextAction") then
-if (d.Position - dropCf.Position).Magnitude < 15 then
-d.ContextAction:FireServer()
-fired = true
-break
-end
-end
-end
-end)
-end
-end
-​if not fired then
-local vp = camera and camera.ViewportSize or Vector2.new(1280, 720)
-safeClick(vp.X / 2, vp.Y / 2)
-end
-return true
-end
-​local function runMoneyCycle(getDropCFrame, isRunning, timerState, useRegisterRemote)
-if HubState.stayHumanMode then return false end
-local before = snapshotMoneyKeys()
-local inMouth = vaultAndTakeInMouth(before, isRunning, timerState)
-if not isRunning() or HubState.stayHumanMode then return false end
-​if inMouth then
-ensureRatMorphIfDeadOrNormal(isRunning)
-local dropCf = getDropCFrame and getDropCFrame()
-if not dropCf or not isRunning() or HubState.stayHumanMode then return false end
-teleport(dropCf)
-task.wait(0.2)
-if not isRunning() or HubState.stayHumanMode then return false end
-triggerDropAction(dropCf, useRegisterRemote)
-task.wait(0.15)
-return true
-end
-return false
-end
-​do
-local headerInfo = makeReadableLabel(tpMoneyPage, {
-Size = UDim2.new(1, 0, 0, 34),
-BackgroundColor3 = COLORS.RowBg,
-BackgroundTransparency = 0.22,
-Text = "TP MONEY ❄️ — Vault -> Mouth -> Drop at selected player",
-FontFace = CUSTOM_FONT_BOLD,
-TextSize = 11,
-TextXAlignment = Enum.TextXAlignment.Left,
-TextYAlignment = Enum.TextYAlignment.Center,
-TextWrapped = true,
-ZIndex = 17
-}, COLORS.TextOutlineBright, 1.0)
-if headerInfo then
-safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, headerInfo)
-safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.9, Transparency = 0.4 }, headerInfo)
-safeNew("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, headerInfo)
-end
-​local selectedTargetLabel = makeReadableLabel(tpMoneyPage, {
-Size = UDim2.new(1, 0, 0, 28),
-BackgroundColor3 = COLORS.RowBg,
-BackgroundTransparency = 0.28,
-Text = "Selected Target: None (tap Target on a player)",
-FontFace = CUSTOM_FONT_BOLD,
-TextSize = 11,
-TextXAlignment = Enum.TextXAlignment.Left,
-TextWrapped = true,
-ZIndex = 17
-}, COLORS.TextOutlineCyan, 0.95)
-if selectedTargetLabel then
-safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, selectedTargetLabel)
-safeNew("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, selectedTargetLabel)
-end
-​makeToggle(tpMoneyPage, "TP Money to Player (Vault -> Mouth -> Drop)", false, function(state)
-HubState.tpMoneyToPlayerActive = state
-HubState.tpMoneySessionToken += 1
-local myToken = HubState.tpMoneySessionToken
-if not state then
-sendNotification("TP Money Loop", "Stopped dropping money to player.")
-return
-end
-if HubState.stayHumanMode then HubState.stayHumanMode = false end
-if not HubState.tpMoneyTargetPlayer or HubState.tpMoneyTargetPlayer == player or not HubState.tpMoneyTargetPlayer.Parent then
-for _, p in ipairs(Players:GetPlayers()) do
-if p ~= player then HubState.tpMoneyTargetPlayer = p; break end
-end
-end
-if not HubState.tpMoneyTargetPlayer then
-sendNotification("TP Money Loop", "No other player found in server.")
-return
-end
-local function isRunning()
-return HubState.tpMoneyToPlayerActive and HubState.tpMoneySessionToken == myToken and not HubState.stayHumanMode
-end
-ensureRatMorphIfDeadOrNormal(isRunning)
-local vaultTimer = createVaultTimerState()
-sendNotification("TP Money Loop", "Vault -> Mouth -> Drop active for " .. HubState.tpMoneyTargetPlayer.Name .. ".")
-task.spawn(function()
-while isRunning() do
-local target = HubState.tpMoneyTargetPlayer
-if not target or target == player or not target.Parent then break end
-local okCycle = runMoneyCycle(function()
-local tHrp = target.Character and target.Character:FindFirstChild("HumanoidRootPart")
-return tHrp and (tHrp.CFrame + Vector3.new(0, 1.2, 0)) or nil
-end, isRunning, vaultTimer, false)
-if not isRunning() then break end
-if not okCycle then
-sendNotification("TP Money Loop", "Could not get cash into mouth; retrying vault.")
-task.wait(0.25)
-end
-if isRunning() and shouldForceVaultReentry(vaultTimer) then
-enterVault(isRunning, vaultTimer)
-end
-end
-if HubState.tpMoneySessionToken == myToken then
-HubState.tpMoneyToPlayerActive = false
-end
-end)
-end, "money")
-​local tpList = safeNew("Frame", {
-Size = UDim2.new(1, 0, 0, 0),
-AutomaticSize = Enum.AutomaticSize.Y,
-BackgroundTransparency = 1,
-ZIndex = 17
-}, tpMoneyPage)
-if tpList then safeNew("UIListLayout", { Padding = UDim.new(0, 6) }, tpList) end
-​local function refreshTargetLabel()
-if not selectedTargetLabel then return end
-local t = HubState.tpMoneyTargetPlayer
-if t and t.Parent then
-selectedTargetLabel.Text = "Selected Target: " .. t.DisplayName .. " (@" .. t.Name .. ")"
-styleReadableText(selectedTargetLabel, COLORS.TextOutlineBright, 1.05)
-else
-selectedTargetLabel.Text = "Selected Target: None (tap Target on a player)"
-styleReadableText(selectedTargetLabel, COLORS.TextOutlineCyan, 0.95)
-end
-end
-​local function nearestCash(pos)
-local best, bestD = nil, math.huge
-for obj, _ in pairs(HubState.trackedMoney) do
-if obj and obj.Parent and obj:IsA("BasePart") then
-local d = (obj.Position - pos).Magnitude
-if d < bestD then bestD = d; best = obj end
-end
-end
-return best, bestD
-end
-​local function buildCard(p)
-if not tpList or p == player or HubState.tpMoneyCards[p] then return end
-local row = safeNew("Frame", {
-Size = UDim2.new(1, 0, 0, 44),
-BackgroundColor3 = COLORS.RowBg,
-BackgroundTransparency = 0.22,
-ZIndex = 17
-}, tpList)
-if not row then return end
-safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, row)
-safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.9, Transparency = 0.4 }, row)
-​local pic = safeNew("ImageLabel", {
-Size = UDim2.new(0, 28, 0, 28),
-Position = UDim2.new(0, 8, 0.5, -14),
-BackgroundColor3 = COLORS.GlassDeep,
-ZIndex = 18
-}, row)
-if pic then
-safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, pic)
-pcall(function() pic.Image = "rbxthumb://type=AvatarHeadShot&id=" .. p.UserId .. "&w=150&h=150" end)
-end
-​makeReadableLabel(row, {
-Size = UDim2.new(1, -168, 0, 16),
-Position = UDim2.new(0, 42, 0, 5),
-BackgroundTransparency = 1,
-Text = p.DisplayName .. " (@" .. p.Name .. ")",
-FontFace = CUSTOM_FONT_BOLD,
-TextSize = 11,
-TextXAlignment = Enum.TextXAlignment.Left,
-TextTruncate = Enum.TextTruncate.AtEnd,
-ZIndex = 18
-}, COLORS.TextOutlineBright, 1.0)
-​local sub = makeReadableLabel(row, {
-Size = UDim2.new(1, -168, 0, 14),
-Position = UDim2.new(0, 42, 0, 22),
-BackgroundTransparency = 1,
-Text = "Scanning cash...",
-FontFace = CUSTOM_FONT,
-TextSize = 10,
-TextXAlignment = Enum.TextXAlignment.Left,
-ZIndex = 18
-}, COLORS.TextOutlineCyan, 0.9)
-​local selectBtn = makeReadableButton(row, {
-Size = UDim2.new(0, 58, 0, 26),
-Position = UDim2.new(1, -126, 0.5, -13),
-BackgroundColor3 = COLORS.GlassDeep,
-Text = "Target",
-FontFace = CUSTOM_FONT_BOLD,
-TextSize = 10,
-ZIndex = 19
-}, COLORS.TextOutlineCyan, 0.95)
-if selectBtn then
-safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, selectBtn)
-safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.8, Transparency = 0.35 }, selectBtn)
-selectBtn.MouseButton1Click:Connect(function()
-runOnce("tpselect_" .. p.UserId, 0.2, function()
-spawnTabClickSnowBurst(row)
-HubState.tpMoneyTargetPlayer = p
-refreshTargetLabel()
-sendNotification("Target Selected", "TP Money loop will drop cash at " .. p.Name .. ".")
-end)
-end)
-end
-​local btn = makeReadableButton(row, {
-Size = UDim2.new(0, 58, 0, 26),
-Position = UDim2.new(1, -64, 0.5, -13),
-BackgroundColor3 = Color3.fromRGB(36, 128, 214),
-Text = "TP Cash",
-FontFace = CUSTOM_FONT_BOLD,
-TextSize = 10,
-ZIndex = 19
-}, COLORS.TextOutlineBright, 1.0)
-if btn then
-safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, btn)
-safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.8, Transparency = 0.35 }, btn)
-btn.MouseButton1Click:Connect(function()
-runOnce("tpmoney_" .. p.UserId, 0.35, function()
-spawnTabClickSnowBurst(row)
-HubState.tpMoneyTargetPlayer = p
-refreshTargetLabel()
-local tHrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-if not tHrp then return end
-local cPart, d = nearestCash(tHrp.Position)
-if cPart then
-teleport(cPart.CFrame + Vector3.new(0, 2.5, 0))
-sendNotification("TP Money", string.format("Teleported to cash (%dm from %s)", math.round(d), p.Name))
-else
-teleport(tHrp.CFrame + Vector3.new(0, 2, 0))
-end
-end)
-end)
-end
-HubState.tpMoneyCards[p] = { Frame = row, Sub = sub, SelectBtn = selectBtn }
-end
-​for _, p in ipairs(Players:GetPlayers()) do buildCard(p) end
-Players.PlayerAdded:Connect(buildCard)
-Players.PlayerRemoving:Connect(function(p)
-if HubState.tpMoneyTargetPlayer == p then
-HubState.tpMoneyTargetPlayer = nil
-refreshTargetLabel()
-end
-if HubState.tpMoneyCards[p] and HubState.tpMoneyCards[p].Frame then HubState.tpMoneyCards[p].Frame:Destroy() end
-HubState.tpMoneyCards[p] = nil
-end)
-​task.spawn(function()
-while gui and gui.Parent and task.wait(0.5) do
-for p, info in pairs(HubState.tpMoneyCards) do
-local tHrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-if tHrp and info.Sub then
-local cPart, d = nearestCash(tHrp.Position)
-info.Sub.Text = cPart and string.format("Nearest cash: %dm away", math.round(d)) or "No cash nearby"
-end
-if info.SelectBtn then
-local isSel = (HubState.tpMoneyTargetPlayer == p)
-info.SelectBtn.BackgroundColor3 = isSel and Color3.fromRGB(36, 138, 96) or COLORS.GlassDeep
-info.SelectBtn.Text = isSel and "Active" or "Target"
-styleReadableText(info.SelectBtn, isSel and Color3.fromRGB(16, 130, 88) or COLORS.TextOutlineCyan, 0.95)
-end
-end
-end
-end)
-end
-​do
-local banner = makeReadableLabel(espPage, { Size = UDim2.new(1, 0, 0, 32), BackgroundColor3 = COLORS.RowBg, BackgroundTransparency = 0.22, Text = "Rat Tracker: Scanning...", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, ZIndex = 17 }, COLORS.TextOutlineBright, 1.0)
-if banner then safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, banner); safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.9, Transparency = 0.4 }, banner); safeNew("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, banner) end
-local sec = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, ZIndex = 17 }, espPage)
-if sec then safeNew("UIListLayout", { Padding = UDim.new(0, 6) }, sec) end
-​local function buildEspCard(p)
-if not sec or p == player or HubState.trackedEspCards[p] then return end
-local card = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 42), BackgroundColor3 = COLORS.RowBg, BackgroundTransparency = 0.22, ZIndex = 17 }, sec)
-if not card then return end
-safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, card)
-local st = safeNew("UIStroke", { Thickness = 1.0, Color = COLORS.HumanRed }, card)
-local img = safeNew("ImageLabel", { Size = UDim2.new(0, 26, 0, 26), Position = UDim2.new(0, 8, 0.5, -13), BackgroundColor3 = COLORS.GlassDeep, ZIndex = 18 }, card)
-if img then
-safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, img)
-pcall(function() img.Image = "rbxthumb://type=AvatarHeadShot&id=" .. p.UserId .. "&w=150&h=150" end)
-end
-makeReadableLabel(card, { Size = UDim2.new(1, -104, 0, 15), Position = UDim2.new(0, 40, 0, 5), BackgroundTransparency = 1, Text = p.DisplayName .. " (@" .. p.Name .. ")", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 18 }, COLORS.TextOutlineBright, 1.0)
-local status = makeReadableLabel(card, { Size = UDim2.new(1, -104, 0, 14), Position = UDim2.new(0, 40, 0, 21), BackgroundTransparency = 1, Text = "Checking...", FontFace = CUSTOM_FONT, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 18 }, COLORS.TextOutlineCyan, 0.9)
-local tpB = makeReadableButton(card, { Size = UDim2.new(0, 52, 0, 24), Position = UDim2.new(1, -60, 0.5, -12), BackgroundColor3 = COLORS.GlassDeep, Text = "TP", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, ZIndex = 19 }, COLORS.TextOutlineBright, 1.0)
-if tpB then
-safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, tpB)
-safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.8, Transparency = 0.35 }, tpB)
-tpB.MouseButton1Click:Connect(function()
-runOnce("esptp_" .. p.UserId, 0.25, function()
-spawnTabClickSnowBurst(card)
-local tHrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-if tHrp then teleport(tHrp.CFrame) end
-end)
-end)
-end
-HubState.trackedEspCards[p] = { Frame = card, Stroke = st, Status = status }
-end
-​for _, p in ipairs(Players:GetPlayers()) do buildEspCard(p) end
-Players.PlayerAdded:Connect(buildEspCard)
-Players.PlayerRemoving:Connect(function(p)
-if HubState.trackedEspCards[p] and HubState.trackedEspCards[p].Frame then HubState.trackedEspCards[p].Frame:Destroy() end
-HubState.trackedEspCards[p] = nil
-end)
-​task.spawn(function()
-while gui and gui.Parent and task.wait(0.3) do
-local myHrp = getHRP()
-local rats, rCount, hCount = {}, 0, 0
-for p, info in pairs(HubState.trackedEspCards) do
-local c = p.Character
-local hrp = c and c:FindFirstChild("HumanoidRootPart")
-local hum = c and c:FindFirstChildOfClass("Humanoid")
-if c and c.Parent and hrp and hum and hum.Health > 0 then
-local isR = isCharacterRat(c)
-local col = isR and COLORS.RatBrown or COLORS.HumanRed
-local dist = myHrp and string.format(" • %dm", math.round((hrp.Position - myHrp.Position).Magnitude)) or ""
-if isR then rCount += 1; table.insert(rats, p.Name .. dist) else hCount += 1 end
-if info.Stroke then info.Stroke.Color = col end
-if info.Status then
-info.Status.Text = (isR and "RAT" or "HUMAN") .. dist
-styleReadableText(info.Status, isR and Color3.fromRGB(165, 102, 56) or Color3.fromRGB(195, 45, 60), 0.95)
-end
-local hl = c:FindFirstChild("PlayerESP") or safeNew("Highlight", { Name = "PlayerESP" }, c)
-if hl then hl.FillColor = col; hl.OutlineColor = col; hl.FillTransparency = 0.45 end
-end
-end
-if banner then
-banner.Text = rCount > 0 and string.format("Rat Tracker: %d Rat(s) [%s] | %d Human(s)", rCount, table.concat(rats, ", "), hCount)
-or string.format("Rat Tracker: 0 Rats | %d Human(s)", hCount)
-end
-end
-end)
-end
-​do
-makeButton(autoFarmPage, "Secure ATM Register Base", function()
-teleport(CFrame.new(-61.7220993, 86.6000061, -342.366882))
-end, "money")
-​makeButton(autoFarmPage, "Breach Bank Vault Room", function()
-teleport(VAULT_CF)
-end, "vault")
-​player.CharacterAdded:Connect(function(newChar)
-if HubState.stayHumanMode then return end
-if not HubState.autoFarmActive and not HubState.tpMoneyToPlayerActive then return end
-task.spawn(function()
-local hum = newChar:WaitForChild("Humanoid", 5)
-if hum then
-local t0 = os.clock()
-while (HubState.autoFarmActive or HubState.tpMoneyToPlayerActive) and not HubState.stayHumanMode and hum.Health <= 0 and (os.clock() - t0) < 4 do
-task.wait(0.1)
-end
-end
-task.wait(0.25)
-if (HubState.autoFarmActive or HubState.tpMoneyToPlayerActive) and not HubState.stayHumanMode and not isPlayerRat() then
-ensureRatMorphIfDeadOrNormal(function() return (HubState.autoFarmActive or HubState.tpMoneyToPlayerActive) and not HubState.stayHumanMode end)
-end
-end)
-end)
-​makeToggle(autoFarmPage, "Auto Farm (Vault -> Mouth -> Register)", false, function(state)
-HubState.autoFarmActive = state
-HubState.farmSessionToken += 1
-local token = HubState.farmSessionToken
-if not state then return end
-if HubState.stayHumanMode then HubState.stayHumanMode = false end
-local function isRunning()
-return HubState.autoFarmActive and HubState.farmSessionToken == token and not HubState.stayHumanMode
-end
-if not ensureRatMorphIfDeadOrNormal(isRunning) then
-sendNotification("Rat Morph", "Attempting rat morph + entering vault...")
-end
-local vaultTimer = createVaultTimerState()
-task.spawn(function()
-while isRunning() do
-local okCycle = runMoneyCycle(function() return REGISTER_CF end, isRunning, vaultTimer, true)
-if not isRunning() then break end
-if not okCycle then
-sendNotification("Auto Farm", "Could not get cash into mouth; retrying vault.")
-task.wait(0.25)
-end
-if isRunning() and shouldForceVaultReentry(vaultTimer) then
-enterVault(isRunning, vaultTimer)
-end
-end
-if HubState.farmSessionToken == token then
-HubState.autoFarmActive = false
-end
-end)
-end, "rat")
-end
-​do
-local function classifyBox(inst)
-local s = string.lower(inst.Name)
-for _, d in ipairs(inst:GetDescendants()) do
-s = s .. " " .. string.lower(d.Name)
-if d:IsA("StringValue") then s = s .. " " .. string.lower(d.Value) end
-end
-if string.find(s, "bread") or string.find(s, "bun") then return "Bread" end
-if string.find(s, "meat") or string.find(s, "patty") or string.find(s, "bacon") then return "Meat" end
-if string.find(s, "cheese") then return "Cheese" end
-if string.find(s, "lettuce") then return "Lettuce" end
-return "Unknown"
-end
-​local function getBoxes()
-local out = {}
-local items = workspace:FindFirstChild("Entities") and workspace.Entities:FindFirstChild("Items")
-if items then
-for _, c in ipairs(items:GetChildren()) do
-if string.find(string.lower(c.Name), "box") then table.insert(out, c) end
-end
-end
-return out
-end
-​local function openBox(b)
-local ctx = b:FindFirstChild("ContextAction") or b:FindFirstChildWhichIsA("ContextAction", true)
-if ctx and ctx:IsA("RemoteEvent") then
-pcall(function() ctx:FireServer() end)
-HubState.openedBoxHistory[b] = true
-end
-end
-​local warnLbl = makeReadableLabel(boxesPage, { Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = Color3.fromRGB(54, 24, 32), BackgroundTransparency = 0.22, Text = "WARNING: Clicking Bread, Meat & Cheese, or Lettuce will open matching boxes!", FontFace = CUSTOM_FONT_BOLD, TextSize = 10.5, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Center, TextWrapped = true, ZIndex = 17 }, Color3.fromRGB(210, 48, 72), 1.0)
-if warnLbl then safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, warnLbl); safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.9, Transparency = 0.4 }, warnLbl); safeNew("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, warnLbl) end
-​local confirmBox = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 56), BackgroundColor3 = Color3.fromRGB(22, 68, 122), Visible = false, ZIndex = 20 }, boxesPage)
-if confirmBox then safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, confirmBox); safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.9, Transparency = 0.3 }, confirmBox) end
-local confirmLbl = makeReadableLabel(confirmBox, { Size = UDim2.new(1, -16, 0, 22), Position = UDim2.new(0, 8, 0, 4), BackgroundTransparency = 1, Text = "", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, ZIndex = 21 }, COLORS.TextOutlineBright, 1.0)
-local yesB = makeReadableButton(confirmBox, { Size = UDim2.new(0.46, 0, 0, 22), Position = UDim2.new(0.03, 0, 0, 28), BackgroundColor3 = Color3.fromRGB(36, 138, 96), Text = "Confirm Open", FontFace = CUSTOM_FONT_BOLD, TextSize = 10.5, ZIndex = 21 }, Color3.fromRGB(16, 120, 80), 0.95)
-if yesB then safeNew("UICorner", { CornerRadius = UDim.new(0, 6) }, yesB) end
-local noB = makeReadableButton(confirmBox, { Size = UDim2.new(0.46, 0, 0, 22), Position = UDim2.new(0.51, 0, 0, 28), BackgroundColor3 = Color3.fromRGB(220, 65, 85), Text = "Cancel", FontFace = CUSTOM_FONT_BOLD, TextSize = 10.5, ZIndex = 21 }, Color3.fromRGB(165, 35, 55), 0.95)
-if noB then safeNew("UICorner", { CornerRadius = UDim.new(0, 6) }, noB) end
-​if yesB then
-yesB.MouseButton1Click:Connect(function()
-runOnce("box_yes", 0.3, function()
-if confirmBox then confirmBox.Visible = false end
-local cat = HubState.pendingBoxCategory
-HubState.pendingBoxCategory = nil
-if not cat then return end
-local n = 0
-for _, b in ipairs(getBoxes()) do
-local t = classifyBox(b)
-if (cat == "Bread" and t == "Bread") or (cat == "Meat & Cheese" and (t == "Meat" or t == "Cheese")) or (cat == "Lettuce" and t == "Lettuce") then
-openBox(b); n += 1
-end
-end
-sendNotification("Boxes Opened (" .. cat .. ")", "Opened " .. tostring(n) .. " box(es).")
-end)
-end)
-end
-if noB then
-noB.MouseButton1Click:Connect(function()
-HubState.pendingBoxCategory = nil
-if confirmBox then confirmBox.Visible = false end
-end)
-end
-​local row = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1, ZIndex = 17 }, boxesPage)
-if row then
-safeNew("UIGridLayout", { CellSize = UDim2.new(0.333, -4, 1, 0), CellPadding = UDim2.new(0, 6, 0, 0) }, row)
-for _, cat in ipairs({ "Bread", "Meat & Cheese", "Lettuce" }) do
-makeButton(row, cat, function()
-HubState.pendingBoxCategory = cat
-if confirmLbl then confirmLbl.Text = "Warning: " .. cat .. " boxes will open now. Continue?" end
-if confirmBox then confirmBox.Visible = true end
-end, "bun", 40)
-end
-end
-​makeToggle(boxesPage, "Auto Open All Boxes (Loop)", false, function(state)
-HubState.kutuAc = state
-if HubState.kutuAcConnection then HubState.kutuAcConnection:Disconnect(); HubState.kutuAcConnection = nil end
-if HubState.kutuAc then
-local last = 0
-HubState.kutuAcConnection = RunService.Heartbeat:Connect(function()
-if not HubState.kutuAc or (os.clock() - last) < 0.15 then return end
-last = os.clock()
-firePathAction({ "Entities", "Items", "Box", "ContextAction" })
-end)
-end
-end, "bun")
-​local summary = makeReadableLabel(boxesPage, { Size = UDim2.new(1, 0, 0, 44), BackgroundColor3 = COLORS.RowBg, BackgroundTransparency = 0.22, Text = "Box Tracker: Ready", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Center, TextWrapped = true, ZIndex = 17 }, COLORS.TextOutlineBright, 1.0)
-if summary then safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, summary); safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.9, Transparency = 0.4 }, summary); safeNew("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, summary) end
-task.spawn(function()
-while gui and gui.Parent and task.wait(0.7) do
-local boxes = getBoxes()
-local c = { Bread = 0, Meat = 0, Cheese = 0, Lettuce = 0, Unknown = 0, opened = 0 }
-for _, b in ipairs(boxes) do
-c[classifyBox(b)] += 1
-if HubState.openedBoxHistory[b] then c.opened += 1 end
-end
-if summary then
-summary.Text = string.format("Total: %d | Opened: %d\nBread: %d | Meat: %d | Cheese: %d | Lettuce: %d", #boxes, c.opened, c.Bread, c.Meat, c.Cheese, c.Lettuce)
-end
-end
-end)
-end
-​do
-local win = safeNew("Frame", { Name = "IceCashCalc", Size = UDim2.new(0, 268, 0, 190), Position = UDim2.new(0.5, 30, 0.5, -95), BackgroundTransparency = 1, Visible = false, ZIndex = 55 }, gui)
-if win then
-attachIceDecalBackdrop(win, 55, 8, 6, 8)
-local hdr = safeNew("Frame", { Size = UDim2.new(1, -28, 0, 24), Position = UDim2.new(0, 14, 0, 24), BackgroundTransparency = 1, ZIndex = 57 }, win)
-buildSnowflakeOrbIcon(hdr, 16, UDim2.new(0, 12, 0.5, 0), 58)
-makeDraggable(win, hdr)
-local xB = makeReadableButton(hdr, { Size = UDim2.new(0, 20, 0, 20), Position = UDim2.new(1, -22, 0.5, -10), BackgroundColor3 = Color3.fromRGB(220, 65, 85), Text = "X", FontFace = CUSTOM_FONT_BOLD, TextSize = 10, ZIndex = 59 }, Color3.fromRGB(165, 35, 55), 0.95)
-if xB then safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, xB); xB.MouseButton1Click:Connect(function() win.Visible = false end) end
-local box = safeNew("TextBox", { Size = UDim2.new(0, 110, 0, 26), Position = UDim2.new(0, 18, 0, 56), BackgroundColor3 = COLORS.RowBg, BackgroundTransparency = 0.2, Text = "6", FontFace = CUSTOM_FONT_BOLD, TextSize = 11.5, TextColor3 = COLORS.TextWhite, ZIndex = 59 }, win)
-if box then safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, box); safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.85, Transparency = 0.3 }, box); styleReadableText(box, COLORS.TextOutlineCyan, 0.95) end
-local out = makeReadableLabel(win, { Size = UDim2.new(1, -36, 0, 48), Position = UDim2.new(0, 18, 0, 90), BackgroundColor3 = COLORS.RowBg, BackgroundTransparency = 0.25, Text = "", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Center, ZIndex = 58 }, COLORS.TextOutlineBright, 1.0)
-if out then safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, out); safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.85, Transparency = 0.35 }, out); safeNew("UIPadding", { PaddingLeft = UDim.new(0, 8) }, out) end
-local function refresh()
-local secs = tonumber(box and box.Text) or HubState.desiredSecondsPer12
-if secs <= 0 then secs = 6 end
-local perMin = (60 / secs) * 12
-if out then out.Text = string.format("1 Minute: +%d\n1 Hour: +%d", math.round(perMin), math.round(perMin * 60)) end
-end
-if box then box:GetPropertyChangedSignal("Text"):Connect(refresh) end
-makeButton(autoFarmPage, "Cash Rate Calc", function() win.Visible = not win.Visible; refresh() end, "money")
-end
-end
-​makeButton(serverPage, "Rejoin Same Server Instance", function()
-TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, player)
-end, "server")
-​local BASE_REOPEN_W, BASE_REOPEN_H = 128, 36
+
+local function isCharacterRat(char)
+	if not char or not char.Parent then return false end
+	local lname = string.lower(char.Name)
+	if string.find(lname, "rat") or string.find(lname, "rodent") or string.find(lname, "mouse") then return true end
+	local hrp = char:FindFirstChild("HumanoidRootPart")
+	if not hrp then return false end
+	local ok, _, modelSize = pcall(function() return char:GetBoundingBox() end)
+	local sz = (ok and modelSize) and modelSize or hrp.Size
+	return sz.X < RAT_HITBOX_THRESHOLD_XY and sz.Y < RAT_HITBOX_THRESHOLD_XY
+end
+
+local function isPlayerRat()
+	return isCharacterRat(getCharacter())
+end
+
+local function ensureRatMorphIfDeadOrNormal(shouldContinue)
+	if HubState.stayHumanMode then
+		return false
+	end
+
+	local char = getCharacter()
+	local hum = getHumanoid()
+	if not char or not hum or hum.Health <= 0 then
+		local deadline = os.clock() + 6
+		while (not shouldContinue or shouldContinue()) and not HubState.stayHumanMode and os.clock() < deadline do
+			char = getCharacter()
+			hum = getHumanoid()
+			if char and char.Parent and hum and hum.Health > 0 then
+				break
+			end
+			task.wait(0.15)
+		end
+		task.wait(0.25)
+	end
+
+	if HubState.stayHumanMode then
+		return false
+	end
+
+	if not isPlayerRat() then
+		for _ = 1, 3 do
+			if HubState.stayHumanMode then break end
+			if shouldContinue and not shouldContinue() then break end
+			triggerRatMorphRemote()
+			task.wait(0.25)
+			if isPlayerRat() then break end
+		end
+	end
+	return isPlayerRat()
+end
+
+local function snapshotMoneyKeys()
+	local keys = {}
+	for obj, _ in pairs(HubState.trackedMoney) do
+		keys[obj] = true
+	end
+	return keys
+end
+
+local function safeClick(x, y)
+	pcall(function()
+		local vim = game:GetService("VirtualInputManager")
+		if vim then
+			vim:SendMouseButtonEvent(x, y, 0, true, game, 0)
+			task.wait(0.02)
+			vim:SendMouseButtonEvent(x, y, 0, false, game, 0)
+		end
+	end)
+end
+
+local function findActionButton(keywords)
+	local roots = { player:FindFirstChild("PlayerGui"), primaryParent, fallbackParent }
+	for _, root in ipairs(roots) do
+		if root then
+			for _, d in ipairs(root:GetDescendants()) do
+				if d ~= gui and d:IsA("GuiButton") and d.Visible and d.Active then
+					local txt = d:IsA("TextButton") and string.lower(d.Text or "") or ""
+					for _, kw in ipairs(keywords) do
+						if string.find(txt, kw) then
+							return d
+						end
+					end
+					if #keywords == 0 and d:IsA("ImageButton") then
+						return d
+					end
+				end
+			end
+		end
+	end
+	return nil
+end
+
+local function findGrabButton()
+	return findActionButton({ "grab", "take", "pickup", "pick up" }) or findActionButton({})
+end
+
+local function findDropButton()
+	return findActionButton({ "drop", "place", "put", "deposit", "release" })
+end
+
+local function isCashInMouth(moneyPart)
+	if not moneyPart or not moneyPart.Parent then
+		return false
+	end
+	local c = getCharacter()
+	if not c then return false end
+
+	if moneyPart:IsDescendantOf(c) then
+		return true
+	end
+
+	for _, desc in ipairs(c:GetDescendants()) do
+		if desc:IsA("WeldConstraint") or desc:IsA("Weld") or desc:IsA("ManualWeld") or desc:IsA("Motor6D") then
+			if desc.Part0 == moneyPart or desc.Part1 == moneyPart then
+				return true
+			end
+		end
+	end
+
+	for _, desc in ipairs(moneyPart:GetDescendants()) do
+		if desc:IsA("WeldConstraint") or desc:IsA("Weld") or desc:IsA("ManualWeld") then
+			if (desc.Part0 and desc.Part0:IsDescendantOf(c)) or (desc.Part1 and desc.Part1:IsDescendantOf(c)) then
+				return true
+			end
+		end
+	end
+
+	return false
+end
+
+local function createVaultTimerState()
+	return { lastEntry = 0 }
+end
+
+local function shouldForceVaultReentry(timerState)
+	if not timerState or timerState.lastEntry == 0 then return true end
+	return (os.clock() - timerState.lastEntry) >= VAULT_REENTRY_SECONDS
+end
+
+local function enterVault(isRunning, timerState)
+	if HubState.stayHumanMode then return end
+	if timerState then timerState.lastEntry = os.clock() end
+	ensureRatMorphIfDeadOrNormal(isRunning)
+	teleport(VAULT_CF)
+end
+
+local function waitForNewMoney(before, isRunning, timerState)
+	while isRunning() and not HubState.stayHumanMode do
+		if shouldForceVaultReentry(timerState) then
+			enterVault(isRunning, timerState)
+			before = snapshotMoneyKeys()
+		end
+		for obj, _ in pairs(HubState.trackedMoney) do
+			if not before[obj] and obj and obj.Parent then
+				return obj
+			end
+		end
+		task.wait(0.1)
+	end
+	return nil
+end
+
+local function vaultAndTakeInMouth(beforeSnapshot, isRunning, timerState)
+	if HubState.stayHumanMode then return false end
+	enterVault(isRunning, timerState)
+	local moneyPart = waitForNewMoney(beforeSnapshot, isRunning, timerState)
+	if not moneyPart or not isRunning() or HubState.stayHumanMode then
+		return false
+	end
+
+	ensureRatMorphIfDeadOrNormal(isRunning)
+	teleport(moneyPart.CFrame + Vector3.new(0, 1.2, 0))
+	task.wait(0.3)
+
+	local attempts = 0
+	while isRunning() and not HubState.stayHumanMode and moneyPart.Parent and not isCashInMouth(moneyPart) do
+		attempts += 1
+		if attempts > 60 then
+			return false
+		end
+
+		ensureRatMorphIfDeadOrNormal(isRunning)
+		if shouldForceVaultReentry(timerState) then
+			enterVault(isRunning, timerState)
+		end
+		teleport(moneyPart.CFrame + Vector3.new(0, 1.2, 0))
+		task.wait(0.1)
+
+		local grab = findGrabButton()
+		if grab then
+			local pos = grab.AbsolutePosition
+			local size = grab.AbsoluteSize
+			safeClick(pos.X + size.X / 2, pos.Y + size.Y / 2)
+		end
+
+		pcall(function()
+			local context = moneyPart:FindFirstChild("ContextAction") or (moneyPart.Parent and moneyPart.Parent:FindFirstChild("ContextAction"))
+			if context then context:FireServer() end
+		end)
+
+		pcall(function()
+			local prompt = moneyPart:FindFirstChildOfClass("ProximityPrompt") or (moneyPart.Parent and moneyPart.Parent:FindFirstChildOfClass("ProximityPrompt"))
+			if prompt and prompt.Enabled then
+				if typeof(fireproximityprompt) == "function" then
+					fireproximityprompt(prompt)
+				else
+					prompt:InputHoldBegin()
+					task.wait(0.1)
+					prompt:InputHoldEnd()
+				end
+			end
+		end)
+
+		task.wait(0.2)
+	end
+
+	if isRunning() and not HubState.stayHumanMode and isCashInMouth(moneyPart) then
+		task.wait(0.35)
+		return true
+	end
+
+	return false
+end
+
+local function triggerDropAction(dropCf, useRegisterRemote)
+	local dropBtn = findDropButton()
+	if dropBtn then
+		local pos = dropBtn.AbsolutePosition
+		local size = dropBtn.AbsoluteSize
+		safeClick(pos.X + size.X / 2, pos.Y + size.Y / 2)
+		return true
+	end
+
+	local fired = false
+	if useRegisterRemote then
+		pcall(function()
+			if workspace:FindFirstChild("Restaurant") and workspace.Restaurant:FindFirstChild("ATM") then
+				local ctx = workspace.Restaurant.ATM:FindFirstChild("ContextAction")
+				if ctx then
+					ctx:FireServer()
+					fired = true
+				end
+			end
+		end)
+
+		if not fired then
+			pcall(function()
+				for _, d in ipairs(workspace:GetDescendants()) do
+					if d:IsA("BasePart") and d:FindFirstChild("ContextAction") then
+						if (d.Position - dropCf.Position).Magnitude < 15 then
+							d.ContextAction:FireServer()
+							fired = true
+							break
+						end
+					end
+				end
+			end)
+		end
+	end
+
+	if not fired then
+		local vp = camera and camera.ViewportSize or Vector2.new(1280, 720)
+		safeClick(vp.X / 2, vp.Y / 2)
+	end
+
+	return true
+end
+
+local function runMoneyCycle(getDropCFrame, isRunning, timerState, useRegisterRemote)
+	if HubState.stayHumanMode then return false end
+	local before = snapshotMoneyKeys()
+	local inMouth = vaultAndTakeInMouth(before, isRunning, timerState)
+	if not isRunning() or HubState.stayHumanMode then return false end
+
+	if inMouth then
+		ensureRatMorphIfDeadOrNormal(isRunning)
+		local dropCf = getDropCFrame and getDropCFrame()
+		if not dropCf or not isRunning() or HubState.stayHumanMode then return false end
+		teleport(dropCf)
+		task.wait(0.2)
+		if not isRunning() or HubState.stayHumanMode then return false end
+		triggerDropAction(dropCf, useRegisterRemote)
+		task.wait(0.15)
+		return true
+	end
+
+	return false
+end
+
 do
-local openBtn = makeReadableButton(gui, {
-Name = "WinterHubReopenBtn",
-Size = UDim2.new(0, BASE_REOPEN_W, 0, BASE_REOPEN_H),
-Position = UDim2.new(0.5, -64, 0, 8),
-BackgroundTransparency = 1,
-ClipsDescendants = false,
-Text = "WinterHub",
-FontFace = CUSTOM_FONT_BOLD,
-TextSize = 12,
-Visible = false,
-ZIndex = 60
-}, COLORS.TextOutlineBright, 1.05)
-HubState.openButton = openBtn
-​HubState.refreshReopenSize = function()
-if not openBtn then return end
-local s = ConfigState.reopenScale or 1.0
-local w = math.round(BASE_REOPEN_W * s)
-local h = math.round(BASE_REOPEN_H * s)
-openBtn.Size = UDim2.new(0, w, 0, h)
-openBtn.Position = UDim2.new(0.5, -math.round(w / 2), 0, 8)
-openBtn.TextSize = math.clamp(math.round(12 * s), 10, 16)
+	local headerInfo = makeReadableLabel(tpMoneyPage, {
+		Size = UDim2.new(1, 0, 0, 34),
+		BackgroundColor3 = COLORS.RowBg,
+		BackgroundTransparency = 0.22,
+		Text = "TP MONEY ❄️ — Vault -> Mouth -> Drop at selected player (7.4s vault timer + rat tracker)",
+		FontFace = CUSTOM_FONT_BOLD,
+		TextSize = 11,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Center,
+		TextWrapped = true,
+		ZIndex = 15
+	}, COLORS.TextOutlineBright, 1.0)
+	if headerInfo then
+		safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, headerInfo)
+		safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.9, Transparency = 0.4 }, headerInfo)
+		safeNew("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, headerInfo)
+	end
+
+	local selectedTargetLabel = makeReadableLabel(tpMoneyPage, {
+		Size = UDim2.new(1, 0, 0, 30),
+		BackgroundColor3 = COLORS.RowBg,
+		BackgroundTransparency = 0.28,
+		Text = "Selected Target: None (tap Target on a player)",
+		FontFace = CUSTOM_FONT_BOLD,
+		TextSize = 11,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 15
+	}, COLORS.TextOutlineCyan, 0.95)
+	if selectedTargetLabel then
+		safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, selectedTargetLabel)
+		safeNew("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, selectedTargetLabel)
+	end
+
+	makeToggle(tpMoneyPage, "TP Money to Player (Vault -> Mouth -> Drop)", false, function(state)
+		HubState.tpMoneyToPlayerActive = state
+		HubState.tpMoneySessionToken += 1
+		local myToken = HubState.tpMoneySessionToken
+
+		if not state then
+			sendNotification("TP Money Loop", "Stopped dropping money to player.")
+			return
+		end
+
+		if HubState.stayHumanMode then
+			HubState.stayHumanMode = false
+		end
+
+		if not HubState.tpMoneyTargetPlayer or HubState.tpMoneyTargetPlayer == player or not HubState.tpMoneyTargetPlayer.Parent then
+			for _, p in ipairs(Players:GetPlayers()) do
+				if p ~= player then
+					HubState.tpMoneyTargetPlayer = p
+					break
+				end
+			end
+		end
+
+		if not HubState.tpMoneyTargetPlayer then
+			sendNotification("TP Money Loop", "No other player found in server.")
+			return
+		end
+
+		local function isRunning()
+			return HubState.tpMoneyToPlayerActive and HubState.tpMoneySessionToken == myToken and not HubState.stayHumanMode
+		end
+
+		ensureRatMorphIfDeadOrNormal(isRunning)
+		local vaultTimer = createVaultTimerState()
+		sendNotification("TP Money Loop", "Vault -> Mouth -> Drop active for " .. HubState.tpMoneyTargetPlayer.Name .. ".")
+
+		task.spawn(function()
+			while isRunning() do
+				local target = HubState.tpMoneyTargetPlayer
+				if not target or target == player or not target.Parent then break end
+
+				local okCycle = runMoneyCycle(function()
+					local tHrp = target.Character and target.Character:FindFirstChild("HumanoidRootPart")
+					return tHrp and (tHrp.CFrame + Vector3.new(0, 1.2, 0)) or nil
+				end, isRunning, vaultTimer, false)
+
+				if not isRunning() then break end
+				if not okCycle then
+					sendNotification("TP Money Loop", "Could not get cash into mouth; retrying vault.")
+					task.wait(0.25)
+				end
+
+				if isRunning() and shouldForceVaultReentry(vaultTimer) then
+					enterVault(isRunning, vaultTimer)
+				end
+			end
+			if HubState.tpMoneySessionToken == myToken then
+				HubState.tpMoneyToPlayerActive = false
+			end
+		end)
+	end, "money")
+
+	local tpList = safeNew("Frame", {
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		ZIndex = 15
+	}, tpMoneyPage)
+	if tpList then safeNew("UIListLayout", { Padding = UDim.new(0, 6) }, tpList) end
+
+	local function refreshTargetLabel()
+		if not selectedTargetLabel then return end
+		local t = HubState.tpMoneyTargetPlayer
+		if t and t.Parent then
+			selectedTargetLabel.Text = "Selected Target: " .. t.DisplayName .. " (@" .. t.Name .. ")"
+			styleReadableText(selectedTargetLabel, COLORS.TextOutlineBright, 1.05)
+		else
+			selectedTargetLabel.Text = "Selected Target: None (tap Target on a player)"
+			styleReadableText(selectedTargetLabel, COLORS.TextOutlineCyan, 0.95)
+		end
+	end
+
+	local function nearestCash(pos)
+		local best, bestD = nil, math.huge
+		for obj, _ in pairs(HubState.trackedMoney) do
+			if obj and obj.Parent and obj:IsA("BasePart") then
+				local d = (obj.Position - pos).Magnitude
+				if d < bestD then bestD = d; best = obj end
+			end
+		end
+		return best, bestD
+	end
+
+	local function buildCard(p)
+		if not tpList or p == player or HubState.tpMoneyCards[p] then return end
+		local row = safeNew("Frame", {
+			Size = UDim2.new(1, 0, 0, 46),
+			BackgroundColor3 = COLORS.RowBg,
+			BackgroundTransparency = 0.22,
+			ZIndex = 15
+		}, tpList)
+		if not row then return end
+		safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, row)
+		safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.9, Transparency = 0.4 }, row)
+
+		local pic = safeNew("ImageLabel", {
+			Size = UDim2.new(0, 30, 0, 30),
+			Position = UDim2.new(0, 8, 0.5, -15),
+			BackgroundColor3 = COLORS.GlassDeep,
+			ZIndex = 16
+		}, row)
+		if pic then
+			safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, pic)
+			pcall(function() pic.Image = "rbxthumb://type=AvatarHeadShot&id=" .. p.UserId .. "&w=150&h=150" end)
+		end
+
+		makeReadableLabel(row, {
+			Size = UDim2.new(1, -180, 0, 16),
+			Position = UDim2.new(0, 44, 0, 6),
+			BackgroundTransparency = 1,
+			Text = p.DisplayName .. " (@" .. p.Name .. ")",
+			FontFace = CUSTOM_FONT_BOLD,
+			TextSize = 11,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			ZIndex = 16
+		}, COLORS.TextOutlineBright, 1.0)
+
+		local sub = makeReadableLabel(row, {
+			Size = UDim2.new(1, -180, 0, 14),
+			Position = UDim2.new(0, 44, 0, 24),
+			BackgroundTransparency = 1,
+			Text = "Scanning cash...",
+			FontFace = CUSTOM_FONT,
+			TextSize = 10,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			ZIndex = 16
+		}, COLORS.TextOutlineCyan, 0.9)
+
+		local selectBtn = makeReadableButton(row, {
+			Size = UDim2.new(0, 64, 0, 28),
+			Position = UDim2.new(1, -138, 0.5, -14),
+			BackgroundColor3 = COLORS.GlassDeep,
+			Text = "Target",
+			FontFace = CUSTOM_FONT_BOLD,
+			TextSize = 10.5,
+			ZIndex = 17
+		}, COLORS.TextOutlineCyan, 0.95)
+		if selectBtn then
+			safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, selectBtn)
+			safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.8, Transparency = 0.35 }, selectBtn)
+			selectBtn.MouseButton1Click:Connect(function()
+				runOnce("tpselect_" .. p.UserId, 0.2, function()
+					spawnTabClickSnowBurst(row)
+					HubState.tpMoneyTargetPlayer = p
+					refreshTargetLabel()
+					sendNotification("Target Selected", "TP Money loop will drop cash at " .. p.Name .. ".")
+				end)
+			end)
+		end
+
+		local btn = makeReadableButton(row, {
+			Size = UDim2.new(0, 64, 0, 28),
+			Position = UDim2.new(1, -70, 0.5, -14),
+			BackgroundColor3 = Color3.fromRGB(36, 128, 214),
+			Text = "TP Cash",
+			FontFace = CUSTOM_FONT_BOLD,
+			TextSize = 10.5,
+			ZIndex = 17
+		}, COLORS.TextOutlineBright, 1.0)
+		if btn then
+			safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, btn)
+			safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.8, Transparency = 0.35 }, btn)
+			btn.MouseButton1Click:Connect(function()
+				runOnce("tpmoney_" .. p.UserId, 0.35, function()
+					spawnTabClickSnowBurst(row)
+					HubState.tpMoneyTargetPlayer = p
+					refreshTargetLabel()
+					local tHrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+					if not tHrp then return end
+					local cPart, d = nearestCash(tHrp.Position)
+					if cPart then
+						teleport(cPart.CFrame + Vector3.new(0, 2.5, 0))
+						sendNotification("TP Money", string.format("Teleported to cash (%dm from %s)", math.round(d), p.Name))
+					else
+						teleport(tHrp.CFrame + Vector3.new(0, 2, 0))
+					end
+				end)
+			end)
+		end
+		HubState.tpMoneyCards[p] = { Frame = row, Sub = sub, SelectBtn = selectBtn }
+	end
+
+	for _, p in ipairs(Players:GetPlayers()) do buildCard(p) end
+	Players.PlayerAdded:Connect(buildCard)
+	Players.PlayerRemoving:Connect(function(p)
+		if HubState.tpMoneyTargetPlayer == p then
+			HubState.tpMoneyTargetPlayer = nil
+			refreshTargetLabel()
+		end
+		if HubState.tpMoneyCards[p] and HubState.tpMoneyCards[p].Frame then HubState.tpMoneyCards[p].Frame:Destroy() end
+		HubState.tpMoneyCards[p] = nil
+	end)
+
+	task.spawn(function()
+		while gui and gui.Parent and task.wait(0.5) do
+			for p, info in pairs(HubState.tpMoneyCards) do
+				local tHrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+				if tHrp and info.Sub then
+					local cPart, d = nearestCash(tHrp.Position)
+					info.Sub.Text = cPart and string.format("Nearest cash: %dm away", math.round(d)) or "No cash nearby"
+				end
+				if info.SelectBtn then
+					local isSel = (HubState.tpMoneyTargetPlayer == p)
+					info.SelectBtn.BackgroundColor3 = isSel and Color3.fromRGB(36, 138, 96) or COLORS.GlassDeep
+					info.SelectBtn.Text = isSel and "Active" or "Target"
+					styleReadableText(info.SelectBtn, isSel and Color3.fromRGB(16, 130, 88) or COLORS.TextOutlineCyan, 0.95)
+				end
+			end
+		end
+	end)
 end
-​if openBtn then
-attachIceDecalBackdrop(openBtn, 59, 6, 4, 6)
-makeDraggable(openBtn, openBtn)
-HubState.refreshReopenSize()
-HubState.setToggleButtonVisible = function(v)
-HubState.refreshReopenSize()
-openBtn.Visible = v
+
+do
+	local banner = makeReadableLabel(espPage, { Size = UDim2.new(1, 0, 0, 32), BackgroundColor3 = COLORS.RowBg, BackgroundTransparency = 0.22, Text = "Rat Tracker: Scanning...", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 15 }, COLORS.TextOutlineBright, 1.0)
+	if banner then safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, banner); safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.9, Transparency = 0.4 }, banner); safeNew("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, banner) end
+	local sec = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, ZIndex = 15 }, espPage)
+	if sec then safeNew("UIListLayout", { Padding = UDim.new(0, 6) }, sec) end
+
+	local function buildEspCard(p)
+		if not sec or p == player or HubState.trackedEspCards[p] then return end
+		local card = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 44), BackgroundColor3 = COLORS.RowBg, BackgroundTransparency = 0.22, ZIndex = 15 }, sec)
+		if not card then return end
+		safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, card)
+		local st = safeNew("UIStroke", { Thickness = 1.0, Color = COLORS.HumanRed }, card)
+		local img = safeNew("ImageLabel", { Size = UDim2.new(0, 28, 0, 28), Position = UDim2.new(0, 8, 0.5, -14), BackgroundColor3 = COLORS.GlassDeep, ZIndex = 16 }, card)
+		if img then
+			safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, img)
+			pcall(function() img.Image = "rbxthumb://type=AvatarHeadShot&id=" .. p.UserId .. "&w=150&h=150" end)
+		end
+		makeReadableLabel(card, { Size = UDim2.new(1, -108, 0, 16), Position = UDim2.new(0, 42, 0, 5), BackgroundTransparency = 1, Text = p.DisplayName .. " (@" .. p.Name .. ")", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 16 }, COLORS.TextOutlineBright, 1.0)
+		local status = makeReadableLabel(card, { Size = UDim2.new(1, -108, 0, 14), Position = UDim2.new(0, 42, 0, 23), BackgroundTransparency = 1, Text = "Checking...", FontFace = CUSTOM_FONT, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 16 }, COLORS.TextOutlineCyan, 0.9)
+		local tpB = makeReadableButton(card, { Size = UDim2.new(0, 56, 0, 26), Position = UDim2.new(1, -64, 0.5, -13), BackgroundColor3 = COLORS.GlassDeep, Text = "TP", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, ZIndex = 17 }, COLORS.TextOutlineBright, 1.0)
+		if tpB then
+			safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, tpB)
+			safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.8, Transparency = 0.35 }, tpB)
+			tpB.MouseButton1Click:Connect(function()
+				runOnce("esptp_" .. p.UserId, 0.25, function()
+					spawnTabClickSnowBurst(card)
+					local tHrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+					if tHrp then teleport(tHrp.CFrame) end
+				end)
+			end)
+		end
+		HubState.trackedEspCards[p] = { Frame = card, Stroke = st, Status = status }
+	end
+
+	for _, p in ipairs(Players:GetPlayers()) do buildEspCard(p) end
+	Players.PlayerAdded:Connect(buildEspCard)
+	Players.PlayerRemoving:Connect(function(p)
+		if HubState.trackedEspCards[p] and HubState.trackedEspCards[p].Frame then HubState.trackedEspCards[p].Frame:Destroy() end
+		HubState.trackedEspCards[p] = nil
+	end)
+
+	task.spawn(function()
+		while gui and gui.Parent and task.wait(0.3) do
+			local myHrp = getHRP()
+			local rats, rCount, hCount = {}, 0, 0
+			for p, info in pairs(HubState.trackedEspCards) do
+				local c = p.Character
+				local hrp = c and c:FindFirstChild("HumanoidRootPart")
+				local hum = c and c:FindFirstChildOfClass("Humanoid")
+				if c and c.Parent and hrp and hum and hum.Health > 0 then
+					local isR = isCharacterRat(c)
+					local col = isR and COLORS.RatBrown or COLORS.HumanRed
+					local dist = myHrp and string.format(" • %dm", math.round((hrp.Position - myHrp.Position).Magnitude)) or ""
+					if isR then rCount += 1; table.insert(rats, p.Name .. dist) else hCount += 1 end
+					if info.Stroke then info.Stroke.Color = col end
+					if info.Status then
+						info.Status.Text = (isR and "RAT" or "HUMAN") .. dist
+						styleReadableText(info.Status, isR and Color3.fromRGB(165, 102, 56) or Color3.fromRGB(195, 45, 60), 0.95)
+					end
+					local hl = c:FindFirstChild("PlayerESP") or safeNew("Highlight", { Name = "PlayerESP" }, c)
+					if hl then hl.FillColor = col; hl.OutlineColor = col; hl.FillTransparency = 0.45 end
+				end
+			end
+			if banner then
+				banner.Text = rCount > 0 and string.format("Rat Tracker: %d Rat(s) [%s] | %d Human(s)", rCount, table.concat(rats, ", "), hCount)
+					or string.format("Rat Tracker: 0 Rats | %d Human(s)", hCount)
+			end
+		end
+	end)
 end
-openBtn.MouseEnter:Connect(function()
-local s = ConfigState.reopenScale or 1.0
-local w = math.round(BASE_REOPEN_W * s * 1.05)
-local h = math.round(BASE_REOPEN_H * s * 1.05)
-TweenService:Create(openBtn, TweenInfo.new(0.2, Enum.EasingStyle.Back), { Size = UDim2.new(0, w, 0, h) }):Play()
-end)
-openBtn.MouseLeave:Connect(function()
-HubState.refreshReopenSize()
-end)
-openBtn.MouseButton1Click:Connect(function()
-runOnce("reopen_hub", 0.25, function()
-playSound(CLICK_SOUND_ID, 0.45)
-spawnTabClickSnowBurst(openBtn)
-openBtn.Visible = false
-if HubState.revealMainHub then
-HubState.revealMainHub()
-elseif main then
-main.Visible = true
+
+do
+	makeButton(autoFarmPage, "Secure ATM Register Base", function()
+		teleport(CFrame.new(-61.7220993, 86.6000061, -342.366882))
+	end, "money")
+
+	makeButton(autoFarmPage, "Breach Bank Vault Room", function()
+		teleport(VAULT_CF)
+	end, "vault")
+
+	player.CharacterAdded:Connect(function(newChar)
+		if HubState.stayHumanMode then return end
+		if not HubState.autoFarmActive and not HubState.tpMoneyToPlayerActive then return end
+		task.spawn(function()
+			local hum = newChar:WaitForChild("Humanoid", 5)
+			if hum then
+				local t0 = os.clock()
+				while (HubState.autoFarmActive or HubState.tpMoneyToPlayerActive) and not HubState.stayHumanMode and hum.Health <= 0 and (os.clock() - t0) < 4 do
+					task.wait(0.1)
+				end
+			end
+			task.wait(0.25)
+			if (HubState.autoFarmActive or HubState.tpMoneyToPlayerActive) and not HubState.stayHumanMode and not isPlayerRat() then
+				ensureRatMorphIfDeadOrNormal(function() return (HubState.autoFarmActive or HubState.tpMoneyToPlayerActive) and not HubState.stayHumanMode end)
+			end
+		end)
+	end)
+
+	makeToggle(autoFarmPage, "Auto Farm (Vault -> Mouth -> Register)", false, function(state)
+		HubState.autoFarmActive = state
+		HubState.farmSessionToken += 1
+		local token = HubState.farmSessionToken
+		if not state then return end
+
+		if HubState.stayHumanMode then
+			HubState.stayHumanMode = false
+		end
+
+		local function isRunning()
+			return HubState.autoFarmActive and HubState.farmSessionToken == token and not HubState.stayHumanMode
+		end
+
+		if not ensureRatMorphIfDeadOrNormal(isRunning) then
+			sendNotification("Rat Morph", "Attempting rat morph + entering vault...")
+		end
+
+		local vaultTimer = createVaultTimerState()
+
+		task.spawn(function()
+			while isRunning() do
+				local okCycle = runMoneyCycle(function() return REGISTER_CF end, isRunning, vaultTimer, true)
+				if not isRunning() then break end
+				if not okCycle then
+					sendNotification("Auto Farm", "Could not get cash into mouth; retrying vault.")
+					task.wait(0.25)
+				end
+
+				if isRunning() and shouldForceVaultReentry(vaultTimer) then
+					enterVault(isRunning, vaultTimer)
+				end
+			end
+			if HubState.farmSessionToken == token then
+				HubState.autoFarmActive = false
+			end
+		end)
+	end, "rat")
 end
-end)
-end)
+
+do
+	local function classifyBox(inst)
+		local s = string.lower(inst.Name)
+		for _, d in ipairs(inst:GetDescendants()) do
+			s = s .. " " .. string.lower(d.Name)
+			if d:IsA("StringValue") then s = s .. " " .. string.lower(d.Value) end
+		end
+		if string.find(s, "bread") or string.find(s, "bun") then return "Bread" end
+		if string.find(s, "meat") or string.find(s, "patty") or string.find(s, "bacon") then return "Meat" end
+		if string.find(s, "cheese") then return "Cheese" end
+		if string.find(s, "lettuce") then return "Lettuce" end
+		return "Unknown"
+	end
+
+	local function getBoxes()
+		local out = {}
+		local items = workspace:FindFirstChild("Entities") and workspace.Entities:FindFirstChild("Items")
+		if items then
+			for _, c in ipairs(items:GetChildren()) do
+				if string.find(string.lower(c.Name), "box") then table.insert(out, c) end
+			end
+		end
+		return out
+	end
+
+	local function openBox(b)
+		local ctx = b:FindFirstChild("ContextAction") or b:FindFirstChildWhichIsA("ContextAction", true)
+		if ctx and ctx:IsA("RemoteEvent") then
+			pcall(function() ctx:FireServer() end)
+			HubState.openedBoxHistory[b] = true
+		end
+	end
+
+	local warnLbl = makeReadableLabel(boxesPage, { Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = Color3.fromRGB(54, 24, 32), BackgroundTransparency = 0.22, Text = "WARNING: Clicking Bread, Meat & Cheese, or Lettuce will open matching boxes!", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Center, TextWrapped = true, ZIndex = 15 }, Color3.fromRGB(210, 48, 72), 1.0)
+	if warnLbl then safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, warnLbl); safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.9, Transparency = 0.4 }, warnLbl); safeNew("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, warnLbl) end
+
+	local confirmBox = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 56), BackgroundColor3 = Color3.fromRGB(22, 68, 122), Visible = false, ZIndex = 20 }, boxesPage)
+	if confirmBox then safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, confirmBox); safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.9, Transparency = 0.3 }, confirmBox) end
+	local confirmLbl = makeReadableLabel(confirmBox, { Size = UDim2.new(1, -16, 0, 22), Position = UDim2.new(0, 8, 0, 4), BackgroundTransparency = 1, Text = "", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, ZIndex = 21 }, COLORS.TextOutlineBright, 1.0)
+	local yesB = makeReadableButton(confirmBox, { Size = UDim2.new(0.46, 0, 0, 22), Position = UDim2.new(0.03, 0, 0, 28), BackgroundColor3 = Color3.fromRGB(36, 138, 96), Text = "Confirm Open", FontFace = CUSTOM_FONT_BOLD, TextSize = 10.5, ZIndex = 21 }, Color3.fromRGB(16, 120, 80), 0.95)
+	if yesB then safeNew("UICorner", { CornerRadius = UDim.new(0, 6) }, yesB) end
+	local noB = makeReadableButton(confirmBox, { Size = UDim2.new(0.46, 0, 0, 22), Position = UDim2.new(0.51, 0, 0, 28), BackgroundColor3 = COLORS.CloseActive, Text = "Cancel", FontFace = CUSTOM_FONT_BOLD, TextSize = 10.5, ZIndex = 21 }, Color3.fromRGB(165, 35, 55), 0.95)
+	if noB then safeNew("UICorner", { CornerRadius = UDim.new(0, 6) }, noB) end
+
+	if yesB then
+		yesB.MouseButton1Click:Connect(function()
+			runOnce("box_yes", 0.3, function()
+				if confirmBox then confirmBox.Visible = false end
+				local cat = HubState.pendingBoxCategory
+				HubState.pendingBoxCategory = nil
+				if not cat then return end
+				local n = 0
+				for _, b in ipairs(getBoxes()) do
+					local t = classifyBox(b)
+					if (cat == "Bread" and t == "Bread") or (cat == "Meat & Cheese" and (t == "Meat" or t == "Cheese")) or (cat == "Lettuce" and t == "Lettuce") then
+						openBox(b); n += 1
+					end
+				end
+				sendNotification("Boxes Opened (" .. cat .. ")", "Opened " .. tostring(n) .. " box(es).")
+			end)
+		end)
+	end
+	if noB then
+		noB.MouseButton1Click:Connect(function()
+			HubState.pendingBoxCategory = nil
+			if confirmBox then confirmBox.Visible = false end
+		end)
+	end
+
+	local row = safeNew("Frame", { Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1, ZIndex = 15 }, boxesPage)
+	if row then
+		safeNew("UIGridLayout", { CellSize = UDim2.new(0.333, -4, 1, 0), CellPadding = UDim2.new(0, 6, 0, 0) }, row)
+		for _, cat in ipairs({ "Bread", "Meat & Cheese", "Lettuce" }) do
+			makeButton(row, cat, function()
+				HubState.pendingBoxCategory = cat
+				if confirmLbl then confirmLbl.Text = "Warning: " .. cat .. " boxes will open now. Continue?" end
+				if confirmBox then confirmBox.Visible = true end
+			end, "bun", 40)
+		end
+	end
+
+	makeToggle(boxesPage, "Auto Open All Boxes (Loop)", false, function(state)
+		HubState.kutuAc = state
+		if HubState.kutuAcConnection then HubState.kutuAcConnection:Disconnect(); HubState.kutuAcConnection = nil end
+		if HubState.kutuAc then
+			local last = 0
+			HubState.kutuAcConnection = RunService.Heartbeat:Connect(function()
+				if not HubState.kutuAc or (os.clock() - last) < 0.15 then return end
+				last = os.clock()
+				firePathAction({ "Entities", "Items", "Box", "ContextAction" })
+			end)
+		end
+	end, "bun")
+
+	local summary = makeReadableLabel(boxesPage, { Size = UDim2.new(1, 0, 0, 44), BackgroundColor3 = COLORS.RowBg, BackgroundTransparency = 0.22, Text = "Box Tracker: Ready", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Center, TextWrapped = true, ZIndex = 15 }, COLORS.TextOutlineBright, 1.0)
+	if summary then safeNew("UICorner", { CornerRadius = UDim.new(0, 8) }, summary); safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.9, Transparency = 0.4 }, summary); safeNew("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, summary) end
+	task.spawn(function()
+		while gui and gui.Parent and task.wait(0.7) do
+			local boxes = getBoxes()
+			local c = { Bread = 0, Meat = 0, Cheese = 0, Lettuce = 0, Unknown = 0, opened = 0 }
+			for _, b in ipairs(boxes) do
+				c[classifyBox(b)] += 1
+				if HubState.openedBoxHistory[b] then c.opened += 1 end
+			end
+			if summary then
+				summary.Text = string.format("Total: %d | Opened: %d\nBread: %d | Meat: %d | Cheese: %d | Lettuce: %d", #boxes, c.opened, c.Bread, c.Meat, c.Cheese, c.Lettuce)
+			end
+		end
+	end)
 end
+
+do
+	local win = safeNew("Frame", { Name = "IceCashCalc", Size = UDim2.new(0, 268, 0, 190), Position = UDim2.new(0.5, 30, 0.5, -95), BackgroundTransparency = 1, Visible = false, ZIndex = 55 }, gui)
+	if win then
+		attachIceDecalBackdrop(win, 55, 8, 6, 8)
+		local hdr = safeNew("Frame", { Size = UDim2.new(1, -28, 0, 24), Position = UDim2.new(0, 14, 0, 24), BackgroundTransparency = 1, ZIndex = 57 }, win)
+		buildSnowflakeOrbIcon(hdr, 16, UDim2.new(0, 12, 0.5, 0), 58)
+		makeDraggable(win, hdr)
+		local xB = makeReadableButton(hdr, { Size = UDim2.new(0, 20, 0, 20), Position = UDim2.new(1, -22, 0.5, -10), BackgroundColor3 = COLORS.CloseActive, Text = "X", FontFace = CUSTOM_FONT_BOLD, TextSize = 10, ZIndex = 59 }, Color3.fromRGB(165, 35, 55), 0.95)
+		if xB then safeNew("UICorner", { CornerRadius = UDim.new(1, 0) }, xB); xB.MouseButton1Click:Connect(function() win.Visible = false end) end
+		local box = safeNew("TextBox", { Size = UDim2.new(0, 110, 0, 26), Position = UDim2.new(0, 18, 0, 56), BackgroundColor3 = COLORS.RowBg, BackgroundTransparency = 0.2, Text = "6", FontFace = CUSTOM_FONT_BOLD, TextSize = 11.5, TextColor3 = COLORS.TextWhite, ZIndex = 59 }, win)
+		if box then safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, box); safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.85, Transparency = 0.3 }, box); styleReadableText(box, COLORS.TextOutlineCyan, 0.95) end
+		local out = makeReadableLabel(win, { Size = UDim2.new(1, -36, 0, 48), Position = UDim2.new(0, 18, 0, 90), BackgroundColor3 = COLORS.RowBg, BackgroundTransparency = 0.25, Text = "", FontFace = CUSTOM_FONT_BOLD, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Center, ZIndex = 58 }, COLORS.TextOutlineBright, 1.0)
+		if out then safeNew("UICorner", { CornerRadius = UDim.new(0, 7) }, out); safeNew("UIStroke", { Color = COLORS.GlassBorder, Thickness = 0.85, Transparency = 0.35 }, out); safeNew("UIPadding", { PaddingLeft = UDim.new(0, 8) }, out) end
+		local function refresh()
+			local secs = tonumber(box and box.Text) or HubState.desiredSecondsPer12
+			if secs <= 0 then secs = 6 end
+			local perMin = (60 / secs) * 12
+			if out then out.Text = string.format("1 Minute: +$%d\n1 Hour: +$%d", math.round(perMin), math.round(perMin * 60)) end
+		end
+		if box then box:GetPropertyChangedSignal("Text"):Connect(refresh) end
+		makeButton(autoFarmPage, "Cash Rate Calc", function() win.Visible = not win.Visible; refresh() end, "money")
+	end
 end
-​do
-local s1 = makeSlider(settingsPage, "Main UI Scale", 0.5, 1.5, ConfigState.uiScale, function(val)
-ConfigState.uiScale = val
-refreshScale()
-end, "sliders", 2, true)
-if s1 then s1.setValue(ConfigState.uiScale) end
-​makeButton(settingsPage, "Config File: WinterHub_CookBurgers_Config.json", function()
-sendNotification("Config", "Profile: WinterHub_CookBurgers_Config.json")
-end, "sliders", 48, true)
-​local s2 = makeSlider(settingsPage, "Buttons, Tabs & Text Size", 0.7, 1.25, ConfigState.elementScale, function(val)
-ConfigState.elementScale = val
-if HubState.applyElementSizing then HubState.applyElementSizing() end
-end, "ring", 2, true)
-if s2 then s2.setValue(ConfigState.elementScale) end
-​local s3 = makeSlider(settingsPage, "Top Reopen Button Size", 0.65, 1.25, ConfigState.reopenScale, function(val)
-ConfigState.reopenScale = val
-if HubState.refreshReopenSize then HubState.refreshReopenSize() end
-end, "sliders", 2, true)
-if s3 then s3.setValue(ConfigState.reopenScale) end
-​makeButton(settingsPage, "Reset Sizing To Defaults", function()
-ConfigState.uiScale = 1.0
-ConfigState.elementScale = 1.0
-ConfigState.reopenScale = 1.0
-refreshScale()
-if HubState.applyElementSizing then HubState.applyElementSizing() end
-if HubState.refreshReopenSize then HubState.refreshReopenSize() end
-if s1 then s1.setValue(1.0) end
-if s2 then s2.setValue(1.0) end
-if s3 then s3.setValue(1.0) end
-sendNotification("Settings", "Sizing reset to defaults.")
-end, "ring", 48, true)
+
+makeButton(serverPage, "Rejoin Same Server Instance", function()
+	TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, player)
+end, "server")
+
+-- TOP REOPEN BUTTON (ICE DECAL STYLE)
+local BASE_REOPEN_W, BASE_REOPEN_H = 128, 36
+do
+	local openBtn = makeReadableButton(gui, {
+		Name = "WinterHubReopenBtn",
+		Size = UDim2.new(0, BASE_REOPEN_W, 0, BASE_REOPEN_H),
+		Position = UDim2.new(0.5, -64, 0, 8),
+		BackgroundTransparency = 1,
+		ClipsDescendants = false,
+		Text = "WinterHub",
+		FontFace = CUSTOM_FONT_BOLD,
+		TextSize = 12,
+		Visible = false,
+		ZIndex = 60
+	}, COLORS.TextOutlineBright, 1.05)
+	HubState.openButton = openBtn
+
+	HubState.refreshReopenSize = function()
+		if not openBtn then return end
+		local s = ConfigState.reopenScale or 1.0
+		local w = math.round(BASE_REOPEN_W * s)
+		local h = math.round(BASE_REOPEN_H * s)
+		openBtn.Size = UDim2.new(0, w, 0, h)
+		openBtn.Position = UDim2.new(0.5, -math.round(w / 2), 0, 8)
+		openBtn.TextSize = math.clamp(math.round(12 * s), 10, 16)
+	end
+
+	if openBtn then
+		attachIceDecalBackdrop(openBtn, 59, 6, 4, 6)
+		makeDraggable(openBtn, openBtn)
+		HubState.refreshReopenSize()
+		HubState.setToggleButtonVisible = function(v)
+			HubState.refreshReopenSize()
+			openBtn.Visible = v
+		end
+		openBtn.MouseEnter:Connect(function()
+			local s = ConfigState.reopenScale or 1.0
+			local w = math.round(BASE_REOPEN_W * s * 1.05)
+			local h = math.round(BASE_REOPEN_H * s * 1.05)
+			TweenService:Create(openBtn, TweenInfo.new(0.2, Enum.EasingStyle.Back), { Size = UDim2.new(0, w, 0, h) }):Play()
+		end)
+		openBtn.MouseLeave:Connect(function()
+			HubState.refreshReopenSize()
+		end)
+		openBtn.MouseButton1Click:Connect(function()
+			runOnce("reopen_hub", 0.25, function()
+				playSound(CLICK_SOUND_ID, 0.45)
+				spawnTabClickSnowBurst(openBtn)
+				openBtn.Visible = false
+				if HubState.revealMainHub then
+					HubState.revealMainHub()
+				elseif main then
+					main.Visible = true
+					if topMenuTitle then topMenuTitle.Visible = true end
+				end
+			end)
+		end)
+	end
 end
-​if HubState.applyElementSizing then HubState.applyElementSizing() end
-if HubState.refreshReopenSize then HubState.refreshReopenSize() end
-​task.spawn(function()
-if not player.Character then
-player.CharacterAdded:Wait()
-task.wait(0.25)
+
+-- SETTINGS ROWS (Full-width rounded rows matching screenshot layout)
+do
+	local s1 = makeSlider(settingsPage, "Main UI Scale", 0.5, 1.5, ConfigState.uiScale, function(val)
+		ConfigState.uiScale = val
+		refreshScale()
+	end, "sliders", 2, true)
+	if s1 then s1.setValue(ConfigState.uiScale) end
+
+	makeButton(settingsPage, "Config File: WinterHub_CookBurgers_Config.json", function()
+		sendNotification("Config", "Profile: WinterHub_CookBurgers_Config.json")
+	end, "sliders", 64, true)
+
+	local s2 = makeSlider(settingsPage, "Buttons, Tabs & Text Size", 0.7, 1.25, ConfigState.elementScale, function(val)
+		ConfigState.elementScale = val
+		if HubState.applyElementSizing then
+			HubState.applyElementSizing()
+		end
+	end, "ring", 2, true)
+	if s2 then s2.setValue(ConfigState.elementScale) end
+
+	local s3 = makeSlider(settingsPage, "Top Reopen Button Size", 0.65, 1.25, ConfigState.reopenScale, function(val)
+		ConfigState.reopenScale = val
+		if HubState.refreshReopenSize then
+			HubState.refreshReopenSize()
+		end
+	end, "sliders", 2, true)
+	if s3 then s3.setValue(ConfigState.reopenScale) end
+
+	makeButton(settingsPage, "Reset Sizing To Defaults", function()
+		ConfigState.uiScale = 1.0
+		ConfigState.elementScale = 1.0
+		ConfigState.reopenScale = 1.0
+		refreshScale()
+		if HubState.applyElementSizing then HubState.applyElementSizing() end
+		if HubState.refreshReopenSize then HubState.refreshReopenSize() end
+		if s1 then s1.setValue(1.0) end
+		if s2 then s2.setValue(1.0) end
+		if s3 then s3.setValue(1.0) end
+		sendNotification("Settings", "Sizing reset to defaults.")
+	end, "ring", 64, true)
 end
-if HubState.runInitialLoadingScreen then
-HubState.runInitialLoadingScreen()
-elseif HubState.revealMainHub then
-HubState.revealMainHub()
+
+if HubState.applyElementSizing then
+	HubState.applyElementSizing()
 end
-sendNotification("WinterHub V26.5", "Loaded with 301583_3.png frame and layout.")
-print("[WinterHub V26.5] Loaded cleanly.")
+if HubState.refreshReopenSize then
+	HubState.refreshReopenSize()
+end
+
+task.spawn(function()
+	if not player.Character then
+		player.CharacterAdded:Wait()
+		task.wait(0.25)
+	end
+	if HubState.runInitialLoadingScreen then
+		HubState.runInitialLoadingScreen()
+	elseif HubState.revealMainHub then
+		HubState.revealMainHub()
+	end
+	sendNotification("WinterHub V26", "Large winter layout loaded.")
+	print("[WinterHub V26] Loaded cleanly.")
 end)
